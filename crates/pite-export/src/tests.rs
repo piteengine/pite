@@ -931,7 +931,10 @@ fn packed_single_file_embeds_runtime_and_game_files() {
 
     assert!(report.binary.is_file(), "packed binary must exist");
     assert!(!report.out_dir.join("game").exists(), "no loose game/ dir");
-    assert!(!report.out_dir.join("run.sh").exists(), "no run.sh launcher");
+    assert!(
+        !report.out_dir.join("run.sh").exists(),
+        "no run.sh launcher"
+    );
 
     let raw = std::fs::read(&report.binary).unwrap();
     assert!(raw.starts_with(b"FAKESTUB"));

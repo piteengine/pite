@@ -22,13 +22,19 @@ impl ZipVfsProvider {
             .with_context(|| format!("cannot open packed executable {}", pack_exe.display()))?;
         let file_len = f.metadata()?.len();
         if file_len < 16 {
-            bail!("{} is too small to contain a packed payload", pack_exe.display());
+            bail!(
+                "{} is too small to contain a packed payload",
+                pack_exe.display()
+            );
         }
         f.seek(SeekFrom::End(-16))?;
         let mut footer = [0u8; 16];
         f.read_exact(&mut footer)?;
         if &footer[8..16] != PACK_MAGIC {
-            bail!("{} does not end with PITEPCK1 pack footer", pack_exe.display());
+            bail!(
+                "{} does not end with PITEPCK1 pack footer",
+                pack_exe.display()
+            );
         }
         let zip_offset = u64::from_le_bytes(footer[0..8].try_into().expect("8-byte slice"));
         let zip_len = file_len

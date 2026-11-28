@@ -218,7 +218,8 @@ pub fn write_packed_executable(
                     hasher.update(&bytes);
                     zip.start_file(
                         &zip_path,
-                        SimpleFileOptions::default().compression_method(CompressionMethod::Deflated),
+                        SimpleFileOptions::default()
+                            .compression_method(CompressionMethod::Deflated),
                     )
                     .map_err(|e| ExportError::Message(format!("zip error for {zip_path}: {e}")))?;
                     zip.write_all(&bytes)
@@ -265,8 +266,8 @@ pub fn write_packed_executable(
             .strip_prefix(root)
             .map_err(|_| ExportError::OutsideProject { path: abs.clone() })?;
         let zip_path = format!("game/{}", rel.to_string_lossy().replace('\\', "/"));
-        let bytes = std::fs::read(abs)
-            .map_err(|e| io_err(format!("cannot read {}", abs.display()), e))?;
+        let bytes =
+            std::fs::read(abs).map_err(|e| io_err(format!("cannot read {}", abs.display()), e))?;
         let opts = SimpleFileOptions::default().compression_method(compression_for_path(abs));
         zip.start_file(&zip_path, opts)
             .map_err(|e| ExportError::Message(format!("zip error for {zip_path}: {e}")))?;

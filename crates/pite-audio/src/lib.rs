@@ -153,15 +153,16 @@ pub fn is_supported_audio_ext(ext: &str) -> bool {
 
 /// Decodes an audio file at the specified filesystem path into 32-bit float PCM samples.
 pub fn decode_audio(path: &Path) -> Result<DecodedAudio> {
-    let source: Box<dyn symphonia::core::io::MediaSource> =
-        if pite_core::vfs::strip_pack_rel(path).is_some() {
-            let bytes = pite_core::vfs::read_bytes(path)
-                .with_context(|| format!("cannot open {}", path.display()))?;
-            Box::new(std::io::Cursor::new(bytes))
-        } else {
-            let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
-            Box::new(file)
-        };
+    let source: Box<dyn symphonia::core::io::MediaSource> = if pite_core::vfs::strip_pack_rel(path)
+        .is_some()
+    {
+        let bytes = pite_core::vfs::read_bytes(path)
+            .with_context(|| format!("cannot open {}", path.display()))?;
+        Box::new(std::io::Cursor::new(bytes))
+    } else {
+        let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
+        Box::new(file)
+    };
     let mss = MediaSourceStream::new(source, Default::default());
 
     let mut hint = Hint::new();

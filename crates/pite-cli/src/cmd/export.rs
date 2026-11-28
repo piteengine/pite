@@ -26,16 +26,26 @@ struct ExportData {
     python: PythonData,
 }
 
-pub fn run(
-    ui: &mut Ui,
-    platform: &str,
-    path: Option<&str>,
-    out: Option<&str>,
-    binary: Option<&str>,
-    skip_python_check: bool,
-    no_bundle_python: bool,
-    unpacked: bool,
-) -> Result<Outcome> {
+pub struct ExportArgs<'a> {
+    pub platform: &'a str,
+    pub path: Option<&'a str>,
+    pub out: Option<&'a str>,
+    pub binary: Option<&'a str>,
+    pub skip_python_check: bool,
+    pub no_bundle_python: bool,
+    pub unpacked: bool,
+}
+
+pub fn run(ui: &mut Ui, args: ExportArgs<'_>) -> Result<Outcome> {
+    let ExportArgs {
+        platform,
+        path,
+        out,
+        binary,
+        skip_python_check,
+        no_bundle_python,
+        unpacked,
+    } = args;
     let start = crate::resolve_start_dir(path)?;
     let root = pite_project::find_project_root(&start).ok_or_else(|| {
         anyhow::anyhow!(

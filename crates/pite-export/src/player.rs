@@ -109,8 +109,8 @@ pub fn find_cached_player(platform: &str) -> Option<PathBuf> {
 
 /// Release archive filename for `platform` at `tag`.
 pub fn player_archive_name(platform: &str, tag: &str) -> String {
-    if platform == "windows" {
-        format!("pite-player-{tag}-windows.zip")
+    if platform == "windows" || (platform == "allplatforms" && cfg!(windows)) {
+        format!("pite-player-{tag}-{platform}.zip")
     } else {
         format!("pite-player-{tag}-{platform}.tar.gz")
     }
@@ -198,6 +198,45 @@ pub fn ensure_player_binary(platform: &str, progress: &mut dyn Progress) -> Resu
         return Ok(cached);
     }
     download_and_extract_player(platform, progress)
+}
+
+/// Download the `-allplatforms` player archive and unpack all platforms into
+/// `<player_cache_dir>/<tag>/`.
+pub fn download_and_extract_allplatforms(progress: &mut dyn Progress) -> Result<()> {
+    let tag =
+        std::env::var("PITE_VERSION").unwrap_or_else(|_| format!("v{}", env!("CARGO_PKG_VERSION")));
+    let target_dir = player_cache_dir().join(&tag);
+    std::fs::create_dir_all(&target_dir)
+        .map_err(|e| io_err(format!("cannot create {}", target_dir.display()), e))?;
+
+    let archive_name = player_archive_name("allplatforms", &tag);
+    let archive_path = target_dir.join(&archive_name);
+    let url = player_download_url("allplatforms", &tag);
+
+    progress.pending(&format!(
+        "downloading all-platforms player bundle ({archive_name})..."
+    ));
+    download_file(&url, &archive_path, "allplatforms")?;
+    progress.complete(&format!(
+        "downloaded all-platforms player bundle ({archive_name})"
+    ));
+    progress.pending("extracting all-platforms player bundle...");
+
+    let extract_res = if archive_name.ends_with(".zip") {
+        unpack_zip(&archive_path, &target_dir)
+    } else {
+        unpack_tar(&archive_path, &target_dir)
+    };
+    let _ = std::fs::remove_file(&archive_path);
+    extract_res?;
+    progress.complete("extracted all-platforms player bundle");
+
+    for &p in crate::SUPPORTED_PLATFORMS {
+        if let Some(bin) = find_cached_player(p) {
+            ensure_executable(&bin);
+        }
+    }
+    Ok(())
 }
 
 fn download_file(url: &str, dest: &Path, platform: &str) -> Result<()> {
