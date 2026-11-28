@@ -204,7 +204,9 @@ pub(crate) struct SharedQueue {
     textures: Vec<Option<GpuTexture>>,
     texture_sizes: Vec<(u32, u32)>,
     texture_lookup: std::collections::HashMap<String, u32>,
+    texture_last_used: std::collections::HashMap<String, u64>,
     free_slots: Vec<u32>,
+    frame_index: u64,
     baked: std::collections::HashMap<String, text::BakedText>,
     baked_order: std::collections::VecDeque<String>,
     atlas: text::TextAtlas,
@@ -254,7 +256,9 @@ impl SharedQueue {
             textures: Vec::new(),
             texture_sizes: Vec::new(),
             texture_lookup: std::collections::HashMap::new(),
+            texture_last_used: std::collections::HashMap::new(),
             free_slots: Vec::new(),
+            frame_index: 0,
             baked: std::collections::HashMap::new(),
             baked_order: std::collections::VecDeque::new(),
             atlas: text::TextAtlas::new()?,
@@ -334,6 +338,8 @@ impl SharedQueue {
     }
 
     fn texture_id_for(&mut self, key: &str) -> u32 {
+        self.texture_last_used
+            .insert(key.to_string(), self.frame_index);
         if let Some(&id) = self.texture_lookup.get(key) {
             return id;
         }
@@ -574,12 +580,35 @@ impl SharedQueue {
     /// Drain the queue, resolve every queued texture once, and build the
     /// batches ordered by (z_index, order) for a `size`-sized target.
     pub(crate) fn build(&mut self, size: (u32, u32)) -> Vec<SpriteBatch> {
+        const TEXTURE_IDLE_TTL_FRAMES: u64 = 300;
         self.order_counter = 0;
         let sprites = std::mem::take(&mut self.queue_list);
         let (batches, instances) =
             build_groups(sprites, &self.texture_sizes, self.cam, self.zoom, size);
         self.upload_instances(&instances);
+        self.evict_unused_textures(TEXTURE_IDLE_TTL_FRAMES);
+        self.frame_index = self.frame_index.saturating_add(1);
         batches
+    }
+
+    fn evict_unused_textures(&mut self, max_idle_frames: u64) {
+        let expired: Vec<String> = self
+            .texture_last_used
+            .iter()
+            .filter(|(key, &last_used)| {
+                key.as_str() != "__white__"
+                    && !key.starts_with("text\0")
+                    && self.frame_index.saturating_sub(last_used) >= max_idle_frames
+            })
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in expired {
+            self.texture_last_used.remove(&key);
+            if let Some(slot) = self.texture_lookup.remove(&key) {
+                self.textures[slot as usize] = None;
+                self.free_slots.push(slot);
+            }
+        }
     }
 
     pub(crate) fn reload_asset(&mut self, path: &str) {
@@ -614,6 +643,7 @@ impl SharedQueue {
         self.textures.clear();
         self.texture_sizes.clear();
         self.texture_lookup.clear();
+        self.texture_last_used.clear();
         self.free_slots.clear();
         self.sprite_atlases.clear();
     }
@@ -906,5 +936,36 @@ h = 32
             format!("{err:#}").contains("cannot read atlas"),
             "got {err:#}"
         );
+    }
+
+    #[test]
+    fn unused_textures_evict_after_idle_ttl() {
+        let mut r = crate::OffscreenRenderer::new_offscreen(32, 32).unwrap();
+        r.shared.begin_frame();
+        let _ = r.shared.texture_id_for("__white__");
+        let _ = r.shared.texture_id_for("/nonexistent/ephemeral.png");
+        assert!(r.shared.texture_lookup.contains_key("__white__"));
+        assert!(r
+            .shared
+            .texture_lookup
+            .contains_key("/nonexistent/ephemeral.png"));
+
+        for _ in 0..=300 {
+            r.shared.begin_frame();
+            let _ = r.shared.texture_id_for("__white__");
+            let _ = r.shared.build((32, 32));
+        }
+
+        assert!(
+            r.shared.texture_lookup.contains_key("__white__"),
+            "sentinel __white__ must never be evicted"
+        );
+        assert!(
+            !r.shared
+                .texture_lookup
+                .contains_key("/nonexistent/ephemeral.png"),
+            "unused texture must be evicted after 300 idle frames"
+        );
+        assert!(!r.shared.free_slots.is_empty(), "slot must be recycled");
     }
 }

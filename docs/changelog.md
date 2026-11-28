@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Automatic GPU Texture Unload**:
+    - Tracked per-texture `last_used_frame` in `SharedQueue` (`pite-render`) and automatically evicted unused image textures after 300 idle frames (~5 seconds at 60 FPS), recycling freed GPU texture slots while keeping `__white__` and LRU-managed text caches intact.
 - **Custom Font Support & Project-Wide Default Font**:
     - Added `font` (`ttf`/`otf` asset property) on `Control` (inherited by `Label` and `Button`) and `default_font` in `pite.toml` `[project]` (exposed in Editor Project Settings).
     - Extended `TextAtlas`, `Renderer2D`, and `RenderQueue` in `pite-render` to load and cache custom `.ttf`/`.otf` fonts via `pite_core::vfs` with per-glyph fallback (`node.font` → `project.default_font` → bundled Inter).

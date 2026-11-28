@@ -11,7 +11,7 @@ pub struct OffscreenRenderer {
     target: wgpu::Texture,
     width: u32,
     height: u32,
-    shared: SharedQueue,
+    pub(crate) shared: SharedQueue,
 }
 
 impl OffscreenRenderer {
