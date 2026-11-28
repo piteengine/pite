@@ -83,30 +83,66 @@ impl TextAtlas {
         color: [u8; 4],
         font_path: Option<&str>,
     ) -> BakedText {
-        let font = self.resolve_font(font_path).clone();
-        Self::bake_with(&font, text, px, color)
+        match font_path.filter(|s| !s.is_empty()) {
+            Some(p) => self.bake_with_chain(text, px, color, &[p]),
+            None => Self::bake_with_fonts(&[&self.font], text, px, color),
+        }
+    }
+
+    /// Bakes a string using an ordered fallback chain of font paths, ending with bundled Inter.
+    /// Each character selects the first font in the chain containing a non-zero glyph ID.
+    pub fn bake_with_chain(
+        &mut self,
+        text: &str,
+        px: f32,
+        color: [u8; 4],
+        chain: &[&str],
+    ) -> BakedText {
+        let mut loaded: Vec<FontArc> = Vec::with_capacity(chain.len() + 1);
+        for &path in chain {
+            if path.is_empty() {
+                continue;
+            }
+            let font = self.resolve_font(Some(path)).clone();
+            loaded.push(font);
+        }
+        loaded.push(self.font.clone());
+        let refs: Vec<&FontArc> = loaded.iter().collect();
+        Self::bake_with_fonts(&refs, text, px, color)
     }
 
     fn bake_with(font: &FontArc, text: &str, px: f32, color: [u8; 4]) -> BakedText {
+        Self::bake_with_fonts(&[font], text, px, color)
+    }
+
+    fn bake_with_fonts(fonts: &[&FontArc], text: &str, px: f32, color: [u8; 4]) -> BakedText {
+        let primary = fonts[0];
         let px = px.max(1.0);
         let scale = PxScale::from(px);
-        let units = font.units_per_em().unwrap_or(2048.0);
-        let ascent = font.ascent_unscaled() * px / units;
-        let descent = font.descent_unscaled().abs() * px / units;
+        let primary_units = primary.units_per_em().unwrap_or(2048.0);
+        let ascent = primary.ascent_unscaled() * px / primary_units;
+        let descent = primary.descent_unscaled().abs() * px / primary_units;
         let mut width = 0.0f32;
         let mut glyphs = Vec::new();
         for ch in text.chars() {
-            let gid = font.glyph_id(ch);
-            let advance = font.h_advance_unscaled(gid) * px / units;
-            glyphs.push((gid, width));
+            let (chosen, gid) = fonts
+                .iter()
+                .find_map(|&f| {
+                    let g = f.glyph_id(ch);
+                    (g.0 != 0).then_some((f, g))
+                })
+                .unwrap_or((primary, primary.glyph_id(ch)));
+            let units = chosen.units_per_em().unwrap_or(2048.0);
+            let advance = chosen.h_advance_unscaled(gid) * px / units;
+            glyphs.push((chosen, gid, width));
             width += advance;
         }
         let w = width.ceil().max(1.0) as u32;
         let h = (ascent + descent).ceil().max(1.0) as u32;
         let mut rgba = vec![0u8; (w * h * 4) as usize];
-        for (gid, pen_x) in glyphs {
+        for (chosen, gid, pen_x) in glyphs {
             let positioned = gid.with_scale_and_position(scale, ab_glyph::point(pen_x, ascent));
-            let Some(outlined) = font.outline_glyph(positioned) else {
+            let Some(outlined) = chosen.outline_glyph(positioned) else {
                 continue;
             };
             let bounds = outlined.px_bounds();
@@ -206,6 +242,17 @@ mod tests {
             Some(dir.join("missing.ttf").to_str().unwrap()),
         );
         assert_eq!(fallback.w, custom.w);
+
+        let chained = atlas.bake_with_chain(
+            "HP",
+            20.0,
+            [255, 255, 255, 255],
+            &[
+                dir.join("missing.ttf").to_str().unwrap(),
+                font_path.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(chained.w, custom.w);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

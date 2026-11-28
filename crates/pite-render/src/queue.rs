@@ -536,16 +536,23 @@ impl SharedQueue {
         if text.is_empty() {
             return;
         }
-        let resolved_font = font
-            .filter(|s| !s.is_empty())
-            .or(self.default_font.as_deref())
-            .map(str::to_string);
+        let mut chain: Vec<String> = Vec::new();
+        if let Some(p) = font.filter(|s| !s.is_empty()) {
+            chain.push(p.to_string());
+        }
+        if let Some(d) = self.default_font.as_deref().filter(|s| !s.is_empty()) {
+            if !chain.iter().any(|c| c == d) {
+                chain.push(d.to_string());
+            }
+        }
+        let chain_key = chain.join("|");
         let px = ((size as f64 * self.zoom).round().max(1.0)) as u32;
-        let key = text::glyph_cache_key_for_font(text, px, color, resolved_font.as_deref());
+        let key = text::glyph_cache_key_for_font(text, px, color, Some(&chain_key));
         if !self.baked.contains_key(&key) {
+            let chain_refs: Vec<&str> = chain.iter().map(String::as_str).collect();
             let baked = self
                 .atlas
-                .bake_with_font(text, px as f32, color, resolved_font.as_deref());
+                .bake_with_chain(text, px as f32, color, &chain_refs);
             self.baked.insert(key.clone(), baked);
             text::lru_touch(&mut self.baked_order, &key, 64);
             while self.baked_order.len() > 64 {
