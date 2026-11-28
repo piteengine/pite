@@ -953,7 +953,7 @@ h = 32
     fn collect_expired_texture_keys_respects_ttl_and_sentinels() {
         let mut last_used = HashMap::new();
         last_used.insert("__white__".to_string(), 0);
-        last_used.insert("text\0hello\016\0255\0255\0255\0255".to_string(), 0);
+        last_used.insert(text::glyph_cache_key("hello", 16, [255, 255, 255, 255]), 0);
         last_used.insert("old.png".to_string(), 10);
         last_used.insert("recent.png".to_string(), 250);
 
