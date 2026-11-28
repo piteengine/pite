@@ -39,6 +39,7 @@ jobs:
 
   lint:
     name: Lint
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -102,8 +103,16 @@ jobs:
           printf 'import pite\n\nclass P(pite.Node2D):\n    def _process(self, delta: float) -> None:\n        self.position += pite.Vec2(1.0, 0.0)\n' > check.py
           /tmp/pypi-venv/bin/pyright --pythonpath /tmp/pypi-venv/bin/python check.py
 
+      - name: Upload built pite CLI for downstream jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: pite-cli-bin
+          path: target/debug/pite
+          if-no-files-found: error
+
   test:
     name: Tests
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -118,6 +127,7 @@ jobs:
 
   lsp-smoke:
     name: LSP Smoke
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -139,6 +149,7 @@ jobs:
 
   export-smoke:
     name: Export Smoke
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -158,14 +169,19 @@ jobs:
 
   check:
     name: Projects check
+    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
-      - name: Set up the build environment
-        uses: ./.github/actions/rust-python-env
+      - name: Download built pite CLI
+        uses: actions/download-artifact@v8
         with:
-          cache-key: workspace
+          name: pite-cli-bin
+          path: target/debug
       - name: Run pite check on examples
-        run: bash scripts/check-examples.sh
+        shell: bash
+        run: |
+          chmod +x target/debug/pite
+          PITE_BIN="$PWD/target/debug/pite" bash scripts/check-examples.sh

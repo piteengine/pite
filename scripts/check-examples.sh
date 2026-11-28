@@ -16,7 +16,11 @@ for manifest in "$repo_root"/examples/*/pite.toml; do
     example_dir="$(dirname "$manifest")"
     name="$(basename "$example_dir")"
     echo "==> pite check: $name"
-    if ! ( cd "$example_dir" && cargo run --locked -p pite -- check ); then
+    if [ -n "${PITE_BIN:-}" ]; then
+        if ! ( cd "$example_dir" && "$PITE_BIN" check ); then
+            status=1
+        fi
+    elif ! ( cd "$example_dir" && cargo run --locked -p pite -- check ); then
         status=1
     fi
 done
