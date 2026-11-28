@@ -12,10 +12,12 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+#[cfg(feature = "hot-reload")]
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
+#[cfg(feature = "hot-reload")]
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use pite_core::{global_position, NodeId, NodeTree, PropValue, SchemaRegistry};
 use pite_physics::PhysicsWorld;
@@ -52,7 +54,9 @@ pub struct GameSession {
     project_dir: Option<PathBuf>,
     no_reload: bool,
     safe_mode: bool,
+    #[cfg(feature = "hot-reload")]
     _watcher: Option<RecommendedWatcher>,
+    #[cfg(feature = "hot-reload")]
     watch_rx: Option<Receiver<std::result::Result<notify::Event, notify::Error>>>,
     viewport: (u32, u32),
     physics: Arc<Mutex<PhysicsWorld>>,
@@ -102,7 +106,9 @@ impl GameSession {
             project_dir,
             no_reload: options.no_reload,
             safe_mode: options.safe_mode,
+            #[cfg(feature = "hot-reload")]
             _watcher: None,
+            #[cfg(feature = "hot-reload")]
             watch_rx: None,
             viewport: (800, 600),
             physics,

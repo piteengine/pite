@@ -8,6 +8,7 @@ pub struct InstanceSlot {
     pub file: Option<PathBuf>,
     pub backend: Box<dyn ScriptBackend>,
     pub errored: bool,
+    #[allow(dead_code)]
     pub has_ready: bool,
     pub has_process: bool,
     pub has_physics_process: bool,

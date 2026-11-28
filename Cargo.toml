@@ -18,7 +18,7 @@ pite-core = { path = "crates/pite-core", version = "0.5.0" }
 pite-editor = { path = "crates/pite-editor", version = "0.5.0" }
 pite-project = { path = "crates/pite-project", version = "0.5.0" }
 pite-render = { path = "crates/pite-render", version = "0.5.0" }
-pite-runtime = { path = "crates/pite-runtime", version = "0.5.0" }
+pite-runtime = { path = "crates/pite-runtime", version = "0.5.0", default-features = false }
 pite-scene = { path = "crates/pite-scene", version = "0.5.0" }
 pite-script = { path = "crates/pite-script", version = "0.5.0" }
 pite-audio = { path = "crates/pite-audio", version = "0.5.0" }

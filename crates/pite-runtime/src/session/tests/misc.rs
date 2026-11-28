@@ -585,6 +585,7 @@ fn safe_mode_skips_python_until_trusted() {
 
     let mut renderer = pite_render::NoopRenderer;
     session.draw_into(&mut renderer).unwrap();
+    #[cfg(feature = "hot-reload")]
     assert!(!session.reload_script_path(&script_path));
     session.frame(0.016);
     assert!(

@@ -2,6 +2,7 @@
 
 use super::*;
 
+#[cfg(feature = "hot-reload")]
 fn same_file(a: &Path, b: &Path) -> bool {
     if a == b {
         return true;
@@ -12,6 +13,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
+#[cfg(feature = "hot-reload")]
 impl GameSession {
     pub(super) fn start_watcher(&mut self) -> Result<()> {
         let root = self
@@ -134,6 +136,17 @@ impl GameSession {
                 }
             }
         }
+        false
+    }
+}
+
+#[cfg(not(feature = "hot-reload"))]
+impl GameSession {
+    pub(super) fn start_watcher(&mut self) -> Result<()> {
+        Ok(())
+    }
+
+    pub fn poll_watch(&mut self) -> bool {
         false
     }
 }

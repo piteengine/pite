@@ -17,13 +17,17 @@ publish = true
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
+[features]
+default = ["hot-reload"]
+hot-reload = ["dep:notify"]
+
 [dependencies]
 anyhow.workspace = true
 image.workspace = true
 tracing.workspace = true
 winit.workspace = true
 zip.workspace = true
-notify = "8"
+notify = { version = "8", optional = true }
 pite-audio.workspace = true
 pite-core.workspace = true
 pite-physics.workspace = true

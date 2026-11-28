@@ -8,6 +8,7 @@ mod input;
 mod misc;
 mod physics;
 mod plugins;
+#[cfg(feature = "hot-reload")]
 mod reload;
 mod render;
 mod scripting;
