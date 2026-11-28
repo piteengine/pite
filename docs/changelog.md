@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Audio Mixing & Buses**:
+    - Added dynamic named audio buses (all routing through `"master"`) in `pite-audio` and `pite-script`: `pite.play(path, volume=1.0, bus="master")`, `pite.set_bus_volume(bus, volume)`, `pite.bus_volume(bus)`, `pite.set_bus_muted(bus, muted)`, `pite.is_bus_muted(bus)`, and `pite.stop_bus(bus)`.
 - **Scene Switching API (`pite.change_scene()`, `pite.reload_scene()`)**:
     - Added deferred end-of-frame scene transitions via `pite.change_scene(path)` and `pite.reload_scene()` in `pite-script` and `pite-runtime` (validating paths immediately in Python, preserving autoload plugins across transitions, and working with both dev runs and packed exports).
 - **Automatic GPU Texture Unload**:

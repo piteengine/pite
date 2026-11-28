@@ -356,6 +356,11 @@ fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::audio::stop, m)?)?;
     m.add_function(wrap_pyfunction!(crate::audio::set_volume, m)?)?;
     m.add_function(wrap_pyfunction!(crate::audio::is_playing, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::audio::set_bus_volume, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::audio::bus_volume, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::audio::set_bus_muted, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::audio::is_bus_muted, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::audio::stop_bus, m)?)?;
     m.add_class::<crate::PyCanvas2D>()?;
     m.add_function(wrap_pyfunction!(plugin, m)?)?;
     m.add_function(wrap_pyfunction!(autoload, m)?)?;

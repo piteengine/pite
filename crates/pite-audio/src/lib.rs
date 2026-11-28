@@ -56,14 +56,48 @@ pub mod fixtures {
     pub const FIXTURE_FLAC: &[u8] = include_bytes!("../fixtures/sine.flac");
 }
 
+/// State of a named audio bus.
+#[derive(Debug, Clone, Copy)]
+pub struct BusState {
+    pub volume: f32,
+    pub muted: bool,
+}
+
+impl Default for BusState {
+    fn default() -> Self {
+        Self {
+            volume: 1.0,
+            muted: false,
+        }
+    }
+}
+
+impl BusState {
+    pub fn effective_gain(self) -> f32 {
+        if self.muted {
+            0.0
+        } else {
+            self.volume.clamp(0.0, 1.0)
+        }
+    }
+}
+
 /// Trait defining the audio playback interface.
 pub trait AudioBackend: Send {
     /// Starts playback of the given audio buffer at the specified volume and returns a unique voice ID.
     fn play(&mut self, audio: &DecodedAudio, volume: f32) -> u64;
+    /// Starts playback on a named bus (defaults to [`AudioBackend::play`]).
+    fn play_on_bus(&mut self, audio: &DecodedAudio, volume: f32, _bus: &str) -> u64 {
+        self.play(audio, volume)
+    }
     /// Stops playback for the specified voice ID.
     fn stop(&mut self, id: u64);
+    /// Stops all active voices on the specified bus.
+    fn stop_bus(&mut self, _bus: &str) {}
     /// Updates the playback volume for the specified voice ID.
     fn set_volume(&mut self, id: u64, volume: f32);
+    /// Updates a named bus's volume and mute state on the backend.
+    fn set_bus_state(&mut self, _bus: &str, _state: BusState) {}
     /// Returns true if the voice is currently active and playing.
     fn is_playing(&self, id: u64) -> bool;
     /// Advances playback simulation state for active voices.
@@ -75,6 +109,7 @@ struct Voice {
     len: usize,
     cursor: usize,
     volume: f32,
+    bus: String,
 }
 
 /// Simulated audio backend used when no physical output device is available.
@@ -97,6 +132,10 @@ impl WavBackend {
 
 impl AudioBackend for WavBackend {
     fn play(&mut self, audio: &DecodedAudio, volume: f32) -> u64 {
+        self.play_on_bus(audio, volume, "master")
+    }
+
+    fn play_on_bus(&mut self, audio: &DecodedAudio, volume: f32, bus: &str) -> u64 {
         self.next_id += 1;
         let id = self.next_id;
         self.voices.insert(
@@ -105,6 +144,7 @@ impl AudioBackend for WavBackend {
                 len: audio.len(),
                 cursor: 0,
                 volume: Self::clamp_volume(volume),
+                bus: normalize_bus_name(bus).to_string(),
             },
         );
         id
@@ -112,6 +152,11 @@ impl AudioBackend for WavBackend {
 
     fn stop(&mut self, id: u64) {
         self.voices.remove(&id);
+    }
+
+    fn stop_bus(&mut self, bus: &str) {
+        let target = normalize_bus_name(bus);
+        self.voices.retain(|_, v| v.bus != target);
     }
 
     fn set_volume(&mut self, id: u64, volume: f32) {
@@ -275,6 +320,16 @@ pub fn decode_wav(path: &Path) -> Result<DecodedAudio> {
 pub struct AudioEngine {
     backend: Box<dyn AudioBackend>,
     project_dir: Option<PathBuf>,
+    buses: HashMap<String, BusState>,
+}
+
+fn normalize_bus_name(bus: &str) -> &str {
+    let trimmed = bus.trim();
+    if trimmed.is_empty() {
+        "master"
+    } else {
+        trimmed
+    }
 }
 
 impl AudioEngine {
@@ -294,6 +349,7 @@ impl AudioEngine {
         Self {
             backend,
             project_dir: None,
+            buses: HashMap::new(),
         }
     }
 
@@ -356,10 +412,69 @@ pub fn decode_asset(asset_ref: &str) -> Result<(PathBuf, DecodedAudio)> {
     Ok((path, audio))
 }
 
-/// Plays an audio asset and returns a numeric voice handle.
+/// Plays an audio asset on the `"master"` bus and returns a numeric voice handle.
 pub fn play_file(asset_ref: &str, volume: f32) -> Result<u64> {
+    play_file_on_bus(asset_ref, volume, "master")
+}
+
+/// Plays an audio asset on the specified bus and returns a numeric voice handle.
+pub fn play_file_on_bus(asset_ref: &str, volume: f32, bus: &str) -> Result<u64> {
     let (_, audio) = decode_asset(asset_ref)?;
-    Ok(lock_or_recover(&ENGINE).backend.play(&audio, volume))
+    let bus = normalize_bus_name(bus);
+    let mut engine = lock_or_recover(&ENGINE);
+    let state = *engine.buses.entry(bus.to_string()).or_default();
+    engine.backend.set_bus_state(bus, state);
+    Ok(engine.backend.play_on_bus(&audio, volume, bus))
+}
+
+/// Sets the volume (`0.0..=1.0`) for a named audio bus.
+pub fn set_bus_volume(bus: &str, volume: f32) {
+    let bus = normalize_bus_name(bus).to_string();
+    let mut engine = lock_or_recover(&ENGINE);
+    let state = {
+        let entry = engine.buses.entry(bus.clone()).or_default();
+        entry.volume = volume.clamp(0.0, 1.0);
+        *entry
+    };
+    engine.backend.set_bus_state(&bus, state);
+}
+
+/// Returns the current volume (`0.0..=1.0`) for a named audio bus.
+pub fn bus_volume(bus: &str) -> f32 {
+    let bus = normalize_bus_name(bus);
+    lock_or_recover(&ENGINE)
+        .buses
+        .get(bus)
+        .map(|b| b.volume)
+        .unwrap_or(1.0)
+}
+
+/// Sets whether a named audio bus is muted.
+pub fn set_bus_muted(bus: &str, muted: bool) {
+    let bus = normalize_bus_name(bus).to_string();
+    let mut engine = lock_or_recover(&ENGINE);
+    let state = {
+        let entry = engine.buses.entry(bus.clone()).or_default();
+        entry.muted = muted;
+        *entry
+    };
+    engine.backend.set_bus_state(&bus, state);
+}
+
+/// Returns `true` if a named audio bus is muted.
+pub fn is_bus_muted(bus: &str) -> bool {
+    let bus = normalize_bus_name(bus);
+    lock_or_recover(&ENGINE)
+        .buses
+        .get(bus)
+        .map(|b| b.muted)
+        .unwrap_or(false)
+}
+
+/// Stops all currently playing voices on the specified audio bus.
+pub fn stop_bus(bus: &str) {
+    let bus = normalize_bus_name(bus);
+    lock_or_recover(&ENGINE).backend.stop_bus(bus);
 }
 
 /// Stops playback for a given active voice handle.

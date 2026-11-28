@@ -206,14 +206,18 @@ pite.reload_scene()
 ## Audio
 
 ```python
-voice = pite.play("res://sfx/hit.wav", volume=0.8)
+voice = pite.play("res://sfx/hit.wav", volume=0.8, bus="sfx")
 pite.set_volume(voice, 0.5)
+pite.set_bus_volume("music", 0.4)
+pite.set_bus_muted("sfx", True)
+pite.stop_bus("music")
 if not pite.is_playing(voice):
     pass
 pite.stop(voice)
 ```
 
-- `play(path, volume=1.0)` decodes the file and returns a voice id; `.wav` (8/16/24/32-bit int and float), `.ogg` (Vorbis), `.mp3`, and `.flac` are supported. Output goes to the OS default audio device; on machines with no audio device playback is simulated (a warning is logged; same API, no sound). A missing or undecodable file raises loudly — the game keeps running. `stop(id)` on an unknown id is a silent no-op, as is `set_volume` (clamped to `0.0`–`1.0`); `is_playing` on unknown ids is `False`.
+- `play(path, volume=1.0, bus="master")` decodes the file, assigns it to `bus`, and returns a voice id; `.wav` (8/16/24/32-bit int and float), `.ogg` (Vorbis), `.mp3`, and `.flac` are supported. Output goes to the OS default audio device; on machines with no audio device playback is simulated (a warning is logged; same API, no sound). A missing or undecodable file raises loudly — the game keeps running. `stop(id)` on an unknown id is a silent no-op, as is `set_volume` (clamped to `0.0`–`1.0`); `is_playing` on unknown ids is `False`.
+- Named audio buses route through `"master"` (`effective_gain = voice_volume * bus_volume * master_volume`, or `0.0` when either the bus or `"master"` is muted). Use `set_bus_volume(bus, vol)` / `bus_volume(bus)`, `set_bus_muted(bus, muted)` / `is_bus_muted(bus)`, and `stop_bus(bus)`.
 - `pite check` validates every `play("…")` literal in project scripts: the file must exist and decode.
 
 ## Tilemaps

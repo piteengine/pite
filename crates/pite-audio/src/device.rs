@@ -22,15 +22,17 @@ struct Voice {
     frames: usize,
     cursor: usize,
     volume: f32,
+    bus: String,
 }
 
 struct Shared {
     voices: HashMap<u64, Voice>,
+    buses: HashMap<String, crate::BusState>,
     next_id: u64,
 }
 
 impl Shared {
-    fn play(&mut self, samples: Vec<f32>, frames: usize, volume: f32) -> u64 {
+    fn play(&mut self, samples: Vec<f32>, frames: usize, volume: f32, bus: &str) -> u64 {
         self.next_id += 1;
         let id = self.next_id;
         self.voices.insert(
@@ -40,9 +42,28 @@ impl Shared {
                 frames,
                 cursor: 0,
                 volume: volume.clamp(0.0, 1.0),
+                bus: crate::normalize_bus_name(bus).to_string(),
             },
         );
         id
+    }
+
+    fn bus_gain(&self, bus: &str) -> f32 {
+        self.buses
+            .get(bus)
+            .copied()
+            .unwrap_or_default()
+            .effective_gain()
+    }
+
+    fn voice_gain(&self, voice: &Voice) -> f32 {
+        let master = self.bus_gain("master");
+        let bus = if voice.bus == "master" {
+            1.0
+        } else {
+            self.bus_gain(&voice.bus)
+        };
+        voice.volume * bus * master
     }
 
     fn reap(&mut self) {
@@ -84,17 +105,25 @@ fn resample(audio: &DecodedAudio, out_rate: u32, out_channels: u16) -> Vec<f32> 
 fn mix_into(shared: &Mutex<Shared>, out: &mut [f32], channels: usize) {
     let ch = channels.max(1);
     let mut state = crate::lock_or_recover(shared);
+    let gains: Vec<(u64, f32)> = state
+        .voices
+        .iter()
+        .map(|(&id, v)| (id, state.voice_gain(v)))
+        .collect();
     for frame in out.chunks_mut(ch) {
         for slot in frame.iter_mut() {
             *slot = 0.0;
         }
-        for voice in state.voices.values_mut() {
+        for &(id, gain) in &gains {
+            let Some(voice) = state.voices.get_mut(&id) else {
+                continue;
+            };
             if voice.cursor >= voice.frames {
                 continue;
             }
             let base = voice.cursor * ch;
             for (i, slot) in frame.iter_mut().enumerate() {
-                *slot += voice.samples[base + i] * voice.volume;
+                *slot += voice.samples[base + i] * gain;
             }
             voice.cursor += 1;
         }
@@ -131,6 +160,7 @@ impl CpalBackend {
         let (channels, rate) = (config.channels, config.sample_rate);
         let shared = Arc::new(Mutex::new(Shared {
             voices: HashMap::new(),
+            buses: HashMap::new(),
             next_id: 0,
         }));
         let err_fn = |err| tracing::error!("audio output stream error: {err}");
@@ -183,19 +213,36 @@ impl CpalBackend {
 
 impl AudioBackend for CpalBackend {
     fn play(&mut self, audio: &DecodedAudio, volume: f32) -> u64 {
+        self.play_on_bus(audio, volume, "master")
+    }
+
+    fn play_on_bus(&mut self, audio: &DecodedAudio, volume: f32, bus: &str) -> u64 {
         let samples = resample(audio, self.rate, self.channels);
         let frames = samples.len() / self.channels.max(1) as usize;
-        crate::lock_or_recover(&self.shared).play(samples, frames, volume)
+        crate::lock_or_recover(&self.shared).play(samples, frames, volume, bus)
     }
 
     fn stop(&mut self, id: u64) {
         crate::lock_or_recover(&self.shared).voices.remove(&id);
     }
 
+    fn stop_bus(&mut self, bus: &str) {
+        let target = crate::normalize_bus_name(bus);
+        crate::lock_or_recover(&self.shared)
+            .voices
+            .retain(|_, v| v.bus != target);
+    }
+
     fn set_volume(&mut self, id: u64, volume: f32) {
         if let Some(voice) = crate::lock_or_recover(&self.shared).voices.get_mut(&id) {
             voice.volume = volume.clamp(0.0, 1.0);
         }
+    }
+
+    fn set_bus_state(&mut self, bus: &str, state: crate::BusState) {
+        crate::lock_or_recover(&self.shared)
+            .buses
+            .insert(crate::normalize_bus_name(bus).to_string(), state);
     }
 
     fn is_playing(&self, id: u64) -> bool {
@@ -249,10 +296,14 @@ mod tests {
     fn mixer_adds_voices_at_full_volume() {
         let shared = Mutex::new(Shared {
             voices: HashMap::new(),
+            buses: HashMap::new(),
             next_id: 0,
         });
         let audio = tone(44100, 1, 4);
-        shared.lock().unwrap().play(audio.samples.clone(), 4, 1.0);
+        shared
+            .lock()
+            .unwrap()
+            .play(audio.samples.clone(), 4, 1.0, "master");
         let mut out = vec![0.0f32; 4];
         mix_into(&shared, &mut out, 1);
         assert_eq!(out, audio.samples);
@@ -268,12 +319,56 @@ mod tests {
     fn mixer_scales_by_volume() {
         let shared = Mutex::new(Shared {
             voices: HashMap::new(),
+            buses: HashMap::new(),
             next_id: 0,
         });
-        shared.lock().unwrap().play(vec![1.0, 1.0], 2, 0.5);
+        shared
+            .lock()
+            .unwrap()
+            .play(vec![1.0, 1.0], 2, 0.5, "master");
         let mut out = vec![0.0f32; 2];
         mix_into(&shared, &mut out, 1);
         assert_eq!(out, vec![0.5, 0.5]);
+    }
+
+    #[test]
+    fn mixer_applies_bus_and_master_gains_and_mute() {
+        let shared = Mutex::new(Shared {
+            voices: HashMap::new(),
+            buses: HashMap::new(),
+            next_id: 0,
+        });
+        {
+            let mut s = shared.lock().unwrap();
+            s.buses.insert(
+                "master".into(),
+                crate::BusState {
+                    volume: 0.5,
+                    muted: false,
+                },
+            );
+            s.buses.insert(
+                "sfx".into(),
+                crate::BusState {
+                    volume: 0.5,
+                    muted: false,
+                },
+            );
+            s.play(vec![1.0, 1.0], 2, 0.8, "sfx");
+        }
+        let mut out = vec![0.0f32; 2];
+        mix_into(&shared, &mut out, 1);
+        // 0.8 (voice) * 0.5 (sfx) * 0.5 (master) = 0.2
+        assert!((out[0] - 0.2).abs() < 1e-6, "got {out:?}");
+
+        {
+            let mut s = shared.lock().unwrap();
+            s.buses.get_mut("sfx").unwrap().muted = true;
+            s.play(vec![1.0, 1.0], 2, 1.0, "sfx");
+        }
+        let mut muted_out = vec![1.0f32; 2];
+        mix_into(&shared, &mut muted_out, 1);
+        assert_eq!(muted_out, vec![0.0, 0.0]);
     }
 
     #[test]
