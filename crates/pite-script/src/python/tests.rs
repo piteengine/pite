@@ -792,6 +792,7 @@ class ChildInheritActive(BaseActive):
 
 #[test]
 fn user_save_load_and_user_path_round_trip() {
+    let _guard = crate::host::HOST_SERIAL.lock().unwrap();
     let dir = test_dir("user-save");
     crate::set_user_dir(Some(dir.clone()));
 
