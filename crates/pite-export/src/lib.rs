@@ -480,23 +480,6 @@ fn readme(game: &str, platform: &str, python: &PythonChoice) -> String {
     )
 }
 
-/// Every file under `dir`, recursively.
-fn stage_tree(dir: &Path, out: &mut std::collections::HashSet<PathBuf>) -> Result<()> {
-    for entry in
-        std::fs::read_dir(dir).map_err(|e| io_err(format!("cannot read {}", dir.display()), e))?
-    {
-        let path = entry
-            .map_err(|e| io_err(format!("cannot list entry in {}", dir.display()), e))?
-            .path();
-        if path.is_dir() {
-            stage_tree(&path, out)?;
-        } else if path.is_file() {
-            out.insert(path);
-        }
-    }
-    Ok(())
-}
-
 fn stage_plugin_tree(
     plugin_root: &Path,
     dir: &Path,
@@ -596,11 +579,24 @@ fn collect_referenced(root: &Path, manifest: &pite_project::PiteManifest) -> Res
     for extra in &manifest.export.include {
         files.insert(root.join(extra));
     }
-    // Vendored third-party packages ship whole: the lock pins them, the
-    // runtime puts them on sys.path in dev and export alike.
+    // Vendored third-party wheels ship as `.whl` files: the lock pins them,
+    // the runtime puts them on sys.path in dev and export alike.
     let vendor_dir = root.join("vendor");
     if vendor_dir.is_dir() {
-        stage_tree(&vendor_dir, &mut files)?;
+        let entries = std::fs::read_dir(&vendor_dir).map_err(|source| ExportError::Io {
+            context: format!("reading {}", vendor_dir.display()),
+            source,
+        })?;
+        for entry in entries {
+            let entry = entry.map_err(|source| ExportError::Io {
+                context: format!("reading {}", vendor_dir.display()),
+                source,
+            })?;
+            let path = entry.path();
+            if path.is_file() && path.extension().is_some_and(|e| e == "whl") {
+                files.insert(path);
+            }
+        }
     }
 
     // Stage enabled plugins' runtime files while stripping disabled plugins

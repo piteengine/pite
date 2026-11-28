@@ -663,9 +663,8 @@ impl Pyo3Backend {
                 }
                 let vendor = root.join("vendor");
                 for (i, wheel) in vendor_wheels(&vendor).iter().enumerate() {
-                    path.call_method1("insert", (i + 1, wheel.to_string_lossy().as_ref()))?;
+                    path.call_method1("insert", (i, wheel.to_string_lossy().as_ref()))?;
                 }
-                path.call_method1("insert", (0, vendor.to_string_lossy().as_ref()))?;
             }
             path.call_method1("insert", (0, dir.to_string_lossy().as_ref()))?;
             let modules = sys.getattr("modules")?;

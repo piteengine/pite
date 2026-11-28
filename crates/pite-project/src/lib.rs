@@ -137,8 +137,7 @@ pub struct ExportConfig {
     pub extra: HashMap<String, toml::Value>,
 }
 
-/// One pinned package in `[vendor]`. `sha256` covers the stored artifact:
-/// the wheel file when zipped, a canonical tree hash when unpacked.
+/// One pinned package in `[vendor]`. `sha256` covers the `.whl` file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VendorEntry {
     pub version: String,

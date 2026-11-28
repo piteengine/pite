@@ -146,10 +146,9 @@ fn layout_copies_only_referenced_files() {
 }
 
 #[test]
-fn layout_stages_vendor_whole() {
+fn layout_stages_vendor_wheels() {
     let (dir, bin) = fixture("vendor-stage");
-    std::fs::create_dir_all(dir.join("vendor").join("vpkg")).unwrap();
-    std::fs::write(dir.join("vendor").join("vpkg").join("__init__.py"), b"x=1").unwrap();
+    std::fs::create_dir_all(dir.join("vendor")).unwrap();
     std::fs::write(
         dir.join("vendor").join("pure-1.0-py3-none-any.whl"),
         b"fake-wheel",
@@ -157,7 +156,6 @@ fn layout_stages_vendor_whole() {
     .unwrap();
     let report = export_project(&dir, &opts(&bin), &mut ()).unwrap();
     let out = &report.out_dir;
-    assert!(game_has(out, "vendor/vpkg/__init__.py"), "missing tree");
     assert!(
         game_has(out, "vendor/pure-1.0-py3-none-any.whl"),
         "missing wheel"

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `pite vendor`: pin third-party Python packages into `vendor/`.
 //!
-//! Policy (see docs): zipped wheels by default, unpacked when the wheel
-//! carries native modules (`.so` can't load from a zip) or `--unpacked`.
-//! Absent form means zipped; the lock records version + artifact hash only.
+//! Policy (see docs): zipped pure-Python wheels only in `vendor/`.
+//! The lock records version + artifact SHA-256 hash.
 //! Transitive deps resolve at vendor-time via pip and each gets a row.
 //! Nothing here touches the network except `add` (pip download).
 
@@ -16,10 +15,7 @@ use serde::Serialize;
 
 mod wheel;
 
-pub use wheel::{
-    find_dist_info, find_wheel, hash_unpacked, normalize_dist, parse_wheel_filename, read_record,
-    sha256_file, vendor_provides, wheel_has_native, wheel_top_levels,
-};
+pub use wheel::{find_wheel, normalize_dist, parse_wheel_filename, sha256_file, vendor_provides};
 
 use crate::output::{Outcome, SCHEMA_VERSION};
 use crate::text::{capitalize, Spans};
@@ -31,12 +27,6 @@ pub enum VendorAction {
     Add {
         /// Package specification (`name` or `name==version`).
         spec: String,
-        /// Keep the wheel file even for pure-Python packages.
-        #[arg(long, default_value_t = false)]
-        zipped: bool,
-        /// Unpack into vendor/ even without native modules.
-        #[arg(long, default_value_t = false)]
-        unpacked: bool,
     },
     /// Remove a vendored package and clean up its files from vendor/.
     Remove {
@@ -56,9 +46,6 @@ struct Package {
     version: String,
     direct: bool,
     status: &'static str,
-    /// `zipped` or `unpacked` for packages that are present.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    storage: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -71,7 +58,6 @@ struct ListData {
 struct AddEntry {
     name: String,
     version: String,
-    storage: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,11 +83,7 @@ struct VerifyData {
 
 pub fn run(ui: &mut Ui, action: VendorAction) -> Result<Outcome> {
     match action {
-        VendorAction::Add {
-            spec,
-            zipped,
-            unpacked,
-        } => add(ui, &spec, zipped, unpacked),
+        VendorAction::Add { spec } => add(ui, &spec),
         VendorAction::Remove { name } => remove(ui, &name),
         VendorAction::List => list(ui),
         VendorAction::Verify => verify(ui),
@@ -129,7 +111,9 @@ fn pip_program() -> String {
 fn pip_download(spec: &str, dest: &Path) -> Result<()> {
     let mut cmd = std::process::Command::new(pip_program());
     cmd.arg("download").arg(spec).arg("-d").arg(dest);
-    cmd.arg("--only-binary=:all:")
+    cmd.arg("--platform")
+        .arg("any")
+        .arg("--only-binary=:all:")
         .arg("--python-version")
         .arg("3.12");
     if let Some(links) = std::env::var_os("PITE_PIP_FIND_LINKS") {
@@ -168,10 +152,7 @@ fn parse_spec(spec: &str) -> Result<String> {
     }
 }
 
-fn add(ui: &mut Ui, spec: &str, zipped: bool, unpacked: bool) -> Result<Outcome> {
-    if zipped && unpacked {
-        anyhow::bail!("--zipped and --unpacked conflict; pick one");
-    }
+fn add(ui: &mut Ui, spec: &str) -> Result<Outcome> {
     let root = project_root()?;
     let mut manifest = pite_project::load_manifest(&root)?;
     let pinned = parse_spec(spec)?;
@@ -196,7 +177,7 @@ fn add(ui: &mut Ui, spec: &str, zipped: bool, unpacked: bool) -> Result<Outcome>
     }
     let vendor_dir = root.join(VENDOR_DIR);
     std::fs::create_dir_all(&vendor_dir)?;
-    let mut added: BTreeMap<String, (String, bool)> = BTreeMap::new();
+    let mut added: BTreeMap<String, String> = BTreeMap::new();
     for wheel in &wheels {
         let file_name = wheel
             .file_name()
@@ -206,57 +187,14 @@ fn add(ui: &mut Ui, spec: &str, zipped: bool, unpacked: bool) -> Result<Outcome>
         let (dist_raw, version) = parse_wheel_filename(&file_name)
             .with_context(|| format!("cannot parse wheel filename {file_name:?}"))?;
         let dist = normalize_dist(&dist_raw);
-        let native = wheel_has_native(wheel)?;
-        let keep_zipped = if unpacked {
-            false
-        } else if zipped {
-            if native {
-                anyhow::bail!(
-                    "{dist_raw} ships native modules, which can't load from a zip; drop --zipped"
-                );
-            }
-            true
-        } else {
-            !native
-        };
         let sha = sha256_file(wheel)?;
-        if keep_zipped {
-            let dest = vendor_dir.join(&file_name);
-            if dest.is_file() && sha256_file(&dest)? == sha {
-                // Re-adding the same bytes is a no-op, not an error.
-            } else {
-                std::fs::copy(wheel, &dest).with_context(|| {
-                    format!("cannot stage {} into {}", wheel.display(), dest.display())
-                })?;
-            }
+        let dest = vendor_dir.join(&file_name);
+        if dest.is_file() && sha256_file(&dest)? == sha {
+            // Re-adding the same bytes is a no-op, not an error.
         } else {
-            let tops = wheel_top_levels(wheel)?;
-            for top in &tops {
-                if vendor_dir.join(top).exists() {
-                    anyhow::bail!(
-                        "{dist_raw} wants vendor/{top}, which already exists; remove the owner first"
-                    );
-                }
-            }
-            let file = std::fs::File::open(wheel)?;
-            let mut zip = zip::ZipArchive::new(file)?;
-            zip.extract(&vendor_dir).with_context(|| {
-                format!(
-                    "cannot unpack {} into {}",
-                    wheel.display(),
-                    vendor_dir.display()
-                )
+            std::fs::copy(wheel, &dest).with_context(|| {
+                format!("cannot stage {} into {}", wheel.display(), dest.display())
             })?;
-            manifest.vendor.insert(
-                dist.clone(),
-                pite_project::VendorEntry {
-                    version: version.clone(),
-                    sha256: tree_hash_for(&vendor_dir, &dist, &version)?,
-                    direct: dist == requested,
-                },
-            );
-            added.insert(dist.clone(), (version.clone(), false));
-            continue;
         }
         manifest.vendor.insert(
             dist.clone(),
@@ -266,42 +204,28 @@ fn add(ui: &mut Ui, spec: &str, zipped: bool, unpacked: bool) -> Result<Outcome>
                 direct: dist == requested,
             },
         );
-        added.insert(dist, (version, true));
+        added.insert(dist, version);
     }
     pite_project::save_manifest(&root, &manifest)?;
     let _ = std::fs::remove_dir_all(&tmp);
 
-    let mut table = Table::new(&["PACKAGE", "VERSION", "STORAGE"]);
+    let mut table = Table::new(&["PACKAGE", "VERSION"]);
     let mut entries = Vec::new();
-    for (dist, (version, was_zipped)) in &added {
-        let storage = if *was_zipped { "zipped" } else { "unpacked" };
+    for (dist, version) in &added {
         table = table.row(vec![
             Cell::info(dist.as_str()),
             Cell::plain(version.as_str()),
-            Cell::success(storage),
         ]);
         entries.push(AddEntry {
             name: dist.clone(),
             version: version.clone(),
-            storage,
         });
     }
     ui.section("Vendored packages");
     ui.table(&table);
     if !ui.quiet() {
         ui.blank();
-        let zipped = added.values().filter(|(_, zipped)| *zipped).count();
-        let unpacked = added.len() - zipped;
-        let right = if unpacked == 0 {
-            format!("{} added · zipped", package_count(added.len()))
-        } else if zipped == 0 {
-            format!("{} added · unpacked", package_count(added.len()))
-        } else {
-            format!(
-                "{} added · {zipped} zipped · {unpacked} unpacked",
-                package_count(added.len())
-            )
-        };
+        let right = format!("{} added", package_count(added.len()));
         ui.bar("Vendored", &right, BarTone::Success);
     }
 
@@ -309,12 +233,6 @@ fn add(ui: &mut Ui, spec: &str, zipped: bool, unpacked: bool) -> Result<Outcome>
         schema_version: SCHEMA_VERSION,
         added: entries,
     })
-}
-
-fn tree_hash_for(vendor_dir: &Path, dist: &str, version: &str) -> Result<String> {
-    let info = find_dist_info(vendor_dir, dist, version)?;
-    let rels = read_record(&info.join("RECORD"))?;
-    hash_unpacked(vendor_dir, &rels)
 }
 
 /// First 16 hex characters of a hash, for verbose lines.
@@ -341,20 +259,8 @@ fn remove(ui: &mut Ui, name: &str) -> Result<Outcome> {
         .with_context(|| format!("{name:?} is not vendored"))?
         .clone();
     let vendor_dir = root.join(VENDOR_DIR);
-    if let Ok(wheel) = find_wheel(&vendor_dir, &dist, &entry.version) {
-        std::fs::remove_file(&wheel)
-            .with_context(|| format!("cannot delete {}", wheel.display()))?;
-    } else {
-        let info = find_dist_info(&vendor_dir, &dist, &entry.version)?;
-        for rel in read_record(&info.join("RECORD"))? {
-            let p = vendor_dir.join(&rel);
-            if p.is_file() {
-                std::fs::remove_file(&p)
-                    .with_context(|| format!("cannot delete {}", p.display()))?;
-            }
-        }
-        remove_empty_parents(&info, &vendor_dir);
-    }
+    let wheel = find_wheel(&vendor_dir, &dist, &entry.version)?;
+    std::fs::remove_file(&wheel).with_context(|| format!("cannot delete {}", wheel.display()))?;
     manifest.vendor.remove(&dist);
     pite_project::save_manifest(&root, &manifest)?;
     ui.success(
@@ -370,19 +276,6 @@ fn remove(ui: &mut Ui, name: &str) -> Result<Outcome> {
         schema_version: SCHEMA_VERSION,
         removed: dist,
     })
-}
-
-fn remove_empty_parents(dir: &Path, stop: &Path) {
-    let mut dir = dir.to_path_buf();
-    while dir.as_path() != stop && dir.starts_with(stop) {
-        match std::fs::remove_dir(&dir) {
-            Ok(()) => {}
-            Err(_) => return,
-        }
-        if !dir.pop() {
-            return;
-        }
-    }
 }
 
 fn list(ui: &mut Ui) -> Result<Outcome> {
@@ -404,7 +297,7 @@ fn list(ui: &mut Ui) -> Result<Outcome> {
         });
     }
 
-    let mut table = Table::new(&["PACKAGE", "VERSION", "KIND", "STATUS", "STORAGE"]);
+    let mut table = Table::new(&["PACKAGE", "VERSION", "KIND", "STATUS"]);
     let mut packages = Vec::new();
     let mut notes = Vec::new();
     let mut missing = 0usize;
@@ -412,13 +305,11 @@ fn list(ui: &mut Ui) -> Result<Outcome> {
     for name in names {
         let entry = &manifest.vendor[name];
         let wheel = find_wheel(&vendor_dir, name, &entry.version);
-        let unpacked = find_dist_info(&vendor_dir, name, &entry.version);
-        let (status, storage, cells) = match (&wheel, &unpacked) {
-            (Ok(_), _) => ("ok", Some("zipped"), Cell::success("Cached")),
-            (_, Ok(_)) => ("ok", Some("unpacked"), Cell::success("Cached")),
-            _ => {
+        let (status, cells) = match wheel {
+            Ok(_) => ("ok", Cell::success("Cached")),
+            Err(_) => {
                 missing += 1;
-                ("missing", None, Cell::warning("Missing"))
+                ("missing", Cell::warning("Missing"))
             }
         };
         if entry.direct {
@@ -429,14 +320,12 @@ fn list(ui: &mut Ui) -> Result<Outcome> {
             Cell::plain(entry.version.as_str()),
             Cell::plain(if entry.direct { "direct" } else { "transitive" }),
             cells,
-            Cell::plain(storage.unwrap_or("-")),
         ]);
         packages.push(Package {
             name: name.clone(),
             version: entry.version.clone(),
             direct: entry.direct,
             status,
-            storage,
         });
         notes.push(format!("    Pinned to {}", short_hash(&entry.sha256)));
     }
@@ -498,9 +387,8 @@ fn verify(ui: &mut Ui) -> Result<Outcome> {
     let mut packages = Vec::new();
     for name in names {
         let entry = &manifest.vendor[name];
-        let hash = find_wheel(&vendor_dir, name, &entry.version)
-            .and_then(|wheel| sha256_file(&wheel))
-            .or_else(|_| tree_hash_for(&vendor_dir, name, &entry.version));
+        let hash =
+            find_wheel(&vendor_dir, name, &entry.version).and_then(|wheel| sha256_file(&wheel));
         let (status, detail, cell) = match hash {
             Ok(actual) if actual == entry.sha256 => {
                 verified += 1;
@@ -538,7 +426,6 @@ fn verify(ui: &mut Ui) -> Result<Outcome> {
             version: entry.version.clone(),
             direct: entry.direct,
             status,
-            storage: None,
         });
     }
 
@@ -587,7 +474,7 @@ mod tests {
     #[cfg(unix)]
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    fn make_wheel(dir: &Path, dist: &str, version: &str, native: bool) -> PathBuf {
+    fn make_wheel(dir: &Path, dist: &str, version: &str) -> PathBuf {
         let name = format!("{dist}-{version}-py3-none-any.whl");
         let path = dir.join(&name);
         let file = std::fs::File::create(&path).unwrap();
@@ -595,10 +482,6 @@ mod tests {
         let opts = zip::write::SimpleFileOptions::default();
         zip.start_file(format!("{dist}/__init__.py"), opts).unwrap();
         zip.write_all(b"x = 1\n").unwrap();
-        if native {
-            zip.start_file(format!("{dist}/_n.so"), opts).unwrap();
-            zip.write_all(b"\x7fELF").unwrap();
-        }
         let dist_info = format!("{dist}-{version}.dist-info");
         for f in ["METADATA", "WHEEL", "RECORD"] {
             zip.start_file(format!("{dist_info}/{f}"), opts).unwrap();
@@ -617,31 +500,17 @@ mod tests {
             Some(("demo_pkg".to_string(), "1.0".to_string()))
         );
         assert_eq!(parse_wheel_filename("nope.zip"), None);
-        let dir = std::env::temp_dir().join(format!("pite-vt-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let pure = make_wheel(&dir, "pure", "1.0", false);
-        let nat = make_wheel(&dir, "nat", "2.0", true);
-        assert!(!wheel_has_native(&pure).unwrap());
-        assert!(wheel_has_native(&nat).unwrap());
-        assert_eq!(wheel_top_levels(&pure).unwrap(), vec!["pure".to_string()]);
         assert!(parse_spec("a==1.0").is_ok());
         assert!(parse_spec("a>=1.0").is_err());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn vendor_provides_sees_trees_and_zips() {
+    fn vendor_provides_sees_zips() {
         let dir = std::env::temp_dir().join(format!("pite-vp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(!vendor_provides(&dir, "anything"));
-        std::fs::create_dir_all(dir.join("treepkg")).unwrap();
-        std::fs::write(dir.join("treepkg").join("__init__.py"), b"x=1").unwrap();
-        std::fs::write(dir.join("mod.py"), b"y=2").unwrap();
-        make_wheel(&dir, "zippkg", "1.0", false);
-        assert!(vendor_provides(&dir, "treepkg"));
-        assert!(vendor_provides(&dir, "mod"));
+        make_wheel(&dir, "zippkg", "1.0");
         assert!(vendor_provides(&dir, "zippkg"));
         assert!(!vendor_provides(&dir, "missing"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -669,8 +538,8 @@ mod tests {
         let wheels = std::env::temp_dir().join(format!("pite-vw-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&wheels);
         std::fs::create_dir_all(&wheels).unwrap();
-        make_wheel(&wheels, "demo", "1.0", false);
-        make_wheel(&wheels, "natpkg", "2.0", true);
+        make_wheel(&wheels, "demo", "1.0");
+        make_wheel(&wheels, "dep", "2.0");
         let fake = wheels.join("pip");
         std::fs::write(&fake, FAKE_PIP).unwrap();
         #[cfg(unix)]
@@ -683,18 +552,17 @@ mod tests {
         std::env::set_current_dir(&dir).unwrap();
         std::env::set_var("PITE_PIP_BIN", &fake);
         std::env::set_var("PITE_FAKE_WHEELS", &wheels);
-        add(&mut Ui::silent(), "demo==1.0", false, false).unwrap();
+        add(&mut Ui::silent(), "demo==1.0").unwrap();
         let manifest = pite_project::load_manifest(&dir).unwrap();
         assert!(manifest.vendor["demo"].direct);
-        assert!(!manifest.vendor["natpkg"].direct);
+        assert!(!manifest.vendor["dep"].direct);
         assert!(dir
             .join("vendor")
             .join("demo-1.0-py3-none-any.whl")
             .is_file());
         assert!(dir
             .join("vendor")
-            .join("natpkg")
-            .join("__init__.py")
+            .join("dep-2.0-py3-none-any.whl")
             .is_file());
         assert_eq!(verify(&mut Ui::silent()).unwrap().exit, 0);
         std::fs::write(
@@ -717,7 +585,7 @@ mod tests {
         let wheels = std::env::temp_dir().join(format!("pite-vw2-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&wheels);
         std::fs::create_dir_all(&wheels).unwrap();
-        make_wheel(&wheels, "solo", "3.0", false);
+        make_wheel(&wheels, "solo", "3.0");
         let fake = wheels.join("pip");
         std::fs::write(&fake, FAKE_PIP).unwrap();
         #[cfg(unix)]
@@ -730,7 +598,7 @@ mod tests {
         std::env::set_current_dir(&dir).unwrap();
         std::env::set_var("PITE_PIP_BIN", &fake);
         std::env::set_var("PITE_FAKE_WHEELS", &wheels);
-        add(&mut Ui::silent(), "solo", false, false).unwrap();
+        add(&mut Ui::silent(), "solo").unwrap();
         remove(&mut Ui::silent(), "solo").unwrap();
         let manifest = pite_project::load_manifest(&dir).unwrap();
         assert!(manifest.vendor.is_empty());
