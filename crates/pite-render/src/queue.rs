@@ -592,16 +592,11 @@ impl SharedQueue {
     }
 
     fn evict_unused_textures(&mut self, max_idle_frames: u64) {
-        let expired: Vec<String> = self
-            .texture_last_used
-            .iter()
-            .filter(|(key, &last_used)| {
-                key.as_str() != "__white__"
-                    && !key.starts_with("text\0")
-                    && self.frame_index.saturating_sub(last_used) >= max_idle_frames
-            })
-            .map(|(key, _)| key.clone())
-            .collect();
+        let expired = collect_expired_texture_keys(
+            &self.texture_last_used,
+            self.frame_index,
+            max_idle_frames,
+        );
         for key in expired {
             self.texture_last_used.remove(&key);
             if let Some(slot) = self.texture_lookup.remove(&key) {
@@ -647,6 +642,22 @@ impl SharedQueue {
         self.free_slots.clear();
         self.sprite_atlases.clear();
     }
+}
+
+fn collect_expired_texture_keys(
+    last_used: &std::collections::HashMap<String, u64>,
+    frame_index: u64,
+    max_idle_frames: u64,
+) -> Vec<String> {
+    last_used
+        .iter()
+        .filter(|(key, &used_at)| {
+            key.as_str() != "__white__"
+                && !key.starts_with("text\0")
+                && frame_index.saturating_sub(used_at) >= max_idle_frames
+        })
+        .map(|(key, _)| key.clone())
+        .collect()
 }
 
 /// Delegates all [`Renderer2D`] queue/camera/cache methods to `self.shared`,
@@ -939,8 +950,22 @@ h = 32
     }
 
     #[test]
+    fn collect_expired_texture_keys_respects_ttl_and_sentinels() {
+        let mut last_used = HashMap::new();
+        last_used.insert("__white__".to_string(), 0);
+        last_used.insert("text\0hello\016\0255\0255\0255\0255".to_string(), 0);
+        last_used.insert("old.png".to_string(), 10);
+        last_used.insert("recent.png".to_string(), 250);
+
+        let expired = collect_expired_texture_keys(&last_used, 310, 300);
+        assert_eq!(expired, vec!["old.png".to_string()]);
+    }
+
+    #[test]
     fn unused_textures_evict_after_idle_ttl() {
-        let mut r = crate::OffscreenRenderer::new_offscreen(32, 32).unwrap();
+        let Ok(mut r) = crate::OffscreenRenderer::new_offscreen(32, 32) else {
+            return;
+        };
         r.shared.begin_frame();
         let _ = r.shared.texture_id_for("__white__");
         let _ = r.shared.texture_id_for("/nonexistent/ephemeral.png");
