@@ -64,6 +64,17 @@ pub fn project_dir() -> Option<std::path::PathBuf> {
     PROJECT_DIR.lock().expect("project dir lock").clone()
 }
 
+/// Per-game OS user data root used to resolve `user://` persistence paths.
+static USER_DIR: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+pub fn set_user_dir(dir: Option<std::path::PathBuf>) {
+    *USER_DIR.lock().expect("user dir lock") = dir;
+}
+
+pub fn user_dir() -> Option<std::path::PathBuf> {
+    USER_DIR.lock().expect("user dir lock").clone()
+}
+
 pub fn is_reserved(name: &str) -> bool {
     RESERVED_METHODS.contains(&name)
 }

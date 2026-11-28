@@ -115,6 +115,88 @@ pub fn parse_rel_subpath(rel_path: &str) -> std::result::Result<PathBuf, ResPath
     parse_res_rel(&format!("res://{rel_path}"))
 }
 
+/// Sanitizes an application name for use as a directory under the OS user data root.
+pub fn sanitize_app_dir_name(app_name: &str) -> String {
+    let cleaned: String = app_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches('-');
+    if trimmed.is_empty() {
+        "default".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Returns the per-game OS user data directory (`user://` root):
+/// - Linux: `$XDG_DATA_HOME/pite/<app>` or `$HOME/.local/share/pite/<app>`
+/// - macOS: `$HOME/Library/Application Support/pite/<app>`
+/// - Windows: `%APPDATA%\pite\<app>`
+pub fn user_data_dir(app_name: &str) -> PathBuf {
+    let app = sanitize_app_dir_name(app_name);
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(dir) = std::env::var_os("APPDATA").or_else(|| std::env::var_os("LOCALAPPDATA"))
+        {
+            return PathBuf::from(dir).join("pite").join(app);
+        }
+        std::env::temp_dir().join("pite").join(app)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("pite")
+                .join(app);
+        }
+        std::env::temp_dir().join("pite").join(app)
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
+            if !xdg.is_empty() {
+                return PathBuf::from(xdg).join("pite").join(app);
+            }
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join("pite")
+                .join(app);
+        }
+        std::env::temp_dir().join("pite").join(app)
+    }
+}
+
+/// Resolves a `user://` URI or relative path inside `user_dir`, rejecting traversal
+/// (`..`), absolute paths, and null bytes.
+pub fn resolve_user_path(
+    user_dir: &Path,
+    rel_or_uri: &str,
+) -> std::result::Result<PathBuf, ResPathError> {
+    if rel_or_uri.contains('\0') {
+        return Err(ResPathError::NullByte {
+            path: rel_or_uri.to_string(),
+        });
+    }
+    let stripped = rel_or_uri.strip_prefix("user://").unwrap_or(rel_or_uri);
+    if stripped.is_empty() {
+        return Ok(user_dir.to_path_buf());
+    }
+    let rel = parse_rel_subpath(stripped)?;
+    Ok(user_dir.join(rel))
+}
+
 /// Validates a single path entry name (no separators, `.`, `..`, or null bytes).
 pub fn validate_entry_name(name: &str) -> std::result::Result<(), ResPathError> {
     if name.contains('\0') {
@@ -399,5 +481,26 @@ mod tests {
         assert!(validate_entry_name("../evil").is_err());
         assert!(validate_entry_name("a/b").is_err());
         assert!(validate_entry_name("a\\b").is_err());
+    }
+
+    #[test]
+    fn resolves_user_paths_and_rejects_traversal() {
+        let root = PathBuf::from("/tmp/pite-user-test");
+        assert_eq!(resolve_user_path(&root, "").unwrap(), root);
+        assert_eq!(resolve_user_path(&root, "user://").unwrap(), root);
+        assert_eq!(
+            resolve_user_path(&root, "user://saves/slot1.json").unwrap(),
+            root.join("saves").join("slot1.json")
+        );
+        assert_eq!(
+            resolve_user_path(&root, "slot1.json").unwrap(),
+            root.join("slot1.json")
+        );
+        assert!(resolve_user_path(&root, "../secret").is_err());
+        assert!(resolve_user_path(&root, "user://../secret").is_err());
+        assert!(resolve_user_path(&root, "/etc/passwd").is_err());
+        assert!(resolve_user_path(&root, "a\0b").is_err());
+        assert!(user_data_dir("My Game!").ends_with("pite/My-Game"));
+        assert!(user_data_dir("...").ends_with("pite/default"));
     }
 }

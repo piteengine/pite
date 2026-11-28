@@ -67,6 +67,106 @@ fn frames(atlas_ref: &str) -> PyResult<Vec<String>> {
     Ok(atlas.names().into_iter().map(str::to_string).collect())
 }
 
+fn active_user_dir() -> PyResult<PathBuf> {
+    Ok(crate::user_dir().unwrap_or_else(|| pite_core::user_data_dir("default")))
+}
+
+fn resolve_save_target(name: &str) -> PyResult<PathBuf> {
+    let stripped = name.strip_prefix("user://").unwrap_or(name);
+    if stripped.is_empty() {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "save name must not be empty",
+        ));
+    }
+    let root = active_user_dir()?;
+    let mut path = pite_core::resolve_user_path(&root, name)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{e}")))?;
+    if path.extension().is_none() {
+        path.set_extension("json");
+    }
+    Ok(path)
+}
+
+/// Resolve a `user://` URI or relative path inside the game's persistent user data directory.
+#[pyfunction]
+#[pyo3(signature = (rel = ""))]
+fn user_path(rel: &str) -> PyResult<String> {
+    let root = active_user_dir()?;
+    let resolved = pite_core::resolve_user_path(&root, rel)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{e}")))?;
+    let parent = if rel.is_empty() || rel == "user://" {
+        Some(resolved.as_path())
+    } else {
+        resolved.parent()
+    };
+    if let Some(dir) = parent {
+        std::fs::create_dir_all(dir).map_err(|e| {
+            pyo3::exceptions::PyRuntimeError::new_err(format!(
+                "cannot create user dir {}: {e}",
+                dir.display()
+            ))
+        })?;
+    }
+    Ok(resolved.to_string_lossy().into_owned())
+}
+
+/// Serialize `data` as JSON and write it atomically under `user://` (auto-appends `.json` if no extension).
+#[pyfunction]
+fn save(py: Python<'_>, name: &str, data: Bound<'_, PyAny>) -> PyResult<String> {
+    let path = resolve_save_target(name)?;
+    let json = py.import("json")?;
+    let kwargs = pyo3::types::PyDict::new(py);
+    kwargs.set_item("indent", 2)?;
+    let serialized: String = json
+        .call_method("dumps", (data,), Some(&kwargs))?
+        .extract()?;
+
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            pyo3::exceptions::PyRuntimeError::new_err(format!(
+                "cannot create save dir {}: {e}",
+                parent.display()
+            ))
+        })?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serialized.as_bytes()).map_err(|e| {
+        pyo3::exceptions::PyRuntimeError::new_err(format!(
+            "cannot write save temp {}: {e}",
+            tmp.display()
+        ))
+    })?;
+    std::fs::rename(&tmp, &path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        pyo3::exceptions::PyRuntimeError::new_err(format!(
+            "cannot commit save {}: {e}",
+            path.display()
+        ))
+    })?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Load JSON data from `user://` (returns `default` when missing; raises on corrupt JSON).
+#[pyfunction]
+#[pyo3(signature = (name, default = None))]
+fn load(py: Python<'_>, name: &str, default: Option<Py<PyAny>>) -> PyResult<Py<PyAny>> {
+    let path = resolve_save_target(name)?;
+    if !path.exists() {
+        return Ok(default.unwrap_or_else(|| py.None()));
+    }
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        pyo3::exceptions::PyRuntimeError::new_err(format!(
+            "cannot read save {}: {e}",
+            path.display()
+        ))
+    })?;
+    let json = py.import("json")?;
+    let val = json.call_method1("loads", (text,)).map_err(|e| {
+        pyo3::exceptions::PyRuntimeError::new_err(format!("corrupt save {}: {e}", path.display()))
+    })?;
+    Ok(val.unbind())
+}
+
 #[pyfunction]
 fn _vfs_read_module(name: &str, extra_prefixes: Vec<String>) -> Option<(String, String, bool)> {
     let rel_mod = name.replace('.', "/");
@@ -187,6 +287,9 @@ fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<crate::tween::PyTween>()?;
     m.add_class::<crate::tween::PyPropertyTweener>()?;
     m.add_function(wrap_pyfunction!(tween, m)?)?;
+    m.add_function(wrap_pyfunction!(user_path, m)?)?;
+    m.add_function(wrap_pyfunction!(save, m)?)?;
+    m.add_function(wrap_pyfunction!(load, m)?)?;
     m.add_function(wrap_pyfunction!(_vfs_read_module, m)?)?;
     m.add("action", PyInputAction)?;
     m.add_class::<crate::descriptor::PyChildDescriptor>()?;

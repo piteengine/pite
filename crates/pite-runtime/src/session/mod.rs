@@ -125,6 +125,13 @@ impl GameSession {
         pite_script::set_current_physics(Some(session.physics.clone()));
         pite_audio::set_project_dir(session.project_dir.clone());
         pite_script::set_project_dir(session.project_dir.clone());
+        let app_name = session
+            .project_dir
+            .as_deref()
+            .and_then(|dir| pite_project::load_manifest(dir).ok())
+            .map(|m| m.project.name)
+            .unwrap_or_else(|| "default".to_string());
+        pite_script::set_user_dir(Some(pite_core::user_data_dir(&app_name)));
         session.reload_input_map();
         session.load_project_plugins()?;
         session.rebuild()?;

@@ -789,3 +789,67 @@ class ChildInheritActive(BaseActive):
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn user_save_load_and_user_path_round_trip() {
+    let dir = test_dir("user-save");
+    crate::set_user_dir(Some(dir.clone()));
+
+    let script = fixture(
+        &dir,
+        "save_test.py",
+        r#"
+import pite
+
+class SaveTester(pite.Node):
+    def _ready(self):
+        assert pite.load("missing") is None
+        assert pite.load("missing", {"hp": 100}) == {"hp": 100}
+        saved = pite.save("slot1", {"hp": 80, "items": ["sword"]})
+        assert saved.endswith("slot1.json")
+        assert pite.load("user://slot1.json") == {"hp": 80, "items": ["sword"]}
+        raw = pite.user_path("user://custom/notes.txt")
+        assert raw.endswith("notes.txt")
+        with open(raw, "w") as f:
+            f.write("ok")
+        try:
+            pite.save("../escape", {"bad": 1})
+            raise AssertionError("traversal should have failed")
+        except ValueError:
+            pass
+"#,
+    );
+
+    let host = std::sync::Arc::new(crate::ScriptHost::new(pite_core::NodeTree::new()));
+    let mut b = Pyo3Backend::new("tester");
+    b.load(&script, "SaveTester").unwrap();
+    crate::host::with_current_host(&host, || b.call_ready().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(dir.join("custom").join("notes.txt")).unwrap(),
+        "ok"
+    );
+
+    std::fs::write(dir.join("corrupt.json"), "{bad json").unwrap();
+    let corrupt_script = fixture(
+        &dir,
+        "corrupt_test.py",
+        r#"
+import pite
+
+class CorruptTester(pite.Node):
+    def _ready(self):
+        try:
+            pite.load("corrupt")
+            raise AssertionError("corrupt save should have failed")
+        except RuntimeError:
+            pass
+"#,
+    );
+    let mut c = Pyo3Backend::new("corrupt");
+    c.load(&corrupt_script, "CorruptTester").unwrap();
+    let host2 = std::sync::Arc::new(crate::ScriptHost::new(pite_core::NodeTree::new()));
+    crate::host::with_current_host(&host2, || c.call_ready().unwrap());
+
+    crate::set_user_dir(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
