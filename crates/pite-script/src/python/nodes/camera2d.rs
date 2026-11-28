@@ -22,5 +22,11 @@ impl PyCamera2D {
 crate::pite_props! {
     PyCamera2D {
         zoom: Num,
+        smoothing: Bool,
+        smoothing_speed: Num,
+        limit_left: Int,
+        limit_top: Int,
+        limit_right: Int,
+        limit_bottom: Int,
     }
 }

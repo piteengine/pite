@@ -68,6 +68,7 @@ pub struct GameSession {
     atlas_cache: HashMap<PathBuf, pite_render::atlas::Atlas>,
     tilemap_cache: HashMap<String, BakedTileMap>,
     has_animated_sprites: bool,
+    camera_pos: Option<(f64, f64)>,
 }
 
 impl GameSession {
@@ -120,6 +121,7 @@ impl GameSession {
             atlas_cache: HashMap::new(),
             tilemap_cache: HashMap::new(),
             has_animated_sprites: false,
+            camera_pos: None,
         };
         pite_script::set_current_host(session.host.clone());
         pite_script::set_current_physics(Some(session.physics.clone()));
@@ -318,29 +320,113 @@ impl GameSession {
     }
 
     pub fn effective_zoom(&self) -> f64 {
-        let ((_, _), zoom) = self.camera_view();
+        let zoom = self.camera_zoom();
         let design = self.design_size().unwrap_or(self.viewport);
         zoom * pite_render::fit_scale(design, self.viewport)
     }
 
-    pub fn camera_view(&self) -> ((f64, f64), f64) {
+    fn camera_zoom(&self) -> f64 {
         self.host.with_tree(|tree| {
             tree.iter()
                 .find(|n| n.type_name == "Camera2D")
-                .map(|cam| {
-                    let zoom = match cam.props.get("zoom") {
-                        Some(PropValue::Num(z)) => *z,
-                        _ => 1.0,
-                    };
-                    (global_position(tree, &cam.id), zoom)
+                .and_then(|cam| match cam.props.get("zoom") {
+                    Some(PropValue::Num(z)) => Some(*z),
+                    _ => None,
                 })
-                .unwrap_or(((0.0, 0.0), 1.0))
+                .unwrap_or(1.0)
         })
+    }
+
+    pub(crate) fn update_camera(&mut self, delta: f64) {
+        let design = self.design_size().unwrap_or(self.viewport);
+        let eff_zoom = self.camera_zoom() * pite_render::fit_scale(design, self.viewport);
+        let half_w = self.viewport.0 as f64 / (2.0 * eff_zoom.max(1e-6));
+        let half_h = self.viewport.1 as f64 / (2.0 * eff_zoom.max(1e-6));
+
+        let cam_info = self.host.with_tree(|tree| {
+            tree.iter().find(|n| n.type_name == "Camera2D").map(|cam| {
+                let target = global_position(tree, &cam.id);
+                let smoothing = matches!(cam.props.get("smoothing"), Some(PropValue::Bool(true)));
+                let speed = match cam.props.get("smoothing_speed") {
+                    Some(PropValue::Num(s)) => *s,
+                    _ => 5.0,
+                };
+                let limit_left = match cam.props.get("limit_left") {
+                    Some(PropValue::Int(v)) => *v as f64,
+                    _ => -10_000_000.0,
+                };
+                let limit_top = match cam.props.get("limit_top") {
+                    Some(PropValue::Int(v)) => *v as f64,
+                    _ => -10_000_000.0,
+                };
+                let limit_right = match cam.props.get("limit_right") {
+                    Some(PropValue::Int(v)) => *v as f64,
+                    _ => 10_000_000.0,
+                };
+                let limit_bottom = match cam.props.get("limit_bottom") {
+                    Some(PropValue::Int(v)) => *v as f64,
+                    _ => 10_000_000.0,
+                };
+                (
+                    target,
+                    smoothing,
+                    speed,
+                    (limit_left, limit_top, limit_right, limit_bottom),
+                )
+            })
+        });
+
+        let Some((target, smoothing, speed, (left, top, right, bottom))) = cam_info else {
+            self.camera_pos = None;
+            return;
+        };
+
+        let pos = if smoothing && delta > 0.0 {
+            if let Some(prev) = self.camera_pos {
+                let alpha = 1.0 - (-speed.max(0.01) * delta).exp();
+                (
+                    prev.0 + (target.0 - prev.0) * alpha,
+                    prev.1 + (target.1 - prev.1) * alpha,
+                )
+            } else {
+                target
+            }
+        } else {
+            target
+        };
+
+        let clamped_x = clamp_axis(pos.0, left, right, half_w);
+        let clamped_y = clamp_axis(pos.1, top, bottom, half_h);
+        self.camera_pos = Some((clamped_x, clamped_y));
+    }
+
+    pub fn camera_view(&self) -> ((f64, f64), f64) {
+        let zoom = self.camera_zoom();
+        if let Some(pos) = self.camera_pos {
+            return (pos, zoom);
+        }
+        let pos = self.host.with_tree(|tree| {
+            tree.iter()
+                .find(|n| n.type_name == "Camera2D")
+                .map(|cam| global_position(tree, &cam.id))
+                .unwrap_or((0.0, 0.0))
+        });
+        (pos, zoom)
     }
 
     pub fn frame(&mut self, delta: f64) {
         self.poll_watch();
         self.update(delta);
         pite_script::input_begin_frame();
+    }
+}
+
+fn clamp_axis(pos: f64, min_limit: f64, max_limit: f64, half_view: f64) -> f64 {
+    let min_center = min_limit + half_view;
+    let max_center = max_limit - half_view;
+    if min_center > max_center {
+        (min_limit + max_limit) * 0.5
+    } else {
+        pos.clamp(min_center, max_center)
     }
 }

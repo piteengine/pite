@@ -15,6 +15,7 @@ impl GameSession {
         // Install the current camera pose so `pite.screen_to_world` (used by
         // `PyButton::_process` to hit-test clicks against world-space button
         // positions) sees this frame's camera before the `_process` loop.
+        self.update_camera(delta);
         let ((cx, cy), _) = self.camera_view();
         pite_script::set_camera_view((cx, cy), self.effective_zoom(), self.viewport);
 

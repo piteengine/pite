@@ -4,6 +4,9 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **`Camera2D` Smoothing & Bounds**:
+    - Added `smoothing` (`Bool`), `smoothing_speed` (`Num`), `limit_left`, `limit_top`, `limit_right`, and `limit_bottom` (`Int`, defaulting to `±10_000_000`) to `Camera2D` in `pite-core`, `pite-runtime`, and `pite-script`.
+    - Implemented frame-rate-independent exponential camera smoothing and viewport-aware world-bounds clamping in `GameSession::update_camera`.
 - **User Save Data (`user://` Persistence API)**:
     - Added per-game OS user-data directory resolution (`user_data_dir`, `resolve_user_path`) in `pite-core`, mapping `user://` to `$XDG_DATA_HOME/pite/<game>` / `~/.local/share/pite/<game>` on Linux, `~/Library/Application Support/pite/<game>` on macOS, and `%APPDATA%\pite\<game>` on Windows while rejecting traversal and null-byte escapes.
     - Exposed `pite.save(name, data)` (atomic `.json.tmp` + rename JSON writes), `pite.load(name, default=None)` (returns `default` when missing, raises `RuntimeError` on corrupt JSON), and `pite.user_path(rel="")` to Python scripts.

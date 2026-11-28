@@ -34,6 +34,7 @@ impl GameSession {
     pub(super) fn rebuild(&mut self) -> Result<()> {
         pite_script::tween_clear();
         self.tilemap_cache.clear();
+        self.camera_pos = None;
         let doc = pite_scene::load_scene_cached(&self.scene)
             .with_context(|| format!("cannot load scene {}", self.scene.display()))?;
         let tree = pite_scene::build_tree_with_schemas(

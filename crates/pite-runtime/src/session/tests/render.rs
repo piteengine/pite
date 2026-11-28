@@ -473,3 +473,89 @@ z_index = 10
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn camera2d_smoothing_and_bounds_clamp_view() {
+    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("pite-cam-bounds-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("scenes")).unwrap();
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    std::fs::write(
+        dir.join("pite.toml"),
+        "[project]\nname = \"cam\"\nwindow_width = 800\nwindow_height = 600\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("scripts").join("cam.py"),
+        r#"import pite
+class Cam(pite.Camera2D):
+    def _process(self, delta):
+        self.position.x = 2000.0
+        self.position.y = -2000.0
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("scenes").join("main.ptscn"),
+        r#"format_version = 1
+root = "root"
+
+[[node]]
+id = "root"
+type = "Node2D"
+name = "Main"
+
+[[node]]
+id = "cam"
+type = "Camera2D"
+name = "Cam"
+parent = "root"
+
+[node.props]
+position = [0.0, 0.0]
+smoothing = true
+smoothing_speed = 2.0
+limit_left = -500
+limit_top = -500
+limit_right = 1000
+limit_bottom = 500
+
+[node.script]
+path = "res://scripts/cam.py"
+class = "Cam"
+"#,
+    )
+    .unwrap();
+
+    let mut session = GameSession::open(&dir.join("scenes").join("main.ptscn"), true).unwrap();
+    session.set_viewport(800, 600);
+    // First frame snaps to initial (0, 0) (clamped to [-100..600, -200..200]),
+    // while script moves target to (2000, -2000).
+    session.frame(0.016);
+    let (p1, _) = session.camera_view();
+    assert_eq!(p1, (0.0, 0.0));
+
+    // Second frame smooths toward (2000, -2000) without snapping all the way,
+    // and remains inside [limit_left + 400, limit_right - 400] = [-100, 600].
+    session.frame(0.05);
+    let (p2, _) = session.camera_view();
+    assert!(
+        p2.0 > 0.0 && p2.0 < 600.0,
+        "expected smoothed x, got {p2:?}"
+    );
+    assert!(
+        p2.1 < 0.0 && p2.1 >= -200.0,
+        "expected smoothed/clamped y, got {p2:?}"
+    );
+
+    // Many frames later: clamped cleanly to (600, -200).
+    for _ in 0..60 {
+        session.frame(0.05);
+    }
+    let (p_final, _) = session.camera_view();
+    assert!((p_final.0 - 600.0).abs() < 1e-3, "got {p_final:?}");
+    assert!((p_final.1 - (-200.0)).abs() < 1e-3, "got {p_final:?}");
+
+    std::fs::remove_dir_all(&dir).ok();
+}
