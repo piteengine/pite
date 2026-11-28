@@ -45,6 +45,7 @@ runs:
       if: ${{ inputs.cache-key != '' }}
       uses: Swatinem/rust-cache@v2
       with:
+        prefix-key: v0-rust-${{ inputs.cache-key }}
         shared-key: ${{ inputs.cache-key }}
 
     - name: Install ALSA headers (cpal device output)

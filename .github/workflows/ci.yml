@@ -175,6 +175,10 @@ jobs:
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
+      - name: Set up Python 3.12 (shared libpython for pite)
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - name: Download built pite CLI
         uses: actions/download-artifact@v8
         with:
@@ -184,4 +188,6 @@ jobs:
         shell: bash
         run: |
           chmod +x target/debug/pite
-          PITE_BIN="$PWD/target/debug/pite" bash scripts/check-examples.sh
+          PY_LIBDIR="$(python -c "import sysconfig; print(sysconfig.get_config_var('LIBDIR') or '')")"
+          LD_LIBRARY_PATH="$PY_LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+            PITE_BIN="$PWD/target/debug/pite" bash scripts/check-examples.sh
