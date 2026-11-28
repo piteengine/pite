@@ -321,12 +321,17 @@ fn third_party_import_warns_once() {
     )
     .expect("write script");
     std::fs::write(root.join("scripts").join("helper.py"), "x = 1\n").expect("write sibling");
-    std::fs::create_dir_all(root.join("vendor").join("vpkg")).expect("vendor dir");
-    std::fs::write(
-        root.join("vendor").join("vpkg").join("__init__.py"),
-        "y = 2\n",
-    )
-    .expect("write vendored");
+    std::fs::create_dir_all(root.join("vendor")).expect("vendor dir");
+    let whl_path = root.join("vendor").join("vpkg-1.0.0-py3-none-any.whl");
+    let status = std::process::Command::new("python3")
+        .args([
+            "-c",
+            "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1], 'w'); z.writestr('vpkg/__init__.py', 'y = 2\\n'); z.close()",
+        ])
+        .arg(&whl_path)
+        .status()
+        .expect("create wheel");
+    assert!(status.success(), "python3 wheel creation failed");
     let by_hash: HashMap<&str, &str> = HashMap::new();
     let registry = pite_assets::AssetRegistry::default();
     let result = run_ref(&root, &registry, &by_hash);

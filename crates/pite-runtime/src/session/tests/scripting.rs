@@ -99,47 +99,6 @@ fn timer_fires_and_loops() {
 }
 
 #[test]
-fn vendored_import_resolves_in_session() {
-    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("pite-sess-vendor-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("scenes")).unwrap();
-    std::fs::create_dir_all(dir.join("scripts")).unwrap();
-    std::fs::create_dir_all(dir.join("vendor").join("vpkg")).unwrap();
-    std::fs::write(dir.join("pite.toml"), "[project]\nname = \"t\"\n").unwrap();
-    std::fs::write(
-        dir.join("vendor").join("vpkg").join("__init__.py"),
-        "VALUE = 7\n",
-    )
-    .unwrap();
-    std::fs::write(
-        dir.join("scenes").join("main.ptscn"),
-        "format_version = 1\nroot = \"root\"\n\n[[node]]\nid = \"root\"\ntype = \"Node2D\"\nname = \"Main\"\n\n[[node]]\nid = \"m\"\ntype = \"Label\"\nname = \"M\"\nparent = \"root\"\n\n[node.script]\npath = \"res://scripts/m.py\"\nclass = \"M\"\n",
-    )
-    .unwrap();
-    std::fs::write(
-        dir.join("scripts").join("m.py"),
-        "import pite\nimport vpkg\n\nclass M(pite.Label):\n    def _ready(self):\n        self.text = str(vpkg.VALUE)\n",
-    )
-    .unwrap();
-    let scene = dir.join("scenes").join("main.ptscn");
-    let mut session = GameSession::open(&scene, true).unwrap();
-    session.update(0.016);
-    assert!(session.errors().is_empty(), "got: {:?}", session.errors());
-    let text = session
-        .host
-        .with_tree(|t| match t.get(&NodeId::from("m".to_string())) {
-            Some(n) => match n.props.get("text") {
-                Some(PropValue::Str(s)) => s.clone(),
-                _ => String::new(),
-            },
-            None => String::from("<gone>"),
-        });
-    assert_eq!(text, "7");
-    std::fs::remove_dir_all(&dir).ok();
-}
-
-#[test]
 fn zipped_wheel_import_resolves_in_session() {
     let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("pite-sess-zip-{}", std::process::id()));

@@ -14,7 +14,6 @@ homepage = "https://piteengine.github.io/pite"
 [workspace.dependencies]
 # internal
 pite-assets = { path = "crates/pite-assets", version = "0.5.0" }
-pite = { path = "crates/pite-cli", version = "0.5.0" }
 pite-core = { path = "crates/pite-core", version = "0.5.0" }
 pite-editor = { path = "crates/pite-editor", version = "0.5.0" }
 pite-project = { path = "crates/pite-project", version = "0.5.0" }
@@ -25,7 +24,6 @@ pite-script = { path = "crates/pite-script", version = "0.5.0" }
 pite-audio = { path = "crates/pite-audio", version = "0.5.0" }
 pite-export = { path = "crates/pite-export", version = "0.5.0" }
 pite-physics = { path = "crates/pite-physics", version = "0.5.0" }
-pite-player = { path = "crates/pite-player", version = "0.5.0" }
 
 # external
 anyhow = "1"
