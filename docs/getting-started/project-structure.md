@@ -14,6 +14,7 @@ A standard Pite project organizes scenes, scripts, assets, and project settings 
 my-game/
 ├── pite.toml               # Project manifest & configuration
 ├── assets.pite.toml        # Asset manifest & content-hash mapping
+├── input.pite.toml         # Input action bindings (optional)
 ├── scenes/                 # Scene tree files (.ptscn)
 │   ├── main.ptscn          # Initial entry scene
 │   └── _cache/             # Binary scene cache (derived, gitignored)
@@ -22,6 +23,7 @@ my-game/
 │   └── hud.py
 ├── assets/                 # Textures and sprite sheets (.png, .ptatlas)
 ├── sfx/                    # Sound effects and music (.wav, .ogg, .mp3, .flac)
+├── plugins/                # Project-local plugins (optional)
 ├── vendor/                 # Vendored third-party Python wheels
 └── dist/                   # Exported playable builds (gitignored)
 ```

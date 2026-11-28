@@ -5,15 +5,43 @@
 
 # Pite
 
-Pite - A game engine that's handy to use, to change, to own. Rust core, Python scripting, visual editor.
+[![GitHub Release](https://img.shields.io/github/v/release/piteengine/pite?style=flat-square&color=0b9387)](https://github.com/piteengine/pite/releases/latest)
+[![Docs](https://img.shields.io/badge/docs-piteengine.github.io-0b9387?style=flat-square)](https://piteengine.github.io/pite)
+[![crates.io](https://img.shields.io/crates/v/pite?style=flat-square&color=0b9387)](https://crates.io/crates/pite)
+[![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0b9387?style=flat-square)](LICENSE-MIT)
 
-Build games from scenes and nodes (not ECS) - edit visually, script in Python.
+**A 2D game engine that's handy to use, to change, to own.**  
+Rust core, Python 3.12 scripting, visual editor, and single-command desktop exports. Build games from scenes and nodes (not ECS).
 
 <p align="center">
   <img src="docs/images/editor.png" width="800" alt="Pite editor" />
   <br/>
   <em>The Pite editor running the "Gem Collector" example</em>
 </p>
+
+## What It Looks Like
+
+```python
+import pite
+
+class Player(pite.Node2D):
+    speed: float = 220.0
+
+    def _process(self, delta: float):
+        move = pite.action.vector("move_left", "move_right", "move_up", "move_down")
+        self.position += move * self.speed * delta
+```
+
+## What's in the Box
+
+| Area                    | Capabilities                                                                                                                         |
+| :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| **Scene Tree**          | Human-readable `.ptscn` TOML scenes, content-hashed binary `_cache/`, reusable scene instances                                       |
+| **2D Rendering**        | Pure-Rust `wgpu` batch renderer, `z_index` layering, `modulate` tinting, `AnimatedSprite2D` (`.ptatlas`), `TileMap2D` (`.ptmap`)     |
+| **Physics & Audio**     | `rapier2d` 2D physics & character controller; WAV/OGG/MP3/FLAC audio with silent-simulation fallback                                 |
+| **Visual Editor**       | Viewport pan/zoom & 2D transform gizmo, Scene Tree, Inspector, Visual Atlas Editor, built-in Pyright LSP, Undo/Redo                  |
+| **Scripting & Plugins** | Embedded Python 3.12, `pite.tween()`, `pite.action` input mapping, live hot reload, project-local plugins (`plugins/`)               |
+| **Export & Tooling**    | `pite check` static validation, `assets.pite.toml` hash tracking, `pite export linux\|windows\|macos` (~20–52 MB standalone)         |
 
 ## Quickstart
 
@@ -73,75 +101,45 @@ Python is bundled: export fetches a pinned CPython 3.12 (checksum-verified, cach
 
 ## Why it's built this way
 
-Pite is designed around deliberate architectural choices that prioritize developer ergonomics, reliability, and fast iteration:
+- **Python for scripting, Rust at the core:** Gameplay logic stays in standard Python 3.12, while 2D rendering (`wgpu`), physics (`rapier2d`), scene traversal, and audio decoding run in native Rust.
+- **Scene Tree & TOML (`.ptscn`):** Scenes are human-readable TOML files with clean git diffs and automatic content-hashed binary caching (`_cache/`).
+- **Static verification (`pite check`):** Detects orphan assets, tracks file moves via `assets.pite.toml` content hashes, validates decoding, and warns on unvendored imports.
+- **Thoughtful defaults:** Silent audio fallback when hardware is missing, live hot reload preserving state/velocities, built-in Pyright LSP, and one-command standalone exports (no system Python required).
 
-### Python for scripting
+### Compared to other engines
 
-Gameplay scripting is primarily about decision-making, game flow, and rapid iteration rather than raw numeric compute. Python provides an expressive, approachable syntax with an immense ecosystem, making gameplay logic intuitive to write and delightful to read.
+- **Godot:** Use Godot if GDScript fits your workflow; Pite targets developers who want standard Python, lean exports (~20–52 MB), and a smaller 2D-only toolset.
+- **Bevy:** Bevy is code-first ECS in Rust; Pite is Scene Tree + visual editor + Python scripting.
+- **Pygame / LÖVE:** Code-only frameworks; Pite adds an integrated visual editor, declarative scenes, built-in physics/audio, and zero-config desktop export.
 
-### Rust at the core
+## Scope & Status
 
-Games demand predictable frame times, memory safety, and native execution speed. Pite builds its engine core in Rust: 2D rendering, physics simulation, scene graph traversal, and asset decoding all execute with native performance and concurrency safety, leaving Python free to orchestrate gameplay without performance bottlenecks.
-
-### Scene Tree model and visual editor
-
-A smooth development workflow requires immediate visual feedback. The Pite editor integrates scene hierarchy, property inspection, asset management, and live gameplay preview into a single focused workspace. The Scene Tree model (scenes and nodes) represents game worlds naturally: parent transforms cascade cleanly down the tree, and scenes compose modularly as reusable branches.
-
-### `pite check` static verification
-
-As games grow to hundreds of assets and scripts, broken references and missing files can easily slip in. `pite check` verifies project integrity in milliseconds: it detects orphan assets, tracks file moves via content hashes in `assets.pite.toml`, validates texture and audio decoding, checks script node references, and warns on third-party imports that standalone exports would drop.
-
-### Human-readable TOML scenes
-
-Storing scenes in human-readable TOML (`.ptscn`) makes version control natural and git diffs clean and reviewable. Merge conflicts are straightforward to resolve, scenes can be edited in any text editor, and runtime loading remains instantaneous thanks to automatic, content-hashed binary caching.
-
-### Why Pite instead of other game engines?
-
-- **Godot:** Pite is not trying to replace Godot. If Godot fits your workflow, use Godot. Pite exists for developers who prefer standard Python over GDScript, value lean standalone exports (~20–30 MB rather than 70+ MB), and desire a lightweight, focused 2D toolset without unnecessary complexity.
-- **Bevy:** Bevy provides an outstanding Entity Component System (ECS) architecture for developers writing games purely in Rust without an editor. Pite is designed for developers who want to write games in Python with a hierarchical Scene Tree and an integrated visual editor.
-- **Pygame and LÖVE:** Pygame and LÖVE are excellent, mature frameworks with passionate communities. They provide a window, input loop, and drawing primitives. Pite complements code with an integrated visual editor, a declarative scene tree, built-in 2D physics and audio mixing, resilient asset tracking, and zero-configuration standalone desktop export.
-
-Pite is built to be handy to use, to change, and to own. It unites Python scripting and Rust performance to deliver a focused, thoughtful developer experience.
-
-### Thoughtful defaults
-
-- **Missing audio hardware?** Automatic silent simulation keeps the game running without crashing.
-- **Script modified?** Live hot reload preserves node state and physics velocities.
-- **Typing code?** Built-in pyright provides instant autocomplete, hover docs, and diagnostics.
-- **Asset moved or renamed?** Content hashes in `assets.pite.toml` keep references intact across scenes and scripts.
-- **Sharing your game?** One-command export produces a self-contained bundle with no Python installation required on the player's machine.
-
-## Scope and focus
-
-- **Focused on 2D desktop:** Pite is dedicated strictly to 2D games on Linux, Windows, and macOS. 3D, mobile, and web targets are outside its current scope.
-- **Active development:** Pite is in the 0.x release series. Core APIs and file formats are stable and tested, with continuous refinements to features and tooling.
-
-## Who Pite is for
-
-- Python developers who want a dedicated 2D game engine using standard Python.
-- Solo developers and indie teams looking for an integrated visual editor rather than a code-only framework.
-- Educators seeking to teach game development with an accessible, industry-standard language.
-- Anyone who wants to understand and inspect their engine's complete architecture from top to bottom.
-
-## Status
-
-**v0.4 is out:**
-
-- 2D flipbook animations (`AnimatedSprite2D`) with `.ptatlas` sprite sheet sequencing, fps/loop timing, playback API, and animation signals
-- Multi-layer 2D tilemaps (`TileMap2D`) via `.ptmap` sidecars with Rapier2D greedy collider coalescing and frustum-culled GPU batch rendering
-- Enhanced `pite check` CLI diagnostics with structured What/Why/Fix cards, 16-color ANSI output, and schema v3 JSON reporting
-- Assets panel file management: creation dialogs, context menus, drag-and-drop file organization, and cross-panel asset assignments
-- Simultaneous scene and code saving on `Ctrl+S` triggering immediate hot reload
-- Schema-driven documentation, inspector descriptions, and build-time generated `pite.pyi` / `pite.py` stubs
-- UI hierarchy refactoring: `Control` extends `Node2D`, inheriting position and rotation transforms directly
-
-**Previous:** v0.3.0 (2D physics with Rapier2D, Vec2 math, hot reload isolation, Symphonia audio), v0.2.0 (vendor dependencies, window scaling, editor gutter and completion), v0.1.1 (`Timer.timeout`), v0.1.0 (crates.io), and earlier milestones — see [`docs/changelog.md`](docs/changelog.md).
+Pite is dedicated to **2D desktop games** (Linux, Windows, macOS) and is in the **0.x** release series (3D, mobile, and web are out of scope). See [`docs/changelog.md`](docs/changelog.md) for full release notes.
 
 ## Workspace
 
 Pite is structured as a modular Rust workspace consisting of 13 crates, all located in [`crates/`](crates). For crate roles, crate dependencies, and architecture documentation, see the [Rust Architecture Reference](https://piteengine.github.io/pite/developer/rust-docs/).
 
+```mermaid
+flowchart LR
+    CLI["pite (CLI)"] --> RT["pite-runtime"]
+    CLI --> ED["pite-editor"]
+    CLI --> EX["pite-export"]
+    RT --> CORE["pite-core (Scene Tree)"]
+    RT --> SCENE["pite-scene (.ptscn)"]
+    RT --> SCRIPT["pite-script (Python 3.12)"]
+    RT --> RENDER["pite-render (wgpu)"]
+    RT --> PHYS["pite-physics (rapier2d)"]
+    RT --> AUDIO["pite-audio"]
+    RT --> ASSETS["pite-assets"]
+    EX --> PLAYER["pite-player (Standalone)"]
+```
+
 All 13 crates are published in lockstep with the engine on [crates.io](https://crates.io) and documented on [docs.rs](https://docs.rs).
+
+### AI Agent Integration
+
+Autonomous coding assistants operating in this repository follow [`AGENTS.md`](AGENTS.md) for workspace conventions, CI commands, and crate boundaries.
 
 ## Docs
 
