@@ -5,6 +5,13 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 
 pub fn resolve_scene_arg(scene: &str) -> Result<PathBuf> {
+    if pite_core::vfs::is_active() {
+        let root = pite_core::vfs::pack_root();
+        if scene.starts_with("res://") {
+            return pite_core::resolve_res(&root, scene).map_err(anyhow::Error::from);
+        }
+        return Ok(root.join(scene.trim_start_matches('/')));
+    }
     let cwd = std::env::current_dir()?;
     if scene.starts_with("res://") {
         let root = pite_project::find_project_root(&cwd)

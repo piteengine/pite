@@ -264,7 +264,7 @@ pub fn sheet_path(root: &Path, atlas_ref: &str) -> Result<PathBuf> {
 /// Load and validate one atlas sidecar, naming the file on failure.
 pub fn load_sidecar(root: &Path, atlas_ref: &str) -> Result<Atlas> {
     let path = atlas_path(root, atlas_ref)?;
-    let text = std::fs::read_to_string(&path).map_err(|source| AssetError::Io {
+    let text = pite_core::vfs::read_to_string(&path).map_err(|source| AssetError::Io {
         op: "read atlas",
         path: path.clone(),
         source,

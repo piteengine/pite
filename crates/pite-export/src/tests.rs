@@ -108,6 +108,8 @@ fn opts(bin: &Path) -> ExportOptions {
         binary: Some(bin.to_path_buf()),
         skip_python_check: true,
         bundle_python: false,
+        unpacked: true,
+        stub_binary: None,
     }
 }
 
@@ -368,6 +370,8 @@ fn bundled_export_layout_has_runtime_and_stdlib() {
             binary: Some(bin.clone()),
             skip_python_check: false,
             bundle_python: true,
+            unpacked: true,
+            stub_binary: None,
         },
         &mut (),
     )
@@ -541,6 +545,8 @@ fn windows_export_ships_the_interpreter_beside_the_binary() {
             binary: Some(bin),
             skip_python_check: false,
             bundle_python: true,
+            unpacked: true,
+            stub_binary: None,
         },
         &mut (),
     )
@@ -584,6 +590,8 @@ fn bin_opts(platform: &str, binary: Option<PathBuf>) -> ExportOptions {
         binary,
         skip_python_check: true,
         bundle_python: false,
+        unpacked: true,
+        stub_binary: None,
     }
 }
 
@@ -798,6 +806,8 @@ fn macos_export_layout_without_bundle() {
             binary: Some(bin),
             skip_python_check: true,
             bundle_python: false,
+            unpacked: true,
+            stub_binary: None,
         },
         &mut (),
     )
@@ -890,6 +900,49 @@ fn export_bundles_enabled_runtime_plugins_and_strips_editor_code() {
         !game.join("plugins/disabled_plug").exists(),
         "disabled plugin must not be exported"
     );
+
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::remove_dir_all(&report.out_dir).ok();
+}
+
+#[test]
+fn packed_single_file_embeds_runtime_and_game_files() {
+    use pite_core::vfs::VfsProvider;
+    use pite_runtime::pack::ZipVfsProvider;
+
+    let (dir, bin) = fixture("packed");
+    let fake_stub = dir.join("fake-stub");
+    std::fs::write(&fake_stub, b"FAKESTUB").unwrap();
+
+    let report = export_project(
+        &dir,
+        &ExportOptions {
+            platform: "linux".to_string(),
+            out_dir: None,
+            binary: Some(bin),
+            skip_python_check: true,
+            bundle_python: false,
+            unpacked: false,
+            stub_binary: Some(fake_stub),
+        },
+        &mut (),
+    )
+    .unwrap();
+
+    assert!(report.binary.is_file(), "packed binary must exist");
+    assert!(!report.out_dir.join("game").exists(), "no loose game/ dir");
+    assert!(!report.out_dir.join("run.sh").exists(), "no run.sh launcher");
+
+    let raw = std::fs::read(&report.binary).unwrap();
+    assert!(raw.starts_with(b"FAKESTUB"));
+    assert!(raw.ends_with(pite_core::vfs::PACK_MAGIC));
+
+    let vfs = ZipVfsProvider::from_packed_exe(&report.binary).unwrap();
+    assert!(vfs.exists("pite.toml"));
+    assert!(vfs.exists("scenes/main.ptscn"));
+    assert!(vfs.exists("scripts/m.py"));
+    assert!(vfs.exists("assets/a.png"));
+    assert!(!vfs.exists("assets/unused.png"));
 
     std::fs::remove_dir_all(&dir).ok();
     std::fs::remove_dir_all(&report.out_dir).ok();

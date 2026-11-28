@@ -34,15 +34,16 @@ jobs:
         uses: ./.github/actions/rust-python-env
         with:
           cache-key: release
-      - name: Build the engine and player (locked)
+      - name: Build the engine, player, and stub (locked)
         shell: bash
-        run: cargo build --release --locked -p pite -p pite-player
+        run: cargo build --release --locked -p pite -p pite-player -p pite-stub
       - name: Stage the release files under platform names
         shell: bash
         run: |
           mkdir -p dist
           cp "target/release/pite${{ matrix.suffix }}" "dist/pite-${{ matrix.platform }}${{ matrix.suffix }}"
           cp "target/release/pite-player${{ matrix.suffix }}" "dist/pite-player-${{ matrix.platform }}${{ matrix.suffix }}"
+          cp "target/release/pite-stub${{ matrix.suffix }}" "dist/pite-stub-${{ matrix.platform }}${{ matrix.suffix }}"
       - name: Upload the release files
         uses: actions/upload-artifact@v7
         with:

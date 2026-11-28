@@ -305,7 +305,11 @@ impl SharedQueue {
     }
 
     fn load_texture(&self, key: &str) -> GpuTexture {
-        match image::open(key).map(|img| img.to_rgba8()).ok() {
+        let loaded = pite_core::vfs::read_bytes(std::path::Path::new(key))
+            .ok()
+            .and_then(|bytes| image::load_from_memory(&bytes).ok())
+            .map(|img| img.to_rgba8());
+        match loaded {
             Some(rgba) => {
                 let (w, h) = (rgba.width(), rgba.height());
                 let texture = upload(&self.device, &self.queue, &rgba, w, h);

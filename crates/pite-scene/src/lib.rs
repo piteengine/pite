@@ -98,7 +98,7 @@ pub fn parse_scene_str(text: &str) -> Result<SceneDoc> {
 }
 
 pub fn load_scene(path: &Path) -> Result<SceneDoc> {
-    let text = std::fs::read_to_string(path).map_err(|source| SceneError::Io {
+    let text = pite_core::vfs::read_to_string(path).map_err(|source| SceneError::Io {
         op: "read",
         path: path.to_path_buf(),
         source,
@@ -114,6 +114,9 @@ pub fn load_scene(path: &Path) -> Result<SceneDoc> {
 /// TOML, rewrites the cache, and reports the fallback loudly via the
 /// returned warning — never silently. TOML stays source of truth.
 pub fn load_cached(path: &Path) -> Result<(SceneDoc, CacheStatus, Option<String>)> {
+    if pite_core::vfs::strip_pack_rel(path).is_some() {
+        return Ok((load_scene(path)?, CacheStatus::Miss, None));
+    }
     let bytes = std::fs::read(path).map_err(|source| SceneError::Io {
         op: "read",
         path: path.to_path_buf(),

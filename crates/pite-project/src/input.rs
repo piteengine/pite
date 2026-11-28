@@ -120,10 +120,10 @@ pub fn parse_chord(binding: &str) -> std::result::Result<Vec<String>, String> {
 /// Load `input.pite.toml` from `project_dir`. Missing file returns an empty [`InputMapFile`].
 pub fn load_input_map(project_dir: &Path) -> Result<InputMapFile> {
     let path = project_dir.join(INPUT_MAP_FILE);
-    if !path.exists() {
+    if !pite_core::vfs::is_file(&path) {
         return Ok(InputMapFile::default());
     }
-    let text = std::fs::read_to_string(&path).map_err(|source| ProjectError::Io {
+    let text = pite_core::vfs::read_to_string(&path).map_err(|source| ProjectError::Io {
         path: path.clone(),
         source,
     })?;

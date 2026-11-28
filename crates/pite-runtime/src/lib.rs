@@ -6,6 +6,7 @@
 
 mod app;
 mod input;
+pub mod pack;
 mod scenes;
 mod session;
 

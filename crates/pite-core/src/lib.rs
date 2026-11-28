@@ -22,6 +22,7 @@ pub mod schema;
 pub mod schema_registry;
 mod signals;
 mod tree;
+pub mod vfs;
 
 pub use error::{CoreError, Result};
 pub use lifecycle::LifecycleSink;

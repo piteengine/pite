@@ -34,6 +34,7 @@ pub fn run(
     binary: Option<&str>,
     skip_python_check: bool,
     no_bundle_python: bool,
+    unpacked: bool,
 ) -> Result<Outcome> {
     let start = crate::resolve_start_dir(path)?;
     let root = pite_project::find_project_root(&start).ok_or_else(|| {
@@ -51,6 +52,8 @@ pub fn run(
             binary: binary.map(PathBuf::from),
             skip_python_check,
             bundle_python: !no_bundle_python,
+            unpacked,
+            stub_binary: None,
         },
         ui,
     )?;
@@ -92,7 +95,9 @@ pub fn run(
         PythonData::System => ui.detail("Python", "system CPython 3.12 required"),
     }
     ui.blank();
-    let launch = if platform == "windows" {
+    let launch = if !unpacked {
+        binary_display.clone()
+    } else if platform == "windows" {
         format!("{out_display}\\run.bat")
     } else {
         format!("{out_display}/run.sh")

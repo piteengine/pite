@@ -67,6 +67,88 @@ fn frames(atlas_ref: &str) -> PyResult<Vec<String>> {
     Ok(atlas.names().into_iter().map(str::to_string).collect())
 }
 
+#[pyfunction]
+fn _vfs_read_module(name: &str, extra_prefixes: Vec<String>) -> Option<(String, String, bool)> {
+    let rel_mod = name.replace('.', "/");
+    let pack_root = pite_core::vfs::pack_root();
+    let mut prefixes = vec![String::new(), "plugins".to_string()];
+    for p in extra_prefixes {
+        if !prefixes.contains(&p) {
+            prefixes.push(p);
+        }
+    }
+    for prefix in prefixes {
+        let base = if prefix.is_empty() {
+            pack_root.clone()
+        } else {
+            pack_root.join(&prefix)
+        };
+        let pkg = base.join(&rel_mod).join("__init__.py");
+        if pite_core::vfs::is_file(&pkg) {
+            if let Ok(src) = pite_core::vfs::read_to_string(&pkg) {
+                return Some((src, pkg.to_string_lossy().into_owned(), true));
+            }
+        }
+        let file = base.join(format!("{rel_mod}.py"));
+        if pite_core::vfs::is_file(&file) {
+            if let Ok(src) = pite_core::vfs::read_to_string(&file) {
+                return Some((src, file.to_string_lossy().into_owned(), false));
+            }
+        }
+    }
+    None
+}
+
+fn ensure_vfs_importer(py: Python<'_>, script_dir: &Path) -> PyResult<()> {
+    if !pite_core::vfs::is_active() {
+        return Ok(());
+    }
+    let rel_dir = pite_core::vfs::strip_pack_rel(script_dir).unwrap_or_default();
+    let sys = py.import("sys")?;
+    let meta_path = sys.getattr("meta_path")?;
+    let check_code = c"
+import sys, importlib.abc, importlib.machinery, pite as _pite
+
+class _PiteVfsLoader(importlib.abc.Loader):
+    def __init__(self, src, origin):
+        self.src = src
+        self.origin = origin
+    def create_module(self, spec):
+        return None
+    def exec_module(self, module):
+        code = compile(self.src, self.origin, 'exec')
+        exec(code, module.__dict__)
+
+class _PiteVfsFinder(importlib.abc.MetaPathFinder):
+    def __init__(self):
+        self.prefixes = []
+    def add_prefix(self, p):
+        if p and p not in self.prefixes:
+            self.prefixes.append(p)
+    def find_spec(self, fullname, path, target=None):
+        res = _pite._vfs_read_module(fullname, self.prefixes)
+        if res is None:
+            return None
+        src, origin, is_pkg = res
+        loader = _PiteVfsLoader(src, origin)
+        return importlib.machinery.ModuleSpec(fullname, loader, origin=origin, is_package=is_pkg)
+
+_finder = next((f for f in sys.meta_path if type(f).__name__ == '_PiteVfsFinder'), None)
+if _finder is None:
+    _finder = _PiteVfsFinder()
+    sys.meta_path.insert(0, _finder)
+";
+    let globals = pyo3::types::PyDict::new(py);
+    py.run(check_code, Some(&globals), None)?;
+    if !rel_dir.is_empty() {
+        if let Ok(Some(finder)) = globals.get_item("_finder") {
+            finder.call_method1("add_prefix", (rel_dir,))?;
+        }
+    }
+    let _ = meta_path;
+    Ok(())
+}
+
 /// Hold the Python GIL once across a batch of script calls on the current thread.
 pub fn with_gil<R>(f: impl FnOnce() -> R) -> R {
     Python::attach(|_| f())
@@ -105,6 +187,7 @@ fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<crate::tween::PyTween>()?;
     m.add_class::<crate::tween::PyPropertyTweener>()?;
     m.add_function(wrap_pyfunction!(tween, m)?)?;
+    m.add_function(wrap_pyfunction!(_vfs_read_module, m)?)?;
     m.add("action", PyInputAction)?;
     m.add_class::<crate::descriptor::PyChildDescriptor>()?;
     m.add_class::<crate::descriptor::PyNodeDescriptor>()?;
@@ -630,7 +713,7 @@ impl Pyo3Backend {
     }
 
     fn exec(&mut self) -> Result<()> {
-        let src = std::fs::read_to_string(&self.file)
+        let src = pite_core::vfs::read_to_string(&self.file)
             .with_context(|| format!("cannot read script {}", self.file.display()))?;
         let dir = self
             .file
@@ -643,6 +726,7 @@ impl Pyo3Backend {
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "script".to_string());
         Python::attach(|py| {
+            ensure_vfs_importer(py, &dir)?;
             let sys = py.import("sys")?;
             let path = sys.getattr("path")?;
             // Vendored third-party packages resolve in dev and export alike:

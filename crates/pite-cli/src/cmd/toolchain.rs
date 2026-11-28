@@ -134,9 +134,14 @@ fn status(ui: &mut Ui) -> Result<Outcome> {
         let (status, detail, cell) = match pite_export::player::find_cached_player(platform) {
             Some(path) => {
                 cached += 1;
+                let suffix = if pite_export::pack::find_cached_stub(platform).is_some() {
+                    " (+ stub)"
+                } else {
+                    " (no stub)"
+                };
                 (
                     "cached",
-                    path.display().to_string(),
+                    format!("{}{suffix}", path.display()),
                     Cell::success("Cached"),
                 )
             }
@@ -330,12 +335,27 @@ fn verify(ui: &mut Ui) -> Result<Outcome> {
     for (index, &platform) in pite_export::SUPPORTED_PLATFORMS.iter().enumerate() {
         let (status, detail, cell) = match pite_export::player::find_cached_player(platform) {
             Some(path) => {
-                let valid = std::fs::metadata(&path)
+                let player_ok = std::fs::metadata(&path)
                     .map(|meta| meta.len() > 0)
                     .unwrap_or(false);
-                if valid {
+                let stub_ok = pite_export::pack::find_cached_stub(platform)
+                    .and_then(|s| std::fs::metadata(s).ok())
+                    .map(|meta| meta.len() > 0)
+                    .unwrap_or(false);
+                if player_ok && stub_ok {
                     verified += 1;
-                    ("ok", path.display().to_string(), Cell::success("Verified"))
+                    (
+                        "ok",
+                        format!("{} (+ stub)", path.display()),
+                        Cell::success("Verified"),
+                    )
+                } else if player_ok {
+                    failed += 1;
+                    (
+                        "invalid",
+                        format!("{} (missing pite-stub)", path.display()),
+                        Cell::warning("Missing stub"),
+                    )
                 } else {
                     failed += 1;
                     (

@@ -3314,6 +3314,7 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "pite-core",
  "pollster",
  "serde",
  "serde_json",
@@ -3339,6 +3340,7 @@ dependencies = [
  "pite-script",
  "tracing",
  "winit",
+ "zip",
 ]
 
 [[package]]
@@ -3365,6 +3367,13 @@ dependencies = [
  "pite-scene",
  "pyo3",
  "tracing",
+]
+
+[[package]]
+name = "pite-stub"
+version = "0.5.0"
+dependencies = [
+ "zip",
 ]
 
 [[package]]

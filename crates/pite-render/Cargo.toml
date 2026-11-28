@@ -22,6 +22,7 @@ ab_glyph = "0.2"
 anyhow.workspace = true
 bytemuck.workspace = true
 image.workspace = true
+pite-core.workspace = true
 pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true

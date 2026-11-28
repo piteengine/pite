@@ -150,7 +150,7 @@ pub struct VendorEntry {
 /// Loads and parses a `pite.toml` manifest from the given directory.
 pub fn load_manifest(dir: &Path) -> Result<PiteManifest> {
     let path = dir.join(MANIFEST_FILE);
-    let text = std::fs::read_to_string(&path).map_err(|source| ProjectError::Io {
+    let text = pite_core::vfs::read_to_string(&path).map_err(|source| ProjectError::Io {
         path: path.clone(),
         source,
     })?;
@@ -319,6 +319,13 @@ pub fn validate_manifest(manifest: &PiteManifest) -> (Vec<String>, Vec<String>) 
 }
 
 pub fn find_project_root(start: &Path) -> Option<PathBuf> {
+    if pite_core::vfs::strip_pack_rel(start).is_some() {
+        let pack_root = pite_core::vfs::pack_root();
+        if pite_core::vfs::is_file(&pack_root.join(MANIFEST_FILE)) {
+            return Some(pack_root);
+        }
+        return None;
+    }
     let mut dir = if start.is_file() {
         start.parent()?.to_path_buf()
     } else {

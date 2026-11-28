@@ -6,6 +6,7 @@
 //! CPython 3.12 environment requiring no system dependencies on players' machines.
 
 mod error;
+pub mod pack;
 pub mod player;
 pub mod progress;
 pub mod python_bundle;
@@ -41,6 +42,10 @@ pub struct ExportOptions {
     pub skip_python_check: bool,
     /// Bundle a pinned CPython so the export runs without system Python.
     pub bundle_python: bool,
+    /// Emit the legacy unpacked directory layout instead of a single-file packed executable.
+    pub unpacked: bool,
+    /// Override path to the `pite-stub` launcher binary used for packed exports.
+    pub stub_binary: Option<PathBuf>,
 }
 
 impl Default for ExportOptions {
@@ -51,6 +56,8 @@ impl Default for ExportOptions {
             binary: None,
             skip_python_check: false,
             bundle_python: true,
+            unpacked: false,
+            stub_binary: None,
         }
     }
 }
@@ -160,6 +167,11 @@ pub fn export_project(
     } else {
         game_name.clone()
     };
+
+    if !opts.unpacked {
+        return export_packed(root, opts, &manifest, &out, &bin_name, owned, progress);
+    }
+
     let game_dir = out.join("game");
     let bin_dir = out.join("bin");
     std::fs::create_dir_all(&game_dir)
@@ -290,6 +302,98 @@ pub fn export_project(
     Ok(ExportReport {
         out_dir: out,
         binary: bin_dest,
+        files,
+        main_scene: manifest.project.main_scene.clone(),
+        python,
+    })
+}
+
+fn export_packed(
+    root: &Path,
+    opts: &ExportOptions,
+    manifest: &pite_project::PiteManifest,
+    out: &Path,
+    bin_name: &str,
+    mut owned: ExportDir,
+    progress: &mut dyn Progress,
+) -> Result<ExportReport> {
+    std::fs::create_dir_all(out)
+        .map_err(|e| io_err(format!("cannot create {}", out.display()), e))?;
+
+    progress.section("Binary");
+    let binary_src = select_binary(opts, progress)?;
+    let stub_src = pack::select_stub_binary(opts, progress)?;
+
+    let stage_root = out.join(".python_stage");
+    let staged = if opts.bundle_python {
+        progress.section("Python");
+        let spec =
+            python_bundle::pinned(&opts.platform).ok_or_else(|| ExportError::NoBundledPython {
+                platform: opts.platform.clone(),
+            })?;
+        let archive = python_bundle::ensure_archive(&spec, progress)?;
+        let mut staged =
+            python_bundle::stage(&spec, &archive, &stage_root.join("python"), progress)?;
+        let stage_bin = stage_root.join("bin");
+        std::fs::create_dir_all(&stage_bin)
+            .map_err(|e| io_err(format!("cannot create {}", stage_bin.display()), e))?;
+        if opts.platform == "windows" {
+            let dll = staged
+                .lib
+                .file_name()
+                .expect("lib file has a name")
+                .to_string_lossy()
+                .into_owned();
+            let dest = stage_bin.join(&dll);
+            std::fs::copy(&staged.lib, &dest)
+                .map_err(|e| io_err("cannot place the interpreter DLL next to the binary", e))?;
+            std::fs::remove_file(&staged.lib)
+                .map_err(|e| io_err(format!("cannot remove {}", staged.lib.display()), e))?;
+            staged.lib = dest;
+        }
+        if let Some(pth) = spec.pth_name {
+            let pth_body = windows_pth(&stage_bin, &staged)?;
+            std::fs::write(stage_bin.join(pth), pth_body)
+                .map_err(|e| io_err("cannot write the interpreter loader config", e))?;
+        }
+        Some(staged)
+    } else {
+        if !opts.skip_python_check && find_python().is_none() {
+            return Err(ExportError::MissingSystemPython);
+        }
+        None
+    };
+
+    let mut files = collect_referenced(root, manifest)?;
+    files.sort();
+    let out_exe = out.join(bin_name);
+    pack::write_packed_executable(
+        root,
+        &out_exe,
+        &stub_src,
+        &binary_src,
+        bin_name,
+        &manifest.project.main_scene,
+        &files,
+        staged.as_ref(),
+        staged.as_ref().map(|_| stage_root.as_path()),
+        progress,
+    )?;
+
+    if stage_root.exists() {
+        let _ = std::fs::remove_dir_all(&stage_root);
+    }
+
+    let python = match staged {
+        Some(staged) => PythonChoice::Bundled {
+            zip: staged.stdlib_zip,
+        },
+        None => PythonChoice::System,
+    };
+    owned.commit();
+    Ok(ExportReport {
+        out_dir: out.to_path_buf(),
+        binary: out_exe,
         files,
         main_scene: manifest.project.main_scene.clone(),
         python,

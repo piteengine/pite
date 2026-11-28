@@ -104,6 +104,9 @@ enum Command {
         /// Keep the system-Python requirement instead of bundling a pinned CPython runtime.
         #[arg(long, default_value_t = false)]
         no_bundle_python: bool,
+        /// Emit the legacy unpacked directory layout instead of a single-file executable.
+        #[arg(long, default_value_t = false)]
+        unpacked: bool,
     },
     /// Manage engine toolchains (CPython runtimes and export players).
     Toolchain {
@@ -229,6 +232,7 @@ fn dispatch(ui: &mut Ui, command: Option<Command>) -> Result<output::Outcome> {
             binary,
             skip_python_check,
             no_bundle_python,
+            unpacked,
         }) => cmd::export::run(
             ui,
             &platform,
@@ -237,6 +241,7 @@ fn dispatch(ui: &mut Ui, command: Option<Command>) -> Result<output::Outcome> {
             binary.as_deref(),
             skip_python_check,
             no_bundle_python,
+            unpacked,
         ),
         Some(Command::Toolchain { action }) => cmd::toolchain::run(ui, action),
         Some(Command::Vendor { action }) => cmd::vendor::run(ui, action),

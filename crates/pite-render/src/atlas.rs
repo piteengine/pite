@@ -237,7 +237,7 @@ pub fn parse_atlas(text: &str) -> Result<Atlas> {
 }
 
 pub fn load_atlas(path: &Path) -> Result<Atlas> {
-    let text = std::fs::read_to_string(path)
+    let text = pite_core::vfs::read_to_string(path)
         .with_context(|| format!("cannot read atlas {}", path.display()))?;
     parse_atlas(&text).with_context(|| format!("cannot parse atlas {}", path.display()))
 }
