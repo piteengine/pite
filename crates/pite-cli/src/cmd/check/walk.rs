@@ -207,6 +207,10 @@ impl<'a> Walker<'a> {
                 ));
             }
         }
+        for scene_ref in pite_assets::changed_scenes(&text) {
+            self.referenced.insert(normalize_asset_ref(scene_ref));
+            self.walk(scene_ref);
+        }
     }
 
     fn check_sprite(&mut self, scene: &str, node: &pite_scene::SceneNode) {

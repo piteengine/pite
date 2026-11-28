@@ -203,6 +203,73 @@ impl GameSession {
         for err in pite_script::tween_tick(&self.host, delta) {
             tracing::error!("tween callback error: {err}");
         }
+        if let Some(pending) = pite_script::take_pending_scene() {
+            self.apply_pending_scene(pending);
+        }
+    }
+
+    fn apply_pending_scene(&mut self, pending: pite_script::PendingScene) {
+        match pending {
+            pite_script::PendingScene::Reload => {
+                if let Err(e) = self.rebuild() {
+                    tracing::error!("reload_scene failed: {e:#}");
+                    self.last_error = Some(pite_script::ScriptError {
+                        message: format!("{e:#}"),
+                        file: None,
+                        line: None,
+                        traceback: String::new(),
+                    });
+                }
+            }
+            pite_script::PendingScene::Change(target) => {
+                let resolved = match pite_core::resolve_project_ref(
+                    self.project_dir.as_deref(),
+                    &self.scene_dir,
+                    &target,
+                ) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        tracing::error!(scene = %target, "change_scene failed: {e:#}");
+                        self.last_error = Some(pite_script::ScriptError {
+                            message: format!("{e:#}"),
+                            file: Some(target),
+                            line: None,
+                            traceback: String::new(),
+                        });
+                        return;
+                    }
+                };
+                if !pite_core::vfs::is_file(&resolved) {
+                    let msg = format!("scene not found: {target}");
+                    tracing::error!("{msg}");
+                    self.last_error = Some(pite_script::ScriptError {
+                        message: msg,
+                        file: Some(target),
+                        line: None,
+                        traceback: String::new(),
+                    });
+                    return;
+                }
+                let prev_scene = self.scene.clone();
+                let prev_dir = self.scene_dir.clone();
+                self.scene = resolved.clone();
+                self.scene_dir = resolved
+                    .parent()
+                    .map(std::path::Path::to_path_buf)
+                    .unwrap_or_else(|| std::path::PathBuf::from("."));
+                if let Err(e) = self.rebuild() {
+                    tracing::error!(scene = %target, "change_scene rebuild failed: {e:#}");
+                    self.scene = prev_scene;
+                    self.scene_dir = prev_dir;
+                    self.last_error = Some(pite_script::ScriptError {
+                        message: format!("{e:#}"),
+                        file: Some(target),
+                        line: None,
+                        traceback: String::new(),
+                    });
+                }
+            }
+        }
     }
 
     fn tick_animations(&mut self, delta: f64) {

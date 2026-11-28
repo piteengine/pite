@@ -144,3 +144,69 @@ fn zipped_wheel_import_resolves_in_session() {
     assert_eq!(text, "9");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn change_scene_and_reload_scene_work_deferred() {
+    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("pite-change-scene-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("scenes")).unwrap();
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    std::fs::write(dir.join("pite.toml"), "[project]\nname = \"scn\"\n").unwrap();
+    std::fs::write(
+        dir.join("scenes").join("level1.ptscn"),
+        "format_version = 1\nroot = \"root\"\n\n[[node]]\nid = \"root\"\ntype = \"Node2D\"\nname = \"Main\"\n\n[[node]]\nid = \"go\"\ntype = \"Label\"\nname = \"Go\"\nparent = \"root\"\n\n[node.props]\ntext = \"lvl1\"\n\n[node.script]\npath = \"res://scripts/go.py\"\nclass = \"Go\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("scenes").join("level2.ptscn"),
+        "format_version = 1\nroot = \"root\"\n\n[[node]]\nid = \"root\"\ntype = \"Node2D\"\nname = \"Main\"\n\n[[node]]\nid = \"hud\"\ntype = \"Label\"\nname = \"Hud\"\nparent = \"root\"\n\n[node.props]\ntext = \"lvl2\"\n\n[node.script]\npath = \"res://scripts/hud.py\"\nclass = \"Hud\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("scripts").join("go.py"),
+        r#"import pite
+class Go(pite.Label):
+    def _ready(self):
+        try:
+            pite.change_scene("res://scenes/missing.ptscn")
+            raise AssertionError("missing scene should fail")
+        except FileNotFoundError:
+            pass
+    def _process(self, delta):
+        pite.change_scene("res://scenes/level2.ptscn")
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("scripts").join("hud.py"),
+        r#"import pite
+class Hud(pite.Label):
+    def _ready(self):
+        self.text = "arrived"
+"#,
+    )
+    .unwrap();
+
+    let mut session = GameSession::open(&dir.join("scenes").join("level1.ptscn"), true).unwrap();
+    assert!(session.errors().is_empty(), "got: {:?}", session.errors());
+    assert!(session
+        .host
+        .with_tree(|t| t.get(&NodeId::from("go".to_string())).is_some()));
+
+    session.frame(0.016);
+    assert!(session.errors().is_empty(), "got: {:?}", session.errors());
+    let hud_text = session.host.with_tree(|t| {
+        assert!(t.get(&NodeId::from("go".to_string())).is_none());
+        match t.get(&NodeId::from("hud".to_string())) {
+            Some(n) => match n.props.get("text") {
+                Some(PropValue::Str(s)) => s.clone(),
+                _ => String::new(),
+            },
+            None => String::from("<missing>"),
+        }
+    });
+    assert_eq!(hud_text, "arrived");
+
+    std::fs::remove_dir_all(&dir).ok();
+}

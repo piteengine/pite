@@ -658,6 +658,9 @@ fn collect_referenced(root: &Path, manifest: &pite_project::PiteManifest) -> Res
                         }
                     })?);
                 }
+                for scene_ref in pite_assets::changed_scenes(&script_text) {
+                    scenes.push(scene_ref.to_string());
+                }
             }
             for value in node.props.values() {
                 if let toml::Value::String(s) = value {

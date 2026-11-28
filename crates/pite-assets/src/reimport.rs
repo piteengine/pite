@@ -312,11 +312,21 @@ pub fn reimport_project(root: &Path) -> Result<(AssetRegistry, ReimportReport)> 
 /// noise, not a bug: both callers use this to verify that literal
 /// references exist, not to prove the set is complete.
 pub fn played_assets(text: &str) -> Vec<&str> {
-    // body — exact same code as before
+    call_string_literals(text, "play")
+}
+
+/// Extract literal `res://…` or relative scene arguments from `change_scene("…")` calls.
+pub fn changed_scenes(text: &str) -> Vec<&str> {
+    call_string_literals(text, "change_scene")
+}
+
+fn call_string_literals<'a>(text: &'a str, fn_name: &str) -> Vec<&'a str> {
+    let double = format!("{fn_name}(\"");
+    let single = format!("{fn_name}('");
     let mut out = Vec::new();
     for line in text.lines() {
         let line = line.split('#').next().unwrap_or("");
-        for marker in ["play(\"", "play('"] {
+        for marker in [double.as_str(), single.as_str()] {
             let mut rest = line;
             while let Some(pos) = rest.find(marker) {
                 let before = &rest[..pos];

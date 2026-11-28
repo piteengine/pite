@@ -167,6 +167,37 @@ fn load(py: Python<'_>, name: &str, default: Option<Py<PyAny>>) -> PyResult<Py<P
     Ok(val.unbind())
 }
 
+/// Queue a deferred scene transition to `path` (`res://...` or scene-relative), applied at end of frame.
+#[pyfunction]
+fn change_scene(path: &str) -> PyResult<()> {
+    if path.trim().is_empty() {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "scene path must not be empty",
+        ));
+    }
+    if let Some(root) = crate::project_dir() {
+        let resolved = pite_core::resolve_project_ref(Some(&root), &root, path)
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{e}")))?;
+        if !pite_core::vfs::is_file(&resolved) {
+            return Err(pyo3::exceptions::PyFileNotFoundError::new_err(format!(
+                "scene not found: {path}"
+            )));
+        }
+    } else if path.starts_with("res://") {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "cannot resolve `{path}` without a project root"
+        )));
+    }
+    crate::request_scene_change(path.to_string());
+    Ok(())
+}
+
+/// Queue a deferred reload of the current scene, applied at end of frame.
+#[pyfunction]
+fn reload_scene() {
+    crate::request_scene_reload();
+}
+
 #[pyfunction]
 fn _vfs_read_module(name: &str, extra_prefixes: Vec<String>) -> Option<(String, String, bool)> {
     let rel_mod = name.replace('.', "/");
@@ -290,6 +321,8 @@ fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(user_path, m)?)?;
     m.add_function(wrap_pyfunction!(save, m)?)?;
     m.add_function(wrap_pyfunction!(load, m)?)?;
+    m.add_function(wrap_pyfunction!(change_scene, m)?)?;
+    m.add_function(wrap_pyfunction!(reload_scene, m)?)?;
     m.add_function(wrap_pyfunction!(_vfs_read_module, m)?)?;
     m.add("action", PyInputAction)?;
     m.add_class::<crate::descriptor::PyChildDescriptor>()?;

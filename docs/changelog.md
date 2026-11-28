@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Scene Switching API (`pite.change_scene()`, `pite.reload_scene()`)**:
+    - Added deferred end-of-frame scene transitions via `pite.change_scene(path)` and `pite.reload_scene()` in `pite-script` and `pite-runtime` (validating paths immediately in Python, preserving autoload plugins across transitions, and working with both dev runs and packed exports).
 - **Automatic GPU Texture Unload**:
     - Tracked per-texture `last_used_frame` in `SharedQueue` (`pite-render`) and automatically evicted unused image textures after 300 idle frames (~5 seconds at 60 FPS), recycling freed GPU texture slots while keeping `__white__` and LRU-managed text caches intact.
 - **Custom Font Support & Project-Wide Default Font**:

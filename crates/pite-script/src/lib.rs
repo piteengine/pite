@@ -75,6 +75,26 @@ pub fn user_dir() -> Option<std::path::PathBuf> {
     USER_DIR.lock().expect("user dir lock").clone()
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PendingScene {
+    Change(String),
+    Reload,
+}
+
+static PENDING_SCENE: std::sync::Mutex<Option<PendingScene>> = std::sync::Mutex::new(None);
+
+pub fn request_scene_change(path: String) {
+    *PENDING_SCENE.lock().expect("pending scene lock") = Some(PendingScene::Change(path));
+}
+
+pub fn request_scene_reload() {
+    *PENDING_SCENE.lock().expect("pending scene lock") = Some(PendingScene::Reload);
+}
+
+pub fn take_pending_scene() -> Option<PendingScene> {
+    PENDING_SCENE.lock().expect("pending scene lock").take()
+}
+
 pub fn is_reserved(name: &str) -> bool {
     RESERVED_METHODS.contains(&name)
 }

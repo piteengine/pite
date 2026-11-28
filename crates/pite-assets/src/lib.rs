@@ -23,8 +23,9 @@ pub use importers::{
     WavImporter,
 };
 pub use reimport::{
-    apply_renames, apply_renames_detailed, find_legacy_atlases, migrate_legacy_atlases,
-    played_assets, reimport_project, replace_res_ref, ReimportReport, RenameRewrite,
+    apply_renames, apply_renames_detailed, changed_scenes, find_legacy_atlases,
+    migrate_legacy_atlases, played_assets, reimport_project, replace_res_ref, ReimportReport,
+    RenameRewrite,
 };
 
 use std::collections::{HashMap, HashSet};

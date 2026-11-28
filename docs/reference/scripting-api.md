@@ -193,6 +193,16 @@ notes_file = pite.user_path("user://notes.txt")
 - `pite.load(name, default=None)` reads and parses the saved JSON file, returning `default` if the file does not exist and raising `RuntimeError` if the file is corrupt.
 - `pite.user_path(rel="")` resolves a `user://` URI or relative path inside the user-data directory and creates parent directories for custom file I/O (rejecting `..` traversal and absolute paths).
 
+### Scene Transitions (`pite.change_scene()`, `pite.reload_scene()`)
+
+```python
+pite.change_scene("res://scenes/level2.ptscn")
+pite.reload_scene()
+```
+
+- `pite.change_scene(path)` validates the target scene (`res://...` or relative path; raises `ValueError` or `FileNotFoundError` if invalid/missing) and queues a deferred scene switch applied safely at the end of the current frame.
+- `pite.reload_scene()` queues a deferred reload of the active scene at the end of the current frame.
+
 ## Audio
 
 ```python
