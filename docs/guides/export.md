@@ -47,6 +47,7 @@ pite export <platform> [options]
 | `--binary <file>`     | Ship a custom player binary instead of the bundled default       | Auto-resolved               |
 | `--no-bundle-python`  | Require system Python 3.12 instead of bundling embedded CPython  | `false`                     |
 | `--skip-python-check` | Skip verifying host Python when preparing cross-platform exports | `false`                     |
+| `--unpacked`          | Emit the legacy directory layout instead of a single-file binary | `false`                     |
 
 ---
 

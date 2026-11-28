@@ -152,6 +152,7 @@ pite export <PLATFORM> [OPTIONS]
 | `--binary <BINARY>`   | Ship a specific pre-built player binary instead of downloading/resolving the default runner.          |
 | `--skip-python-check` | Bypass host Python version verification when preparing exports.                                       |
 | `--no-bundle-python`  | Require the target machine's system Python 3.12 instead of embedding a pinned CPython runtime bundle. |
+| `--unpacked`          | Emit the legacy unpacked directory layout instead of a single-file packed executable.                 |
 
 Progress is grouped into `Binary`, `Python`, and `Files` sections. `-v` lists each copied project file as `Copied <path>` under `Copying N project files`. The final bar and `Next:` line render paths with the target platform's separator: backslashes for a Windows export, forward slashes otherwise.
 

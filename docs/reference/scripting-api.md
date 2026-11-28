@@ -179,6 +179,20 @@ t.callback(lambda: print("done!"))
 - Control & sequencing: `.callback(fn, delay=0.0)`, `.interval(duration)`, `.loops(count)` (`0` = infinite), `.on_finished(fn)`, `.pause()`, `.play()`, `.stop()`, `.kill()`, and `.is_running()`.
 - Missing target nodes are skipped cleanly, finished tweens are removed automatically, and active tweens are cleared on scene reload/stop.
 
+### User Save Data (`user://`)
+
+```python
+save_data = pite.load("slot1", {"hp": 100, "level": 1})
+save_data["hp"] -= 10
+pite.save("slot1", save_data)
+
+notes_file = pite.user_path("user://notes.txt")
+```
+
+- `pite.save(name, data)` serializes `data` as JSON (auto-appending `.json` when `name` has no extension) and writes atomically via `.json.tmp` + rename inside the per-game OS user-data directory (`~/.local/share/pite/<game>` on Linux, `~/Library/Application Support/pite/<game>` on macOS, `%APPDATA%\pite\<game>` on Windows).
+- `pite.load(name, default=None)` reads and parses the saved JSON file, returning `default` if the file does not exist and raising `RuntimeError` if the file is corrupt.
+- `pite.user_path(rel="")` resolves a `user://` URI or relative path inside the user-data directory and creates parent directories for custom file I/O (rejecting `..` traversal and absolute paths).
+
 ## Audio
 
 ```python

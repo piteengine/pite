@@ -4,6 +4,14 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **User Save Data (`user://` Persistence API)**:
+    - Added per-game OS user-data directory resolution (`user_data_dir`, `resolve_user_path`) in `pite-core`, mapping `user://` to `$XDG_DATA_HOME/pite/<game>` / `~/.local/share/pite/<game>` on Linux, `~/Library/Application Support/pite/<game>` on macOS, and `%APPDATA%\pite\<game>` on Windows while rejecting traversal and null-byte escapes.
+    - Exposed `pite.save(name, data)` (atomic `.json.tmp` + rename JSON writes), `pite.load(name, default=None)` (returns `default` when missing, raises `RuntimeError` on corrupt JSON), and `pite.user_path(rel="")` to Python scripts.
+- **Single-File Packed Exports & Lean `pite-player`**:
+    - Made single-file packed executables the default for `pite export` (combining `pite-stub` with an appended `zip` payload and `PITEPCK1` footer), with `--unpacked` to emit the legacy directory layout.
+    - Added `pite_core::vfs` and `ZipVfsProvider` so scenes, assets, audio, textures, and Python scripts (`_PiteVfsFinder`) load in-memory directly from the packed executable without writing raw game files to disk, while `pite-stub` caches `pite-player` and bundled CPython once on first launch.
+    - Feature-gated `notify` behind `hot-reload` in `pite-runtime` and disabled it in `pite-player`.
+    - Updated `pite toolchain download` to fetch the `-allplatforms` player bundle when all platforms are missing, and updated `status`/`verify` and release CI to include `pite-stub`.
 - **Tweens (`pite.tween()`)**:
     - Added runtime-managed property and callback tweens via `pite.tween()` (`PropertyTweener` with `.property(target, prop, final_val, duration)`, `.ease(...)`, `.trans(...)`, `.from_(...)`, `.delay(...)`, `.parallel()`, `.callback(...)`, `.interval(...)`, `.loops(...)`, `.on_finished(...)`, `.pause()`, `.play()`, `.stop()`, `.kill()`, `.is_running()`).
     - Supports `Num`/`Int`, `Vec2`, and `Color` interpolation across `linear`, `quad`, `cubic`, `sine`, `back`, `bounce`, and `elastic` transitions (`in`, `out`, `in_out`, `out_in`), auto-cleans finished tweens, and clears active tweens on scene rebuild.
