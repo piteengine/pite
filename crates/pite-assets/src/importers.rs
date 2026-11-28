@@ -133,7 +133,32 @@ impl Importer for FlacImporter {
     }
 }
 
-/// Returns the default list of built-in file importers (PNG, WAV, OGG, MP3, FLAC).
+/// Asset importer for TrueType / OpenType font files (`.ttf`, `.otf`).
+pub struct FontImporter;
+
+impl Importer for FontImporter {
+    fn match_ext(&self, ext: &str) -> bool {
+        ext.eq_ignore_ascii_case("ttf") || ext.eq_ignore_ascii_case("otf")
+    }
+
+    fn import(&self, path: &str) -> Result<()> {
+        let bytes = read_asset_bytes(path)?;
+        let valid = bytes.len() >= 4
+            && matches!(
+                &bytes[0..4],
+                [0x00, 0x01, 0x00, 0x00] | b"true" | b"typ1" | b"OTTO"
+            );
+        if !valid {
+            return Err(AssetError::InvalidFormat {
+                format: "TTF/OTF",
+                path: PathBuf::from(path),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Returns the default list of built-in file importers (PNG, WAV, OGG, MP3, FLAC, TTF/OTF).
 pub fn default_importers() -> Vec<Box<dyn Importer>> {
     vec![
         Box::new(PngImporter),
@@ -141,5 +166,6 @@ pub fn default_importers() -> Vec<Box<dyn Importer>> {
         Box::new(OggImporter),
         Box::new(Mp3Importer),
         Box::new(FlacImporter),
+        Box::new(FontImporter),
     ]
 }

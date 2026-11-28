@@ -683,6 +683,15 @@ fn collect_referenced(root: &Path, manifest: &pite_project::PiteManifest) -> Res
     for extra in &manifest.export.include {
         files.insert(root.join(extra));
     }
+    if !manifest.project.default_font.trim().is_empty() {
+        let font = resolve_ref(root, None, &manifest.project.default_font).ok_or_else(|| {
+            ExportError::UnresolvedReference {
+                kind: "default_font",
+                reference: manifest.project.default_font.clone(),
+            }
+        })?;
+        files.insert(font);
+    }
     // Vendored third-party wheels ship as `.whl` files: the lock pins them,
     // the runtime puts them on sys.path in dev and export alike.
     let vendor_dir = root.join("vendor");

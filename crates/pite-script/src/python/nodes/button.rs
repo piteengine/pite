@@ -85,6 +85,7 @@ crate::pite_props! {
     PyButton {
         text: Str,
         font_size: Num,
+        font: Str,
         color: Color,
         size: Vec2,
         disabled: Bool,

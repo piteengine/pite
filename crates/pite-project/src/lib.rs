@@ -81,6 +81,8 @@ pub struct ProjectMeta {
     pub author: String,
     #[serde(default)]
     pub icon: String,
+    #[serde(default)]
+    pub default_font: String,
     #[serde(default = "default_window_width")]
     pub window_width: u32,
     #[serde(default = "default_window_height")]
@@ -98,6 +100,7 @@ impl Default for ProjectMeta {
             python: default_python(),
             author: String::new(),
             icon: String::new(),
+            default_font: String::new(),
             window_width: default_window_width(),
             window_height: default_window_height(),
             extra: HashMap::new(),

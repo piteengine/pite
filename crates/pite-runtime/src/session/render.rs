@@ -60,6 +60,7 @@ pub(crate) enum NodeDraw {
     Text {
         text: String,
         size: f32,
+        font: Option<String>,
         color: [u8; 4],
         pos: (f64, f64),
         z_index: i32,
@@ -67,6 +68,7 @@ pub(crate) enum NodeDraw {
     Button {
         text: String,
         size: f32,
+        font: Option<String>,
         color: [u8; 4],
         pos: (f64, f64),
         extent: (f64, f64),
@@ -151,9 +153,14 @@ pub(crate) fn extract_draw(
                 Some(PropValue::Color(r, g, b, a)) => [*r, *g, *b, *a],
                 _ => [255, 255, 255, 255],
             };
+            let font = match node.props.get("font") {
+                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
+                _ => None,
+            };
             Some(NodeDraw::Text {
                 text,
                 size,
+                font,
                 color,
                 pos,
                 z_index,
@@ -173,10 +180,15 @@ pub(crate) fn extract_draw(
                 Some(PropValue::Color(r, g, b, a)) => [*r, *g, *b, *a],
                 _ => [51, 65, 85, 255],
             };
+            let font = match node.props.get("font") {
+                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
+                _ => None,
+            };
             let extent = button_size(node);
             Some(NodeDraw::Button {
                 text,
                 size,
+                font,
                 color,
                 pos,
                 extent,
@@ -209,6 +221,14 @@ impl GameSession {
         }
         let (cam, _) = self.camera_view();
         r.set_camera(cam, self.effective_zoom());
+        let default_font = self
+            .project_dir
+            .as_deref()
+            .and_then(|dir| pite_project::load_manifest(dir).ok())
+            .map(|m| m.project.default_font)
+            .filter(|s| !s.is_empty())
+            .map(|f| self.resolve_path(&f).to_string_lossy().into_owned());
+        r.set_default_font(default_font.as_deref());
 
         // One walk: every renderable node becomes a `NodeDraw`, drawn in tree
         // order (matching Godot's z-order — reorder the tree to reorder draws).
@@ -321,15 +341,20 @@ impl GameSession {
                 NodeDraw::Text {
                     text,
                     size,
+                    font,
                     color,
                     pos,
                     z_index,
                 } => {
-                    r.draw_text_layered(&text, pos, size, color, z_index)?;
+                    let resolved = font
+                        .as_deref()
+                        .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
+                    r.draw_text_font(&text, pos, size, color, resolved.as_deref(), z_index)?;
                 }
                 NodeDraw::Button {
                     text,
                     size,
+                    font,
                     color,
                     pos,
                     extent: (w, h),
@@ -337,7 +362,17 @@ impl GameSession {
                 } => {
                     r.draw_rect_layered(pos, (w, h), color, z_index)?;
                     if !text.is_empty() {
-                        r.draw_text_layered(&text, pos, size, [255, 255, 255, 255], z_index)?;
+                        let resolved = font
+                            .as_deref()
+                            .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
+                        r.draw_text_font(
+                            &text,
+                            pos,
+                            size,
+                            [255, 255, 255, 255],
+                            resolved.as_deref(),
+                            z_index,
+                        )?;
                     }
                 }
                 NodeDraw::TileMap { id, pos, z_index } => {

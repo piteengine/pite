@@ -208,6 +208,7 @@ pub(crate) struct SharedQueue {
     baked: std::collections::HashMap<String, text::BakedText>,
     baked_order: std::collections::VecDeque<String>,
     atlas: text::TextAtlas,
+    default_font: Option<String>,
     queue_list: Vec<QueuedSprite>,
     order_counter: usize,
     sprite_atlases: std::collections::HashMap<String, Atlas>,
@@ -257,6 +258,7 @@ impl SharedQueue {
             baked: std::collections::HashMap::new(),
             baked_order: std::collections::VecDeque::new(),
             atlas: text::TextAtlas::new()?,
+            default_font: None,
             queue_list: Vec::new(),
             order_counter: 0,
             sprite_atlases: std::collections::HashMap::new(),
@@ -515,14 +517,36 @@ impl SharedQueue {
         color: [u8; 4],
         z_index: i32,
     ) {
+        self.draw_text_queued_font(text, world, size, color, None, z_index);
+    }
+
+    pub(crate) fn set_default_font(&mut self, font_path: Option<&str>) {
+        self.default_font = font_path.filter(|s| !s.is_empty()).map(str::to_string);
+    }
+
+    pub(crate) fn draw_text_queued_font(
+        &mut self,
+        text: &str,
+        world: (f64, f64),
+        size: f32,
+        color: [u8; 4],
+        font: Option<&str>,
+        z_index: i32,
+    ) {
         if text.is_empty() {
             return;
         }
+        let resolved_font = font
+            .filter(|s| !s.is_empty())
+            .or(self.default_font.as_deref())
+            .map(str::to_string);
         let px = ((size as f64 * self.zoom).round().max(1.0)) as u32;
-        let key = text::glyph_cache_key(text, px, color);
+        let key = text::glyph_cache_key_for_font(text, px, color, resolved_font.as_deref());
         if !self.baked.contains_key(&key) {
-            self.baked
-                .insert(key.clone(), self.atlas.bake(text, px as f32, color));
+            let baked = self
+                .atlas
+                .bake_with_font(text, px as f32, color, resolved_font.as_deref());
+            self.baked.insert(key.clone(), baked);
             text::lru_touch(&mut self.baked_order, &key, 64);
             while self.baked_order.len() > 64 {
                 if let Some(old) = self.baked_order.pop_front() {
@@ -557,6 +581,11 @@ impl SharedQueue {
             let size = (tex.w, tex.h);
             self.textures[id as usize] = Some(tex);
             self.texture_sizes[id as usize] = size;
+        }
+        self.atlas.invalidate_font(path);
+        if path.ends_with(".ttf") || path.ends_with(".otf") {
+            self.baked.clear();
+            self.baked_order.clear();
         }
         self.sprite_atlases.remove(path);
         let path_obj = std::path::Path::new(path);
@@ -725,6 +754,24 @@ macro_rules! delegate_renderer2d_to_shared {
         ) -> anyhow::Result<()> {
             self.shared
                 .draw_text_queued_layered(text, pos, size, color, z_index);
+            Ok(())
+        }
+
+        fn set_default_font(&mut self, font_path: Option<&str>) {
+            self.shared.set_default_font(font_path);
+        }
+
+        fn draw_text_font(
+            &mut self,
+            text: &str,
+            pos: (f64, f64),
+            size: f32,
+            color: [u8; 4],
+            font: Option<&str>,
+            z_index: i32,
+        ) -> anyhow::Result<()> {
+            self.shared
+                .draw_text_queued_font(text, pos, size, color, font, z_index);
             Ok(())
         }
 

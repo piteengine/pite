@@ -40,4 +40,14 @@ pub static PROPS: &[PropSchema] = &[
         },
         read_only: false,
     },
+    PropSchema {
+        key: "font",
+        label: "Font",
+        doc: "Path to a .ttf or .otf font file; empty uses the project default font.",
+        default_value: DefaultPropVal::Str(""),
+        hint: PropHint::Asset {
+            filter: &["ttf", "otf"],
+        },
+        read_only: false,
+    },
 ];

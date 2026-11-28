@@ -4,6 +4,10 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Custom Font Support & Project-Wide Default Font**:
+    - Added `font` (`ttf`/`otf` asset property) on `Control` (inherited by `Label` and `Button`) and `default_font` in `pite.toml` `[project]` (exposed in Editor Project Settings).
+    - Extended `TextAtlas`, `Renderer2D`, and `RenderQueue` in `pite-render` to load and cache custom `.ttf`/`.otf` fonts via `pite_core::vfs` with automatic fallback to the bundled Inter font.
+    - Added `FontImporter` in `pite-assets`, `default_font` validation in `pite check`, and `default_font` staging in `pite export`.
 - **`Camera2D` Smoothing & Bounds**:
     - Added `smoothing` (`Bool`), `smoothing_speed` (`Num`), `limit_left`, `limit_top`, `limit_right`, and `limit_bottom` (`Int`, defaulting to `±10_000_000`) to `Camera2D` in `pite-core`, `pite-runtime`, and `pite-script`.
     - Implemented frame-rate-independent exponential camera smoothing and viewport-aware world-bounds clamping in `GameSession::update_camera`.

@@ -23,6 +23,7 @@ pub(crate) struct SettingsDraft {
     pub(crate) main_scene: String,
     pub(crate) python: String,
     pub(crate) icon: String,
+    pub(crate) default_font: String,
     pub(crate) width: String,
     pub(crate) height: String,
     pub(crate) binary_name: String,
@@ -56,6 +57,7 @@ impl EditorApp {
                     main_scene: project.main_scene.clone(),
                     python: project.python.clone(),
                     icon: project.icon.clone(),
+                    default_font: project.default_font.clone(),
                     width: project.window_width.to_string(),
                     height: project.window_height.to_string(),
                     binary_name,
@@ -104,6 +106,7 @@ impl EditorApp {
             project.main_scene = draft.main_scene.clone();
             project.python = draft.python.clone();
             project.icon = draft.icon.clone();
+            project.default_font = draft.default_font.clone();
             project.window_width = width;
             project.window_height = height;
             let binary_name = draft.binary_name.trim().to_string();
@@ -200,6 +203,9 @@ impl EditorApp {
                                 ui.end_row();
                                 ui.label("Icon");
                                 ui.text_edit_singleline(&mut draft.icon);
+                                ui.end_row();
+                                ui.label("Default font");
+                                ui.text_edit_singleline(&mut draft.default_font);
                                 ui.end_row();
                                 ui.label("Window width");
                                 ui.text_edit_singleline(&mut draft.width);

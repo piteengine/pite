@@ -23,6 +23,7 @@ crate::pite_props! {
     PyLabel {
         text: Str,
         font_size: Num,
+        font: Str,
         color: Color,
     }
 }

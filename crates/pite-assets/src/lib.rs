@@ -19,7 +19,8 @@ pub use atlas::{
 };
 pub use error::{AssetError, Result, SpriteSourceError};
 pub use importers::{
-    default_importers, FlacImporter, Importer, Mp3Importer, OggImporter, PngImporter, WavImporter,
+    default_importers, FlacImporter, FontImporter, Importer, Mp3Importer, OggImporter, PngImporter,
+    WavImporter,
 };
 pub use reimport::{
     apply_renames, apply_renames_detailed, find_legacy_atlases, migrate_legacy_atlases,

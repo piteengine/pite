@@ -82,6 +82,16 @@ pub fn run(
                             findings.push(Finding::icon_missing(&manifest.project.icon));
                         }
                     }
+                    if manifest.project.default_font.starts_with("res://") {
+                        let missing = pite_core::resolve_res(root, &manifest.project.default_font)
+                            .map(|p| !p.is_file())
+                            .unwrap_or(true);
+                        if missing {
+                            findings.push(Finding::default_font_missing(
+                                &manifest.project.default_font,
+                            ));
+                        }
+                    }
                     Some(manifest)
                 }
                 Err(error) => {
@@ -170,6 +180,11 @@ pub fn run(
                 .with_plugins(loaded_plugins.schemas, plugin_ids);
             if manifest.project.icon.starts_with("res://") {
                 walker.referenced.insert(manifest.project.icon.clone());
+            }
+            if manifest.project.default_font.starts_with("res://") {
+                walker
+                    .referenced
+                    .insert(manifest.project.default_font.clone());
             }
             // Mark any res:// references inside enabled plugin directories as referenced.
             for plug in &loaded_plugins.plugins {

@@ -170,6 +170,27 @@ impl Finding {
         )
     }
 
+    pub fn default_font_missing(font: &str) -> Self {
+        Self::warning(
+            Kind::Manifest,
+            Location::file(pite_project::MANIFEST_FILE),
+            Spans::new()
+                .plain("Default font ")
+                .strong(font)
+                .plain(" is missing."),
+            Spans::new()
+                .plain("The font named by ")
+                .info("project.default_font")
+                .plain(" in ")
+                .info("pite.toml")
+                .plain(" is not on disk."),
+            Spans::new()
+                .plain("Add the font at that path, or point ")
+                .info("project.default_font")
+                .plain(" at another .ttf/.otf file."),
+        )
+    }
+
     pub fn input_map_error(error: &str) -> Self {
         Self::error(
             Kind::Manifest,

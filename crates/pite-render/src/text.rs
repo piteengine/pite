@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Font loading and software rasterization into CPU/GPU pixel buffers.
 
+use std::collections::HashMap;
+use std::path::Path;
+
 use ab_glyph::{Font, FontArc, PxScale};
 use anyhow::{Context, Result};
 
@@ -20,6 +23,7 @@ pub struct BakedText {
 /// Font renderer and text rasterizer backed by `ab_glyph`.
 pub struct TextAtlas {
     font: FontArc,
+    custom_fonts: HashMap<String, Option<FontArc>>,
 }
 
 impl TextAtlas {
@@ -27,7 +31,37 @@ impl TextAtlas {
     pub fn new() -> Result<Self> {
         let font =
             FontArc::try_from_vec(FONT_BYTES.to_vec()).context("cannot parse bundled font")?;
-        Ok(Self { font })
+        Ok(Self {
+            font,
+            custom_fonts: HashMap::new(),
+        })
+    }
+
+    /// Drops a cached custom font so the next frame reloads it from disk/VFS.
+    pub fn invalidate_font(&mut self, path: &str) {
+        self.custom_fonts.remove(path);
+    }
+
+    fn resolve_font(&mut self, font_path: Option<&str>) -> &FontArc {
+        let Some(path) = font_path.filter(|s| !s.is_empty()) else {
+            return &self.font;
+        };
+        if !self.custom_fonts.contains_key(path) {
+            let loaded = pite_core::vfs::read_bytes(Path::new(path))
+                .ok()
+                .and_then(|bytes| FontArc::try_from_vec(bytes).ok());
+            if loaded.is_none() {
+                tracing::warn!(
+                    font = path,
+                    "cannot load custom font, falling back to bundled Inter"
+                );
+            }
+            self.custom_fonts.insert(path.to_string(), loaded);
+        }
+        self.custom_fonts
+            .get(path)
+            .and_then(|opt| opt.as_ref())
+            .unwrap_or(&self.font)
     }
 
     /// Checks if the loaded font contains a glyph for the given character.
@@ -36,18 +70,34 @@ impl TextAtlas {
         gid.0 != 0
     }
 
-    /// Bakes a string into an RGBA8 pixel bitmap at the specified point size and color.
+    /// Bakes a string into an RGBA8 pixel bitmap using the bundled Inter font.
     pub fn bake(&self, text: &str, px: f32, color: [u8; 4]) -> BakedText {
+        Self::bake_with(&self.font, text, px, color)
+    }
+
+    /// Bakes a string into an RGBA8 pixel bitmap using `font_path` (or bundled Inter as fallback).
+    pub fn bake_with_font(
+        &mut self,
+        text: &str,
+        px: f32,
+        color: [u8; 4],
+        font_path: Option<&str>,
+    ) -> BakedText {
+        let font = self.resolve_font(font_path).clone();
+        Self::bake_with(&font, text, px, color)
+    }
+
+    fn bake_with(font: &FontArc, text: &str, px: f32, color: [u8; 4]) -> BakedText {
         let px = px.max(1.0);
         let scale = PxScale::from(px);
-        let units = self.font.units_per_em().unwrap_or(2048.0);
-        let ascent = self.font.ascent_unscaled() * px / units;
-        let descent = self.font.descent_unscaled().abs() * px / units;
+        let units = font.units_per_em().unwrap_or(2048.0);
+        let ascent = font.ascent_unscaled() * px / units;
+        let descent = font.descent_unscaled().abs() * px / units;
         let mut width = 0.0f32;
         let mut glyphs = Vec::new();
         for ch in text.chars() {
-            let gid = self.font.glyph_id(ch);
-            let advance = self.font.h_advance_unscaled(gid) * px / units;
+            let gid = font.glyph_id(ch);
+            let advance = font.h_advance_unscaled(gid) * px / units;
             glyphs.push((gid, width));
             width += advance;
         }
@@ -56,7 +106,7 @@ impl TextAtlas {
         let mut rgba = vec![0u8; (w * h * 4) as usize];
         for (gid, pen_x) in glyphs {
             let positioned = gid.with_scale_and_position(scale, ab_glyph::point(pen_x, ascent));
-            let Some(outlined) = self.font.outline_glyph(positioned) else {
+            let Some(outlined) = font.outline_glyph(positioned) else {
                 continue;
             };
             let bounds = outlined.px_bounds();
@@ -76,9 +126,22 @@ impl TextAtlas {
 }
 
 pub fn glyph_cache_key(text: &str, px: u32, color: [u8; 4]) -> String {
+    glyph_cache_key_for_font(text, px, color, None)
+}
+
+pub fn glyph_cache_key_for_font(
+    text: &str,
+    px: u32,
+    color: [u8; 4],
+    font_path: Option<&str>,
+) -> String {
     format!(
-        "text\0{text}\0{px}\0{}\0{}\0{}\0{}",
-        color[0], color[1], color[2], color[3]
+        "text\0{}\0{text}\0{px}\0{}\0{}\0{}\0{}",
+        font_path.unwrap_or(""),
+        color[0],
+        color[1],
+        color[2],
+        color[3]
     )
 }
 
@@ -117,5 +180,33 @@ mod tests {
         let baked = atlas.bake("", 20.0, [255, 255, 255, 255]);
         assert_eq!(baked.w, 1);
         assert!(baked.rgba.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn custom_font_loads_and_missing_falls_back() {
+        let dir = std::env::temp_dir().join(format!("pite-font-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let font_path = dir.join("custom.ttf");
+        std::fs::write(&font_path, FONT_BYTES).unwrap();
+
+        let mut atlas = TextAtlas::new().unwrap();
+        let custom = atlas.bake_with_font(
+            "HP",
+            20.0,
+            [255, 255, 255, 255],
+            Some(font_path.to_str().unwrap()),
+        );
+        assert!(custom.w > 5 && custom.h > 5);
+
+        let fallback = atlas.bake_with_font(
+            "HP",
+            20.0,
+            [255, 255, 255, 255],
+            Some(dir.join("missing.ttf").to_str().unwrap()),
+        );
+        assert_eq!(fallback.w, custom.w);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

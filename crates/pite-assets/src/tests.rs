@@ -192,8 +192,27 @@ fn importers_reject_bad_magic() {
     assert!(FlacImporter.match_ext("flac"));
     assert!(FlacImporter.match_ext("FLAC"));
 
+    // Font tests
+    let bad_font = root.join("bad.ttf");
+    std::fs::write(&bad_font, b"NOT_FONT").unwrap();
+    assert!(FontImporter
+        .import(bad_font.to_string_lossy().as_ref())
+        .is_err());
+    let good_ttf = root.join("good.ttf");
+    std::fs::write(&good_ttf, [0x00, 0x01, 0x00, 0x00]).unwrap();
+    assert!(FontImporter
+        .import(good_ttf.to_string_lossy().as_ref())
+        .is_ok());
+    let good_otf = root.join("good.otf");
+    std::fs::write(&good_otf, b"OTTO").unwrap();
+    assert!(FontImporter
+        .import(good_otf.to_string_lossy().as_ref())
+        .is_ok());
+    assert!(FontImporter.match_ext("ttf"));
+    assert!(FontImporter.match_ext("OTF"));
+
     let importers = default_importers();
-    assert_eq!(importers.len(), 5);
+    assert_eq!(importers.len(), 6);
 
     cleanup(&root);
 }

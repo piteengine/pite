@@ -359,6 +359,7 @@ mod tests {
                 "size",
                 "disabled",
                 "font_size",
+                "font",
                 "position",
                 "rotation",
                 "z_index"

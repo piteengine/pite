@@ -115,6 +115,18 @@ pub trait Renderer2D {
         let _ = z_index;
         self.draw_text(text, pos, size, color)
     }
+    fn set_default_font(&mut self, _font_path: Option<&str>) {}
+    fn draw_text_font(
+        &mut self,
+        text: &str,
+        pos: (f64, f64),
+        size: f32,
+        color: [u8; 4],
+        _font: Option<&str>,
+        z_index: i32,
+    ) -> Result<()> {
+        self.draw_text_layered(text, pos, size, color, z_index)
+    }
     fn draw_rect(&mut self, pos: (f64, f64), size: (f64, f64), color: [u8; 4]) -> Result<()>;
     fn draw_rect_layered(
         &mut self,
