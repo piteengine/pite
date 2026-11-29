@@ -51,7 +51,7 @@ class Player(pite.Node2D):
 ## Quickstart
 
 Install the engine bundle (engine + player binaries for all platforms, so any machine
-exports for any platform) — latest stable, verified on download:
+exports for any platform) — latest stable, verified on download (~30 MB):
 
 Linux / macOS Terminal:
 
@@ -81,28 +81,24 @@ pite new hello
 cd hello
 pite
 
-# Run the game (defaults to main_scene, or pass a scene path)
+# Run the game (defaults to main_scene, or pass a scene path, with hot-reload)
 pite run
 
-# Validate assets, scripts, and scenes (add --reimport-assets to sync moved files)
+# Validate assets, scripts, and scenes in milliseconds (add --reimport-assets to sync moved files)
 pite check
 ```
 
-Install once, then use `pite`. Running plain `pite` inside a project opens the visual editor. `new` scaffolds a project (blank or templated), `run` plays a scene (defaults to the project's main scene), `edit` opens the visual editor, `check` validates project integrity (`--reimport-assets` syncs moved assets and hashes), `toolchain` manages standalone runtimes for offline export, and `vendor` pins third-party Python packages. Building from source instead: `cargo build --release -p pite -p pite-player` (needs CPython 3.12 dev headers, see `CONTRIBUTING.md`).
+Install once, then use `pite` command. Run `pite help` to see full command list. Use `pite new` to scaffold a project (blank or templated with `--template <name>`). See [Installation](https://piteengine.github.io/pite/getting-started/install/) for the complete guide. 
 
 ### Export & Toolchains
 
 ```sh
-# Pre-cache toolchains (CPython + player binaries) for offline export
-pite toolchain download
-
-# Export a standalone game for any platform
 pite export linux
 ```
 
-`export linux|windows|macos` writes a runnable directory (`dist/<name>-<platform>/`) with the lean player binary (no editor), a launcher script, a manual for how to run, and only the referenced game content. Provides `[export] include` in `pite.toml` for extra files, plus `vendor/` for third-party Python packages. The player is resolved as `--binary`, else a `pite-player` sibling of `pite` — engine bundles ship player binaries for all platforms, so any machine exports for any platform with no download and no compiler. When a player sibling is absent, export falls back to downloading and caching the platform's player template into `~/.cache/pite/toolchains`. Use `pite toolchain status|download|verify|clean` to manage these toolchain artifacts.
+`export linux|windows|macos` writes a executable or directory when passing `--unpacked` (`dist/<name>-<platform>/`). Only referenced assets are included. Provide `[export] include` in `pite.toml` for extra files. Any machine exports for any platform with no compiler. Use `pite toolchain status|download|verify|clean` to manage these toolchain artifacts.
 
-Python is bundled: export fetches a pinned CPython 3.12 (checksum-verified, cached under `~/.cache/pite/toolchains`) and ships in the exported game. The exported game runs with no system Python installed. Passing `--no-bundle-python` falls back to end-user's system Python 3.12 (`PITE_PYTHON` overrides detection).
+The exported game runs with no system Python installed. Passing `--no-bundle-python` falls back to end-user's system Python 3.12.
 
 ## Why it's built this way
 
