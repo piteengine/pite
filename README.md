@@ -28,7 +28,12 @@ class Player(pite.Node2D):
     speed: float = 220.0
 
     def _process(self, delta: float):
-        move = pite.action.vector("move_left", "move_right", "move_up", "move_down")
+        move = pite.action.vector(
+            "move_left",
+            "move_right",
+            "move_up",
+            "move_down"
+        )
         self.position += move * self.speed * delta
 ```
 
