@@ -88,7 +88,7 @@ pite run
 pite check
 ```
 
-Install once, then use `pite` command. Run `pite help` to see full command list. Use `pite new` to scaffold a project (blank or templated with `--template <name>`). See [Installation](https://piteengine.github.io/pite/getting-started/install/) for the complete guide. 
+Install once, then use `pite` command. Run `pite help` to see full command list. Use `pite new` to scaffold a project (blank or templated with `--template <name>`). See [Installation](https://piteengine.github.io/pite/getting-started/install/) for the complete guide.
 
 ### Export & Toolchains
 
