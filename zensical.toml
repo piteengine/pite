@@ -26,7 +26,14 @@ nav = [
   ]},
   { "Reference" = [
       "reference/scene-format.md",
-      "reference/scripting-api.md",
+      { "Scripting API" = [
+          "reference/scripting/index.md",
+          "reference/scripting/input.md",
+          "reference/scripting/tweens.md",
+          "reference/scripting/persistence-and-scenes.md",
+          "reference/scripting/audio.md",
+          "reference/scripting/physics-and-tilemaps.md",
+      ]},
       "reference/manifest.md",
       "reference/cli.md",
       { "Nodes" = []},

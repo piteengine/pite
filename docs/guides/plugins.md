@@ -1,3 +1,7 @@
+---
+icon: lucide/plug
+---
+
 # Plugins
 
 Pite supports Python-based **plugins** under `res://plugins/<id>/` that can extend both game runtime (custom node types, autoload singletons, `Canvas2D` custom drawing) and the trusted `pite` editor (bottom panel tabs, inspector sections, menu actions, and viewport overlays/pointer tools).
