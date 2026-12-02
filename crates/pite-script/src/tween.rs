@@ -835,4 +835,101 @@ mod tests {
         assert!(!tw.is_running());
         tween_clear();
     }
+
+    #[test]
+    fn tween_python_api_covers_curves_loops_and_playback_controls() {
+        let _guard = crate::host::HOST_SERIAL.lock().unwrap();
+        crate::ensure_python_init();
+        tween_clear();
+
+        let mut tree = pite_core::NodeTree::new();
+        let mut props = pite_core::Props::default();
+        props.insert("position", pite_core::PropValue::Vec2(0.0, 0.0));
+        props.insert("rotation", pite_core::PropValue::Num(0.0));
+        tree.insert(pite_core::NodeDesc {
+            id: pite_core::NodeId::from("actor"),
+            name: "actor".into(),
+            type_name: "Node2D".into(),
+            parent: None,
+            props,
+            script: None,
+        })
+        .unwrap();
+        let host = std::sync::Arc::new(ScriptHost::new(tree));
+
+        let hits = Python::attach(|py| {
+            let pite_mod = py.import("pite").unwrap();
+            let ns = pyo3::types::PyDict::new(py);
+            ns.set_item("pite", pite_mod).unwrap();
+            py.run(
+                pyo3::ffi::c_str!(
+                    r#"
+actor = pite.Node2D()
+actor.node_path = "actor"
+events = []
+t = pite.tween()
+t.property(actor, "rotation", 10.0, 0.4).from_(0.0).delay(0.1).ease("in_out").trans("back")
+t.parallel().property(actor, "position", (20.0, 40.0), 0.4).ease("out_in").trans("bounce")
+t.interval(0.1)
+t.callback(lambda: events.append("cb"))
+t.loops(2)
+t.on_finished(lambda: events.append("done"))
+
+assert t.is_running()
+t.pause()
+assert not t.is_running()
+t.play()
+assert t.is_running()
+
+t2 = pite.tween()
+t2.property(actor, "rotation", 99.0, 1.0).trans("elastic")
+t2.stop()
+assert not t2.is_running()
+
+t3 = pite.tween()
+t3.property(actor, "rotation", 50.0, 1.0).trans("sine")
+t3.kill()
+assert not t3.is_running()
+"#
+                ),
+                Some(&ns),
+                Some(&ns),
+            )
+            .unwrap();
+            ns.get_item("events").unwrap().unwrap().unbind()
+        });
+
+        // Tick through 2 loops (each ~0.6s)
+        for _ in 0..15 {
+            let errs = tween_tick(&host, 0.1);
+            assert!(errs.is_empty(), "tween errors: {errs:?}");
+        }
+        Python::attach(|py| {
+            let list: Vec<String> = hits.extract(py).unwrap();
+            assert_eq!(list.iter().filter(|s| *s == "cb").count(), 2);
+            assert_eq!(list.iter().filter(|s| *s == "done").count(), 1);
+        });
+
+        // Exercise remaining EaseType/TransType combinations
+        for trans in [
+            TransType::Linear,
+            TransType::Quad,
+            TransType::Cubic,
+            TransType::Sine,
+            TransType::Back,
+            TransType::Bounce,
+            TransType::Elastic,
+        ] {
+            for ease in [
+                EaseType::In,
+                EaseType::Out,
+                EaseType::InOut,
+                EaseType::OutIn,
+            ] {
+                let v = eval_curve(trans, ease, 0.5);
+                assert!(v.is_finite());
+            }
+        }
+        tween_clear();
+    }
 }
