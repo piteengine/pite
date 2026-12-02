@@ -631,7 +631,12 @@ fn untrusted_workspace_opens_in_safe_mode_and_gates_play() {
         &store,
         &proj_untrusted
     ));
-    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "ran\n");
+    assert_eq!(
+        std::fs::read_to_string(&marker)
+            .unwrap()
+            .replace("\r\n", "\n"),
+        "ran\n"
+    );
 
     // stop() preserves trusted state; toggle_play() now plays.
     app.toggle_play();
