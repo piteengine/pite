@@ -69,9 +69,6 @@ mod docs_tests {
             dir.display()
         );
         for schema in NODE_SCHEMAS {
-            if schema.abstract_class {
-                continue;
-            }
             let path = dir.join(format!("{}.md", schema.type_name));
             assert!(
                 path.is_file(),

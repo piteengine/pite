@@ -353,15 +353,12 @@ fn generate_docs() {
     let dir = root.join("docs").join("reference").join("nodes");
     std::fs::create_dir_all(&dir).expect("create docs dir");
 
-    let mut names: Vec<&str> = Vec::new();
-    for schema in concrete_types() {
+    for schema in NODE_SCHEMAS {
         write_if_changed(
             &dir.join(format!("{}.md", schema.type_name)),
             &render_node_doc(schema),
         );
-        names.push(schema.type_name);
     }
-    names.sort_unstable();
 
     let mut index = String::from(
         "---\n\
@@ -377,9 +374,10 @@ fn generate_docs() {
 }
 
 fn render_node_tree(parent: Option<&str>, depth: usize, out: &mut String) {
-    let mut children: Vec<&pite_core::NodeTypeSchema> = concrete_types()
-        .into_iter()
-        .filter(|s| python_parent(s.type_name) == parent)
+    let mut children: Vec<&pite_core::NodeTypeSchema> = NODE_SCHEMAS
+        .iter()
+        .copied()
+        .filter(|s| s.inherits == parent)
         .collect();
     children.sort_unstable_by_key(|s| s.type_name);
 
@@ -387,7 +385,14 @@ fn render_node_tree(parent: Option<&str>, depth: usize, out: &mut String) {
     for child in children {
         let name = child.type_name;
         let desc = child.description;
-        out.push_str(&format!("{indent}- [`{name}`]({name}.md) — {desc}\n"));
+        let abstract_tag = if child.abstract_class {
+            " *(abstract)*"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "{indent}- [`{name}`]({name}.md){abstract_tag} — {desc}\n"
+        ));
         render_node_tree(Some(name), depth + 1, out);
     }
 }
@@ -404,6 +409,9 @@ fn write_if_changed(path: &std::path::Path, content: &str) {
 fn render_node_doc(schema: &pite_core::NodeTypeSchema) -> String {
     let mut out = String::new();
     out.push_str(&format!("# {}\n\n", schema.type_name));
+    if schema.abstract_class {
+        out.push_str("*Abstract base node — cannot be instantiated directly.*\n\n");
+    }
     out.push_str(&format!("{}\n\n", schema.description));
 
     let chain = pite_core::inheritance_chain(schema.type_name);
