@@ -854,3 +854,112 @@ class CorruptTester(pite.Node):
     crate::set_user_dir(None);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn rigid_body2d_area2d_and_custom_props_round_trip() {
+    let _guard = crate::host::HOST_SERIAL.lock().unwrap();
+    let dir = test_dir("rb_area");
+
+    let mut tree = pite_core::NodeTree::new();
+    let mut rb_props = pite_core::Props::default();
+    rb_props.insert("mass", pite_core::PropValue::Num(2.5));
+    rb_props.insert("gravity_scale", pite_core::PropValue::Num(1.0));
+    rb_props.insert("restitution", pite_core::PropValue::Num(0.2));
+    rb_props.insert("friction", pite_core::PropValue::Num(0.5));
+    rb_props.insert("lock_rotation", pite_core::PropValue::Bool(false));
+    rb_props.insert("collision_layer", pite_core::PropValue::Int(1));
+    rb_props.insert("collision_mask", pite_core::PropValue::Int(1));
+    tree.insert(pite_core::NodeDesc {
+        id: pite_core::NodeId::from("rb"),
+        name: "rb".into(),
+        type_name: "RigidBody2D".into(),
+        parent: None,
+        props: rb_props,
+        script: None,
+    })
+    .unwrap();
+
+    let mut area_props = pite_core::Props::default();
+    area_props.insert("collision_layer", pite_core::PropValue::Int(2));
+    area_props.insert("collision_mask", pite_core::PropValue::Int(3));
+    tree.insert(pite_core::NodeDesc {
+        id: pite_core::NodeId::from("area"),
+        name: "area".into(),
+        type_name: "Area2D".into(),
+        parent: None,
+        props: area_props,
+        script: None,
+    })
+    .unwrap();
+
+    let rb_script = fixture(
+        &dir,
+        "rb_test.py",
+        r#"
+import pite
+
+class RbTester(pite.RigidBody2D):
+    def _ready(self):
+        assert self.mass == 2.5
+        self.mass = 4.0
+        assert self.mass == 4.0
+        self.gravity_scale = 0.5
+        self.restitution = 0.8
+        self.friction = 0.1
+        self.lock_rotation = True
+        self.collision_layer = 4
+        self.collision_mask = 8
+        self.apply_impulse((10.0, -20.0))
+        self.apply_force((5.0, 0.0))
+        assert self.get_custom_property("custom_k") is None
+        try:
+            self.set_custom_property("custom_k", "v1")
+            raise AssertionError("undeclared custom prop should fail")
+        except ValueError:
+            pass
+        assert self.remove_custom_property("custom_k") is False
+"#,
+    );
+
+    let area_script = fixture(
+        &dir,
+        "area_test.py",
+        r#"
+import pite
+
+class AreaTester(pite.Area2D):
+    def _ready(self):
+        assert self.collision_layer == 2
+        assert self.collision_mask == 3
+        self.collision_layer = 5
+        self.collision_mask = 6
+        assert self.collision_layer == 5
+        assert self.collision_mask == 6
+        self.body_entered.connect(lambda _id: None)
+        self.body_exited.connect(lambda _id: None)
+        self.area_entered.connect(lambda _id: None)
+        self.area_exited.connect(lambda _id: None)
+"#,
+    );
+
+    let host = std::sync::Arc::new(crate::ScriptHost::new(tree));
+    host.declare_signals(
+        "area",
+        ["body_entered", "body_exited", "area_entered", "area_exited"]
+            .into_iter()
+            .map(|sig| (sig.to_string(), vec!["str".to_string()]))
+            .collect(),
+    )
+    .unwrap();
+    let mut rb_b = Pyo3Backend::new("rb");
+    rb_b.load(&rb_script, "RbTester").unwrap();
+    let mut area_b = Pyo3Backend::new("area");
+    area_b.load(&area_script, "AreaTester").unwrap();
+
+    crate::host::with_current_host(&host, || {
+        rb_b.call_ready().unwrap();
+        area_b.call_ready().unwrap();
+    });
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
