@@ -219,3 +219,128 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
+
+    fn unique_temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "pite_stub_test_{name}_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn pack_config_parses_valid_and_rejects_missing_fields() {
+        let cfg = PackConfig::parse(
+            "main_scene = res://scenes/main.ptscn\n\
+             player_bin = pite-player\n\
+             python_bundled = true\n\
+             python_lib_rel = python/libpython3.12.so\n\
+             python_stdlib_rel = python/stdlib.zip\n\
+             cache_key = abc123\n",
+        )
+        .unwrap();
+        assert_eq!(cfg.main_scene, "res://scenes/main.ptscn");
+        assert_eq!(cfg.player_bin, "pite-player");
+        assert!(cfg.python_bundled);
+        assert_eq!(
+            cfg.python_lib_rel.as_deref(),
+            Some("python/libpython3.12.so")
+        );
+        assert_eq!(cfg.python_stdlib_rel.as_deref(), Some("python/stdlib.zip"));
+        assert_eq!(cfg.cache_key, "abc123");
+
+        assert!(PackConfig::parse("player_bin = p\ncache_key = k\n").is_err());
+        assert!(PackConfig::parse("main_scene = m\ncache_key = k\n").is_err());
+        assert!(PackConfig::parse("main_scene = m\nplayer_bin = p\n").is_err());
+    }
+
+    #[test]
+    fn read_pack_zip_validates_footer_and_extracts_payload() {
+        let dir = unique_temp_dir("read_pack");
+        let exe = dir.join("game.bin");
+
+        // Too short
+        fs::write(&exe, b"short").unwrap();
+        assert!(read_pack_zip(&exe).is_err());
+
+        // Bad magic
+        fs::write(&exe, vec![0u8; 32]).unwrap();
+        assert!(read_pack_zip(&exe).is_err());
+
+        // Invalid offset (> file_len - 16)
+        let mut bad_offset = vec![0u8; 32];
+        bad_offset[16..24].copy_from_slice(&999u64.to_le_bytes());
+        bad_offset[24..32].copy_from_slice(PACK_MAGIC);
+        fs::write(&exe, &bad_offset).unwrap();
+        assert!(read_pack_zip(&exe).is_err());
+
+        // Valid packed payload: stub bytes + zip + offset + magic
+        let mut buf = b"STUB_HEADER".to_vec();
+        let offset = buf.len() as u64;
+        let zip_payload = b"PK_FAKE_ZIP";
+        buf.extend_from_slice(zip_payload);
+        buf.extend_from_slice(&offset.to_le_bytes());
+        buf.extend_from_slice(PACK_MAGIC);
+        fs::write(&exe, &buf).unwrap();
+
+        let extracted = read_pack_zip(&exe).unwrap();
+        assert_eq!(extracted, zip_payload);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extract_runtime_writes_runtime_and_python_only() {
+        let dir = unique_temp_dir("extract_rt");
+        let mut zip_buf = Cursor::new(Vec::new());
+        {
+            let mut w = ZipWriter::new(&mut zip_buf);
+            let opts = SimpleFileOptions::default();
+            w.start_file("runtime/pite-player", opts).unwrap();
+            w.write_all(b"player_bytes").unwrap();
+            w.start_file("python/stdlib.zip", opts).unwrap();
+            w.write_all(b"stdlib_bytes").unwrap();
+            w.start_file("scenes/main.ptscn", opts).unwrap();
+            w.write_all(b"scene_bytes").unwrap();
+            w.finish().unwrap();
+        }
+        let mut archive = ZipArchive::new(Cursor::new(zip_buf.into_inner())).unwrap();
+        let cache = dir.join("cache");
+        extract_runtime(&mut archive, &cache).unwrap();
+
+        assert_eq!(
+            fs::read(cache.join("pite-player")).unwrap(),
+            b"player_bytes"
+        );
+        assert_eq!(
+            fs::read(cache.join("python/stdlib.zip")).unwrap(),
+            b"stdlib_bytes"
+        );
+        assert!(!cache.join("scenes/main.ptscn").exists());
+        assert!(cache.join(".ready").is_file());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cache_base_dir_and_prepend_env_path_work() {
+        assert!(cache_base_dir().ends_with("pite"));
+        let mut cmd = Command::new("echo");
+        prepend_env_path(
+            &mut cmd,
+            "PITE_TEST_NONEXISTENT_VAR",
+            Path::new("/tmp/pite"),
+        );
+    }
+}
