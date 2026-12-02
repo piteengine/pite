@@ -35,7 +35,7 @@ pub use input::{
     input_set_key, input_set_mouse, screen_to_world, set_camera_view,
 };
 #[doc(hidden)]
-pub use paste;
+pub use pastey;
 pub use physics_bridge::{current_physics, set_current_physics, with_physics};
 pub use plugin_host::{instantiate_entrypoint, PluginHost, RuntimePluginSpec};
 

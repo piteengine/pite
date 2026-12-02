@@ -93,7 +93,7 @@ macro_rules! pite_props {
 
     // ---- Num (f64) ----
     (@one $cls:ident; $key:ident : Num) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             #[::pyo3::pymethods]
             impl $cls {
                 #[getter]
@@ -126,7 +126,7 @@ macro_rules! pite_props {
 
     // ---- Int (i64) ----
     (@one $cls:ident; $key:ident : Int) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             #[::pyo3::pymethods]
             impl $cls {
                 #[getter]
@@ -159,7 +159,7 @@ macro_rules! pite_props {
 
     // ---- Bool ----
     (@one $cls:ident; $key:ident : Bool) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             #[::pyo3::pymethods]
             impl $cls {
                 #[getter]
@@ -192,7 +192,7 @@ macro_rules! pite_props {
 
     // ---- Str (String) ----
     (@one $cls:ident; $key:ident : Str) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             #[::pyo3::pymethods]
             impl $cls {
                 #[getter]
@@ -225,7 +225,7 @@ macro_rules! pite_props {
 
     // ---- Color (4-tuple of u8 or hex string) ----
     (@one $cls:ident; $key:ident : Color) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             #[::pyo3::pymethods]
             impl $cls {
                 #[getter]
@@ -278,7 +278,7 @@ macro_rules! pite_props {
 
     // ---- Vec2 (pyclass field `pub(crate) <key>: Py<Vec2>`) ----
     (@one $cls:ident; $key:ident : Vec2) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             #[::pyo3::pymethods]
             impl $cls {
                 #[getter]
