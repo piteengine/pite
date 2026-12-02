@@ -16,6 +16,7 @@ bash scripts/check-examples.sh
 
 - Single crate: `cargo test -p <crate>` (e.g. `-p pite-scene`). Focused check: `cargo run -p pite -- check --path <dir>`; `--strict` promotes warnings, `--json` gives machine report.
 - Build needs CPython 3.12 dev headers + ALSA headers or it fails to link: `libasound2-dev pkg-config` on Debian/Ubuntu, plus `export PYO3_PYTHON=$(which python3.12)` and `LD_LIBRARY_PATH` pointing at its `LIBDIR`.
+- On Windows, prepend `C:\Program Files\Python312` to `PATH` and set `PYO3_PYTHON=C:\Program Files\Python312\python.exe` so `python` doesn't hit the Microsoft Store `python3` alias.
 - WSL without Wayland: `WINIT_UNIX_BACKEND=x11 cargo run -p pite -- edit`.
 - `pite` dogfood flow: `new` → `cd <project>` → `edit` → `check` → `run`. Export via `pite export linux|windows|macos`; offline export needs `--no-bundle-python` (+ `PITE_PYTHON` / `--skip-python-check`). Export ships the player found via `--binary`, else a `pite-player` sibling of `pite` (with automatic download fallback to toolchain cache if missing) — from a source checkout build both: `cargo build --release -p pite -p pite-player`.
 
@@ -36,6 +37,8 @@ bash scripts/check-examples.sh
 ## Conventions
 
 - Conventional commits (`feat:`/`fix:`/`docs:`/`chore:`), one focused change per commit/PR; never commit secrets, `target/`, or local paths.
+- Commit subjects must use `<type>(<scope>): <summary>` with one of: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `dep`, `a11y` (use `chore(ci):` instead of `ci:`).
+- Never manually nest `[...]` inside `{ "Nodes" = [] }` in `zensical.toml`; `scripts/update-nav.py` populates it during docs builds.
 - Git hooks (`pre-commit`) check formatting, Markdown, and commit subjects; install them with `pre-commit install` and run everything with `pre-commit run --all-files`.
 - New Rust files start with `// SPDX-License-Identifier: MIT OR Apache-2.0` (Python: `# …`); `examples/` game scripts stay header-free.
 - Pinned values bump in multi-file lockstep (13 internal path-dep pins, scene `FORMAT_VERSION`/`CACHE_VERSION`, the pyright pin in `crates/pite-editor/src/lsp.rs` + docs + CI, `python_bundle.rs` pins) — checklist in `docs/developer/maintenance.md`.
