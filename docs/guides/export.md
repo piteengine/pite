@@ -6,7 +6,7 @@ icon: lucide/share
 
 Package your Pite project into self-contained, standalone distribution builds for Windows, Linux, and macOS.
 
-Pite exports produce lean, standalone game folders. Each exported bundle includes the lightweight engine runner binary (`pite-player`), a bundled CPython 3.12 runtime, and all required project assets. Your players can unzip and play immediately without installing Python, Rust, or any external runtimes.
+By default, `pite export` produces a **single-file packed executable** (combining `pite-stub` with an appended zip payload containing `pite-player`, bundled CPython 3.12, and all reachable project assets). On first launch, `pite-stub` caches the runtime once and executes your game in-memory without writing raw game files to disk. Pass `--unpacked` if you prefer the legacy directory layout.
 
 ---
 
@@ -29,7 +29,7 @@ To export your project, run `pite export` from your project directory and specif
     pite export macos
     ```
 
-The command outputs a ready-to-distribute folder in `dist/<project-name>-<platform>/`.
+The command outputs a ready-to-distribute executable (or folder when `--unpacked` is passed) in `dist/`.
 
 ---
 
