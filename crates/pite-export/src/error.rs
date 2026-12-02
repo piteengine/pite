@@ -47,7 +47,7 @@ pub enum ExportError {
     Message(String),
 
     #[error(transparent)]
-    Project(#[from] pite_project::ProjectError),
+    Project(Box<pite_project::ProjectError>),
 
     #[error(transparent)]
     Scene(#[from] pite_scene::SceneError),
@@ -71,6 +71,12 @@ pub enum ExportError {
 
 /// Convenience result alias for `pite-export`.
 pub type Result<T> = std::result::Result<T, ExportError>;
+
+impl From<pite_project::ProjectError> for ExportError {
+    fn from(err: pite_project::ProjectError) -> Self {
+        Self::Project(Box::new(err))
+    }
+}
 
 pub(crate) fn io_err(context: impl Into<String>, source: std::io::Error) -> ExportError {
     ExportError::Io {
