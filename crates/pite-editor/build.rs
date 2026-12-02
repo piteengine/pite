@@ -364,18 +364,32 @@ fn generate_docs() {
     names.sort_unstable();
 
     let mut index = String::from(
-        "# Node Reference\n\n\
+        "---\n\
+         icon: lucide/network\n\
+         ---\n\n\
+         # Node Reference\n\n\
          Every node type in the engine, derived from `pite_core::NODE_SCHEMAS` \
          at build time. Do not edit these files by hand — `crates/pite-editor/build.rs` \
          rewrites them whenever the schema changes.\n\n",
     );
-    for name in &names {
-        let desc = pite_core::node_type_schema(name)
-            .map(|s| s.description)
-            .unwrap_or("");
-        index.push_str(&format!("- [`{name}`]({name}.md) — {desc}\n"));
-    }
+    render_node_tree(None, 0, &mut index);
     write_if_changed(&dir.join("index.md"), &index);
+}
+
+fn render_node_tree(parent: Option<&str>, depth: usize, out: &mut String) {
+    let mut children: Vec<&pite_core::NodeTypeSchema> = concrete_types()
+        .into_iter()
+        .filter(|s| python_parent(s.type_name) == parent)
+        .collect();
+    children.sort_unstable_by_key(|s| s.type_name);
+
+    let indent = "    ".repeat(depth);
+    for child in children {
+        let name = child.type_name;
+        let desc = child.description;
+        out.push_str(&format!("{indent}- [`{name}`]({name}.md) — {desc}\n"));
+        render_node_tree(Some(name), depth + 1, out);
+    }
 }
 
 fn write_if_changed(path: &std::path::Path, content: &str) {
