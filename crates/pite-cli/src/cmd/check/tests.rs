@@ -323,7 +323,17 @@ fn third_party_import_warns_once() {
     std::fs::write(root.join("scripts").join("helper.py"), "x = 1\n").expect("write sibling");
     std::fs::create_dir_all(root.join("vendor")).expect("vendor dir");
     let whl_path = root.join("vendor").join("vpkg-1.0.0-py3-none-any.whl");
-    let status = std::process::Command::new("python3")
+    let py_bin = std::env::var("PYO3_PYTHON")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            if cfg!(windows) {
+                "python".to_string()
+            } else {
+                "python3".to_string()
+            }
+        });
+    let status = std::process::Command::new(&py_bin)
         .args([
             "-c",
             "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1], 'w'); z.writestr('vpkg/__init__.py', 'y = 2\\n'); z.close()",
@@ -331,7 +341,7 @@ fn third_party_import_warns_once() {
         .arg(&whl_path)
         .status()
         .expect("create wheel");
-    assert!(status.success(), "python3 wheel creation failed");
+    assert!(status.success(), "{py_bin} wheel creation failed");
     let by_hash: HashMap<&str, &str> = HashMap::new();
     let registry = pite_assets::AssetRegistry::default();
     let result = run_ref(&root, &registry, &by_hash);
