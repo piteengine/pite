@@ -596,7 +596,12 @@ fn safe_mode_skips_python_until_trusted() {
     session.set_safe_mode(false).unwrap();
     assert!(!session.is_safe_mode());
     assert_eq!(session.scripted_count(), 1);
-    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "ready\n");
+    assert_eq!(
+        std::fs::read_to_string(&marker)
+            .unwrap()
+            .replace("\r\n", "\n"),
+        "ready\n"
+    );
 
     session.frame(0.016);
     assert!((node_x(&session, "mover") - 10.0).abs() < 1e-6);
