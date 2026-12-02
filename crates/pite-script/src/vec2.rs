@@ -312,3 +312,68 @@ impl From<(f64, f64)> for Vec2 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pyo3::ffi::c_str;
+
+    #[test]
+    fn vec2_python_ops_indexing_and_helpers() {
+        crate::ensure_python_init();
+        Python::attach(|py| {
+            let ns = pyo3::types::PyDict::new(py);
+            ns.set_item("Vec2", py.get_type::<Vec2>()).unwrap();
+            py.run(
+                c_str!(
+                    r#"
+a = Vec2(3.0, 4.0)
+b = Vec2(1.0, 2.0)
+assert a.length() == 5.0
+n = a.normalized()
+assert abs(n.x - 0.6) < 1e-9 and abs(n.y - 0.8) < 1e-9
+assert Vec2(0.0, 0.0).normalized() == Vec2(0.0, 0.0)
+assert a.to_tuple() == (3.0, 4.0)
+assert len(a) == 2
+assert a[0] == 3.0 and a[1] == 4.0 and a[-1] == 4.0 and a[-2] == 3.0
+x, y = a
+assert (x, y) == (3.0, 4.0)
+assert (a + b) == Vec2(4.0, 6.0)
+assert (a - b) == Vec2(2.0, 2.0)
+assert (a * 2.0) == Vec2(6.0, 8.0)
+assert (a / 2.0) == Vec2(1.5, 2.0)
+assert "3" in repr(a)
+
+c = Vec2(1.0, 2.0)
+c += Vec2(2.0, 3.0)
+assert c == Vec2(3.0, 5.0)
+c -= Vec2(1.0, 1.0)
+assert c == Vec2(2.0, 4.0)
+c *= 2.0
+assert c == Vec2(4.0, 8.0)
+c /= 2.0
+assert c == Vec2(2.0, 4.0)
+c[0] = 7.0
+c[-1] = 9.0
+assert c == Vec2(7.0, 9.0)
+
+try:
+    _ = c[5]
+    assert False
+except IndexError:
+    pass
+
+try:
+    c[5] = 1.0
+    assert False
+except IndexError:
+    pass
+"#
+                ),
+                None,
+                Some(&ns),
+            )
+            .unwrap();
+        });
+    }
+}
