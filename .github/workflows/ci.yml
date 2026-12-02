@@ -78,6 +78,25 @@ jobs:
       - name: Build the workspace (locked)
         run: cargo build --workspace --locked
 
+      - name: Upload built pite CLI for downstream jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: pite-cli-bin
+          path: target/debug/pite
+          if-no-files-found: error
+
+  pypi-stubs:
+    name: PyPI Stubs
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+      - name: Set up the build environment
+        uses: ./.github/actions/rust-python-env
+        with:
+          cache-key: workspace
       - name: Check the PyPI stub version matches the workspace
         shell: bash
         run: |
@@ -88,10 +107,8 @@ jobs:
             echo "FATAL: python/pyproject.toml version must match Cargo.toml"
             exit 1
           }
-
       - name: Generate the PyPI stub file from the node schema
         run: PITE_STUB_OUT="$PWD/python/pite/__init__.pyi" cargo build --locked -p pite-editor
-
       - name: Build the stub wheel and verify Pyright resolves it
         shell: bash
         run: |
@@ -102,13 +119,6 @@ jobs:
           mkdir -p /tmp/pypi-smoke && cd /tmp/pypi-smoke
           printf 'import pite\n\nclass P(pite.Node2D):\n    def _process(self, delta: float) -> None:\n        self.position += pite.Vec2(1.0, 0.0)\n' > check.py
           /tmp/pypi-venv/bin/pyright --pythonpath /tmp/pypi-venv/bin/python check.py
-
-      - name: Upload built pite CLI for downstream jobs
-        uses: actions/upload-artifact@v7
-        with:
-          name: pite-cli-bin
-          path: target/debug/pite
-          if-no-files-found: error
 
   test:
     name: Tests
