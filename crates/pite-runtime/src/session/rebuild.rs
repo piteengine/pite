@@ -34,6 +34,7 @@ impl GameSession {
     pub(super) fn rebuild(&mut self) -> Result<()> {
         pite_script::tween_clear();
         self.tilemap_cache.clear();
+        self.animation_times.clear();
         self.camera_pos = None;
         let doc = pite_scene::load_scene_cached(&self.scene)
             .with_context(|| format!("cannot load scene {}", self.scene.display()))?;
@@ -165,7 +166,7 @@ impl GameSession {
                 backend.set_host(self.host.clone());
                 let (file_opt, load_res) = match script_opt {
                     Some((path, class)) => {
-                        if !path.is_file() {
+                        if !pite_core::vfs::is_file(&path) {
                             tracing::warn!(node = %id, script = %path.display(), "missing script, keeping placeholder node");
                             continue;
                         }

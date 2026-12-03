@@ -208,9 +208,18 @@ impl GameSession {
         }
     }
 
+    fn clear_script_instances(&mut self) {
+        for slot in self.instances.drain(..) {
+            let id_str = slot.id.to_string();
+            self.host.unregister(&id_str);
+            self.host.disconnect_node(&id_str);
+        }
+    }
+
     fn apply_pending_scene(&mut self, pending: pite_script::PendingScene) {
         match pending {
             pite_script::PendingScene::Reload => {
+                self.clear_script_instances();
                 if let Err(e) = self.rebuild() {
                     tracing::error!("reload_scene failed: {e:#}");
                     self.last_error = Some(pite_script::ScriptError {
@@ -257,6 +266,7 @@ impl GameSession {
                     .parent()
                     .map(std::path::Path::to_path_buf)
                     .unwrap_or_else(|| std::path::PathBuf::from("."));
+                self.clear_script_instances();
                 if let Err(e) = self.rebuild() {
                     tracing::error!(scene = %target, "change_scene rebuild failed: {e:#}");
                     self.scene = prev_scene;
