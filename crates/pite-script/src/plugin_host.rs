@@ -101,7 +101,7 @@ impl PluginHost {
             Python::attach(|py| {
                 if let Some(root) = crate::project_dir() {
                     let plugins_dir = root.join("plugins");
-                    if plugins_dir.is_dir() {
+                    if plugins_dir.is_dir() || pite_core::vfs::is_active() {
                         if let Ok(sys) = py.import("sys") {
                             if let Ok(path) = sys.getattr("path") {
                                 let dir_str = plugins_dir.to_string_lossy().to_string();
