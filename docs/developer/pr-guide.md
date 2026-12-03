@@ -99,39 +99,19 @@ Fill the body from the [pull request template](https://github.com/piteengine/pit
 
 ### Summary
 
-State what changed, why it changed, and any architectural decision a reviewer should know about. Replace the template paragraph rather than appending to it.
+State what changed and why it changed. Replace the HTML comment rather than leaving placeholder text behind.
 
 ### Related Issues
 
-Use `Closes #X` to close an issue on merge and `Fixes #X` for a defect. Linking another pull request is allowed; plain `#X` mentions do not close anything.
+Use `Closes #X` to close an issue on merge and `Fixes #X` for a defect. Linking another pull request is allowed; plain `#X` mentions do not close anything. Remove the section or bullet if there is no linked issue.
 
-### Type and Scope
+### How Tested
 
-Tick exactly one type. Tick every subsystem the change touches; the boxes map to labels a maintainer applies.
+Describe how you verified the change locally (for example `cargo test --workspace --locked`, `npx markdownlint-cli2`, or `bash scripts/check-examples.sh`). Paste output when a check is expected to fail for a known reason, and attach screenshots or short clips for editor or rendering changes.
 
-| Template checkbox            | Label                          |
-| ---------------------------- | ------------------------------ |
-| Editor                       | `subsystem: editor`            |
-| Command-line interface (CLI) | `subsystem: cli`               |
-| Core & Scene Tree            | `subsystem: scene`             |
-| Scripting & Python Bridge    | `subsystem: scripting`         |
-| Physics                      | `subsystem: physics`           |
-| Render                       | `subsystem: render`            |
-| Audio                        | `subsystem: audio`             |
-| Assets & Manifest            | `subsystem: manifest & assets` |
-| Export & Player Bundle       | `subsystem: export`            |
-| Engine Runtime               | `subsystem: runtime`           |
-| Documentation & Governance   | No label; use `type: docs`     |
+### Checklist
 
-Documentation and governance pull requests carry `type: docs` and no subsystem label.
-
-### Verification and Testing
-
-Run the commands in the section and tick the boxes only when they pass locally. Paste output when a check is expected to fail for a known reason.
-
-### Quality and Safety Checklist
-
-Read every line. `unsafe` blocks need a `// SAFETY:` comment, public API or scene-format changes need documentation updates, and accessibility impact applies to UI, CLI, and documentation changes.
+Read every line. `unsafe` blocks need a `// SAFETY:` comment, user-facing or API/CLI/scene-format changes need documentation and changelog updates, and accessibility impact applies to UI, CLI, and documentation changes.
 
 ## Continuous Integration
 
@@ -187,37 +167,17 @@ large rooms previously required clicking one tile at a time.
 
 - Closes #412
 
-## Type and Scope
+## How Tested
 
-### Type of Change
+- Ran `cargo fmt --all -- --check`, `cargo test -p pite-editor`, and `npx markdownlint-cli2`
+- Verified brush sizes 1–5 in the editor on `examples/platformer`
 
-- [x] `feat`: A new feature or engine capability
+## Checklist
 
-### Subsystems Affected
-
-- [x] Editor
-
-## Verification and Testing
-
-```sh
-cargo fmt --all -- --check
-cargo build --workspace --locked
-cargo test --workspace --locked
-bash scripts/check-examples.sh
-```
-
-- [x] All tests pass locally
-- [x] Formatting checks pass with zero warnings
-- [x] Clean build with no compiler warnings
-
-## Quality and Safety Checklist
-
-- [x] Commits adhere to Conventional Commits specification
-- [x] Zero credentials, secrets, or platform tokens committed
-- [x] No hardcoded local paths or generated cache files staged
-- [x] Any `unsafe` block includes an explicit `// SAFETY:` rationale
-- [x] Documentation updated if public API, CLI flags, or scene format changed
-- [x] Accessibility impact considered for UI, CLI, or documentation changes
+- [x] Relevant tests and lint/format checks pass locally
+- [x] No secrets, hardcoded local paths, `target/`, or `_cache/` files staged
+- [x] Docs and `docs/changelog.md` (`## Unreleased`) updated if user-facing or API/CLI/format changed
+- [x] Any `unsafe` block has a `// SAFETY:` comment (and accessibility considered for UI/CLI/docs)
 ````
 
 The example works because the title names one subsystem, the body links the issue, the checklist is complete, and the commits stay small enough to read individually.

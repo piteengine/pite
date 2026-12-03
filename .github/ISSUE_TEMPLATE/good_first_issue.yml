@@ -1,0 +1,41 @@
+name: Good First Issue
+description: Scoped starter issue for new contributors (maintainers only).
+title: "[Good First Issue]: "
+labels: ["good first issue"]
+body:
+  - type: checkboxes
+    id: maintainer-check
+    attributes:
+      label: Maintainer Confirmation
+      description: This template is reserved for Pite maintainers curating starter tasks.
+      options:
+        - label: I am a maintainer or member of the Pite organization.
+          required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: Clear description of the change and why it's helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: where-to-start
+    attributes:
+      label: Where to Start
+      description: Relevant crates, files, symbols, or docs to read first.
+      placeholder: |
+        - `crates/...`
+        - `docs/...`
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How to Verify
+      description: Commands or tests the contributor should run.
+      placeholder: |
+        ```sh
+        cargo test -p ...
+        ```
+    validations:
+      required: false

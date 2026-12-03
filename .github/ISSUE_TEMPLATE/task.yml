@@ -1,0 +1,48 @@
+name: Maintainer Task
+description: Internal tracking task or chore (maintainers only).
+title: "[Task]: "
+labels: ["type: chore"]
+body:
+  - type: checkboxes
+    id: maintainer-check
+    attributes:
+      label: Maintainer Confirmation
+      description: This template is reserved for Pite maintainers. Community members should use Bug Report, Feature Request, Docs, or Discussions.
+      options:
+        - label: I am a maintainer or member of the Pite organization.
+          required: true
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Subsystem (optional)
+      options:
+        - None / Cross-cutting
+        - Editor
+        - CLI
+        - Scene Tree & Core
+        - Scripting
+        - Physics
+        - Render
+        - Audio
+        - Assets & Manifest
+        - Export & Player
+        - Engine Runtime
+        - CI / Release / Docs
+    validations:
+      required: false
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What needs to be done and why?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: Concrete checklist or definition of done.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: false

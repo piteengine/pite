@@ -1,0 +1,31 @@
+name: Documentation Issue
+description: Report missing, outdated, unclear, or broken documentation or examples.
+title: "[Docs]: "
+labels: ["type: docs"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page / File
+      description: URL on the docs site or file path in `docs/` or `examples/`.
+      placeholder: "e.g., docs/guides/scripting.md or https://..."
+    validations:
+      required: true
+  - type: dropdown
+    id: issue-type
+    attributes:
+      label: Issue Type
+      options:
+        - Incorrect or Outdated
+        - Missing Information
+        - Broken Example or Link
+        - Typo / Clarity
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details & Suggested Fix
+      description: Explain what is wrong or missing and, if known, how it should read.
+    validations:
+      required: true

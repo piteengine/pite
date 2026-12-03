@@ -1,17 +1,29 @@
 name: Bug Report
-description: Report a bug, crash, or unexpected behavior in the Pite engine, editor, or CLI.
+description: Report a bug, crash, or performance regression in Pite.
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting an issue! Please verify the bug reproduces on the latest `main` commit or latest release before submitting.
+        Thanks for reporting! Please check that the issue reproduces on the latest `main` or release before submitting.
+  - type: dropdown
+    id: bug-type
+    attributes:
+      label: Bug Type
+      options:
+        - Crash / Panic
+        - Incorrect Behavior
+        - Regression
+        - Performance
+        - Build / Toolchain / Export
+    validations:
+      required: true
   - type: textarea
     id: description
     attributes:
-      label: Bug Description
-      description: A clear and concise description of what the bug is.
+      label: What Happened
+      description: Clear, concise description of the bug or regression.
       placeholder: Tell us what happened...
     validations:
       required: true
@@ -19,10 +31,10 @@ body:
     id: reproduction-steps
     attributes:
       label: Steps to Reproduce
-      description: Provide detailed steps to reproduce the issue.
+      description: Minimal steps to trigger the issue.
       placeholder: |
-        1. Run `pite new repro-project`
-        2. Open scene `main.ptscn` in editor
+        1. Run `pite new repro`
+        2. Open `main.ptscn` in the editor
         3. ...
     validations:
       required: true
@@ -30,7 +42,7 @@ body:
     id: expected-behavior
     attributes:
       label: Expected Behavior
-      description: What did you expect to happen?
+      description: What did you expect to happen instead?
     validations:
       required: true
   - type: dropdown
@@ -38,61 +50,54 @@ body:
     attributes:
       label: Operating System
       options:
-        - Linux (Native Wayland)
+        - Linux (Wayland)
         - Linux (X11)
-        - Windows (Native)
-        - WSL2 (Windows Subsystem for Linux)
+        - Windows
+        - WSL2
         - macOS
     validations:
       required: true
   - type: dropdown
     id: graphics-backend
     attributes:
-      label: Graphics Backend and Windowing
+      label: Graphics Backend (if applicable)
       options:
+        - Not applicable / Unknown
         - Auto-detected
         - Vulkan
         - DirectX 12
         - Metal
         - OpenGL / WebGPU fallback
     validations:
-      required: true
-  - type: input
-    id: rust-version
-    attributes:
-      label: Rust Version
-      placeholder: "e.g., 1.95.0 (output of `rustc --version`)"
-    validations:
       required: false
   - type: input
-    id: python-version
+    id: versions
     attributes:
-      label: Python Version
-      placeholder: "e.g., 3.12.3 (output of `python3 --version`)"
+      label: Versions (if applicable)
+      description: Output of `pite --version`, `rustc --version`, or `python --version`.
+      placeholder: "e.g., pite 0.x.y, rustc 1.95.0, python 3.12.3"
     validations:
       required: false
   - type: textarea
     id: reproduction-scene
     attributes:
-      label: Minimal Scene or Script Reproduction
-      description: Paste the minimal `.ptscn` snippet or Python script demonstrating the failure.
+      label: Minimal `.ptscn` or Python Repro
+      description: Paste a minimal scene snippet or script demonstrating the failure.
       render: toml
     validations:
       required: false
   - type: textarea
     id: logs
     attributes:
-      label: Terminal Logs and Backtrace
-      description: Include relevant log output or stack traces (run with `RUST_BACKTRACE=1`).
+      label: Logs / Backtrace
+      description: Relevant terminal output or backtrace (`RUST_BACKTRACE=1`).
       render: shell
     validations:
       required: false
   - type: checkboxes
-    id: checkboxes
+    id: checklist
     attributes:
-      label: Verification Checklist
+      label: Before Submitting
       options:
-        - label: I searched existing GitHub issues and confirmed this is not a duplicate.
-          required: true
-        - label: I tested against the latest `main` branch or latest release.
+        - label: I searched existing issues to confirm this is not a duplicate.
           required: true
