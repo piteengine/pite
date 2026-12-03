@@ -280,6 +280,12 @@ impl EditorApp {
                 // stopped session still carries the (800, 600) init and the
                 // preview draws shrunken.
                 self.session.set_viewport(view_w, view_h);
+                if !self.playing {
+                    let schemas = self.session.schemas().clone();
+                    self.session
+                        .host()
+                        .with_tree_mut(|tree| pite_core::layout_containers(tree, &schemas));
+                }
                 let draw = renderer.begin_frame().and_then(|()| {
                     self.session.draw_into(renderer)?;
                     renderer.render_to_rgba()
