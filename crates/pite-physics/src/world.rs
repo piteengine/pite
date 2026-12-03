@@ -257,6 +257,17 @@ impl PhysicsWorld {
         collision: &CollisionData,
         props: ColliderProps,
     ) {
+        if let Some(old_handle) = self.node_to_collider.remove(&shape_node_id) {
+            self.collider_to_node.remove(&old_handle);
+            self.collider_to_body.remove(&old_handle);
+            self.collider_set.remove(
+                old_handle,
+                &mut self.island_manager,
+                &mut self.rigid_body_set,
+                &mut self.soft_body_set,
+                true,
+            );
+        }
         if let Some(&body_handle) = self.node_to_body.get(body_id) {
             let shared_shape = config.to_shared_shape();
             let mut collider_builder = ColliderBuilder::new(shared_shape)
