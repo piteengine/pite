@@ -1,6 +1,5 @@
 name: Feature Request
 description: Propose a new feature, node type, API, or editor improvement.
-title: "[Feature]: "
 labels: ["type: feature"]
 body:
   - type: markdown

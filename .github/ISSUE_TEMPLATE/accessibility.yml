@@ -1,6 +1,5 @@
 name: Accessibility Barrier Report
 description: Report an accessibility barrier in the Pite editor, CLI, player, or documentation.
-title: "[A11y]: "
 labels: ["type: a11y"]
 body:
   - type: markdown

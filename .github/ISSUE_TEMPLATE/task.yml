@@ -1,6 +1,5 @@
 name: Maintainer Task
 description: Internal tracking task or chore (maintainers only).
-title: "[Task]: "
 labels: ["type: chore"]
 body:
   - type: checkboxes

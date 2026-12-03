@@ -1,6 +1,5 @@
 name: Good First Issue
 description: Scoped starter issue for new contributors (maintainers only).
-title: "[Good First Issue]: "
 labels: ["good first issue"]
 body:
   - type: checkboxes

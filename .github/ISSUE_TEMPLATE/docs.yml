@@ -1,6 +1,5 @@
 name: Documentation Issue
 description: Report missing, outdated, unclear, or broken documentation or examples.
-title: "[Docs]: "
 labels: ["type: docs"]
 body:
   - type: input
