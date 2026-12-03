@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod error;
+pub mod layout;
 mod lifecycle;
 mod math;
 mod node;
@@ -25,6 +26,7 @@ mod tree;
 pub mod vfs;
 
 pub use error::{CoreError, Result};
+pub use layout::layout_containers;
 pub use lifecycle::LifecycleSink;
 pub use math::{global_position, global_positions, Vec2};
 pub use node::{Node, NodeDesc, NodeId, ScriptRef};

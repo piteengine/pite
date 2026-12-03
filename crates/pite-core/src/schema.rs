@@ -360,6 +360,9 @@ mod tests {
                 "disabled",
                 "font_size",
                 "font",
+                "custom_minimum_size",
+                "size_flags_horizontal",
+                "size_flags_vertical",
                 "position",
                 "rotation",
                 "z_index"

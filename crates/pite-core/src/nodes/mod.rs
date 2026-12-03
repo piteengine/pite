@@ -10,19 +10,28 @@ pub mod animated_sprite2d;
 pub mod area2d;
 pub mod button;
 pub mod camera2d;
+pub mod center_container;
 pub mod character_body2d;
 pub mod collision_object2d;
 pub mod collision_shape2d;
+pub mod container;
 pub mod control;
+pub mod grid_container;
+pub mod hbox_container;
+pub mod hflow_container;
 pub mod label;
+pub mod margin_container;
 pub mod node;
 pub mod node2d;
 pub mod physics_body2d;
 pub mod rigid_body2d;
+pub mod scroll_container;
 pub mod sprite2d;
 pub mod static_body2d;
 pub mod tilemap;
 pub mod timer;
+pub mod vbox_container;
+pub mod vflow_container;
 
 use crate::schema::NodeTypeSchema;
 
@@ -34,6 +43,7 @@ pub static ALL_NODES: &[&NodeTypeSchema] = &[
     // 2D hierarchy
     &node2d::SCHEMA,
     &control::SCHEMA,
+    &container::SCHEMA,
     &collision_object2d::SCHEMA,
     &physics_body2d::SCHEMA,
     // Concrete 2D
@@ -49,6 +59,14 @@ pub static ALL_NODES: &[&NodeTypeSchema] = &[
     // UI
     &label::SCHEMA,
     &button::SCHEMA,
+    &hbox_container::SCHEMA,
+    &vbox_container::SCHEMA,
+    &center_container::SCHEMA,
+    &hflow_container::SCHEMA,
+    &vflow_container::SCHEMA,
+    &grid_container::SCHEMA,
+    &margin_container::SCHEMA,
+    &scroll_container::SCHEMA,
     // Misc
     &timer::SCHEMA,
 ];
