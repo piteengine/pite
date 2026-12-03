@@ -43,6 +43,7 @@ bash scripts/check-examples.sh
 - New Rust files start with `// SPDX-License-Identifier: MIT OR Apache-2.0` (Python: `# …`); `examples/` game scripts stay header-free.
 - Pinned values bump in multi-file lockstep (13 internal path-dep pins, scene `FORMAT_VERSION`/`CACHE_VERSION`, the pyright pin in `crates/pite-editor/src/lsp.rs` + docs + CI, `python_bundle.rs` pins) — checklist in `docs/developer/maintenance.md`.
 - Always keep `docs/changelog.md` (`## Unreleased`) and all affected `docs/` pages (`docs/reference/`, `docs/guides/`, `zensical.toml`) up-to-date whenever a change is user-facing, alters documented behavior, or adds/modifies APIs, CLI flags, or manifest fields; verify with `npx markdownlint-cli2` and `zensical build --clean`.
+- Do not use inline code (backticks), parentheses, or overly long titles in Markdown headings in `docs/` so permalinks stay clean.
 
 ## Repository Governance
 

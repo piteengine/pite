@@ -2,7 +2,7 @@
 icon: lucide/sparkles
 ---
 
-# Tweens (`pite.tween()`)
+# Tweens
 
 Pite includes runtime-managed property and callback tweens for smooth animations, UI transitions, and timed sequences without manual timer boilerplate.
 
@@ -30,7 +30,7 @@ t.callback(lambda: print("done!"))
 
 ---
 
-## Easing & Transitions (`PropertyTweener`)
+## Easing & Transitions
 
 `property(...)` returns a `PropertyTweener` with chainable configuration methods:
 

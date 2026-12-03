@@ -158,7 +158,7 @@ class Player(pite.Sprite2D):
 
 ---
 
-## Static Validation with `pite check`
+## Static Validation with pite check
 
 Running `pite check` performs static asset diagnostics across your project:
 

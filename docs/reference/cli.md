@@ -74,7 +74,7 @@ Every command returns the same top-level shape:
 
 ## Commands
 
-### `pite new`
+### pite new
 
 Scaffold a new Pite game project directory with a valid `pite.toml` manifest, starter scene, and asset directory structure, and record the new directory as a trusted workspace for `pite edit`.
 
@@ -89,7 +89,7 @@ pite new <NAME> [--template <TEMPLATE>]
 
 ---
 
-### `pite run`
+### pite run
 
 Run a scene directly using the engine runtime window.
 
@@ -104,7 +104,7 @@ pite run [SCENE] [--no-reload]
 
 ---
 
-### `pite edit`
+### pite edit
 
 Launch the visual desktop editor (`egui`/`eframe`) with real-time viewport, scene tree, property inspector, asset manager, and code editor.
 
@@ -118,7 +118,7 @@ pite edit [SCENE]
 
 ---
 
-### `pite check`
+### pite check
 
 Validate project integrity: parse manifests, verify scene syntax, check asset references, validate audio headers, scan script imports, and enforce type invariants.
 
@@ -136,7 +136,7 @@ Diagnostics are rendered as cards with a colored severity label (`Error:` / `War
 
 ---
 
-### `pite export`
+### pite export
 
 Package a project into a self-contained, standalone distribution folder for Windows, Linux, or macOS.
 
@@ -158,7 +158,7 @@ Progress is grouped into `Binary`, `Python`, and `Files` sections. `-v` lists ea
 
 ---
 
-### `pite toolchain`
+### pite toolchain
 
 Manage offline toolchain archives (runner binaries and embedded CPython runtimes) cached under `~/.cache/pite/toolchains`.
 
@@ -177,7 +177,7 @@ pite toolchain <COMMAND>
 
 ---
 
-### `pite vendor`
+### pite vendor
 
 Manage third-party Python packages stored directly in the project's `vendor/` folder and pinned in `pite.toml`.
 

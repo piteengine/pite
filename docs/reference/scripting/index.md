@@ -50,7 +50,7 @@ class GameController(pite.Node2D):
 
 Descriptors resolve on first access and cache the resulting node proxy. If the target node is missing, access raises a `KeyError`.
 
-### Dynamic Traversal via `get_node`
+### Dynamic Traversal via get_node
 
 Traverse the scene hierarchy dynamically using relative or absolute path strings:
 

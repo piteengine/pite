@@ -34,7 +34,7 @@ window_height = 720
 
 ## Configuration Fields
 
-### `[project]`
+### Project Section
 
 - **`name`** (`str`, required): Project name used for window titles and default export binary naming.
 - **`pite_version`** (`str`, required): The engine version targeted by the project.
@@ -49,7 +49,7 @@ window_height = 720
 
 ## Subsystems
 
-### `[export]`
+### Export Section
 
 Configures distribution packaging behavior:
 
@@ -57,14 +57,14 @@ Configures distribution packaging behavior:
 - **`include`** (`list[str]`, optional): Extra non-asset files or folders to include in exported game packages (such as `README.md` or license files).
 - Export copies the manifest into the distribution package, reading `name`, `main_scene`, `binary_name`, and `include`.
 
-### `[vendor]`
+### Vendor Section
 
 Tracks third-party Python wheel dependencies:
 
 - Each entry records package metadata: `{ version = "…", sha256 = "…" }`, with an optional `direct = true/false` flag indicating whether the package was requested directly or pulled as a transitive dependency.
 - Entries are managed exclusively through the `pite vendor` CLI commands (`add`, `remove`, `list`, `verify`). Manual edits are discouraged.
 
-### `[props]`
+### Props Section
 
 Declares custom, project-wide properties for game nodes:
 

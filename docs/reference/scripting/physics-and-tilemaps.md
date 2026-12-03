@@ -18,7 +18,7 @@ Pite includes a pure-Rust 2D physics subsystem built on `rapier2d` (running at a
 - **`Area2D`**: Trigger zones with entry/exit overlap signals.
 - **`CollisionShape2D`**: Child of any physics body or area defining its collider (`shape`: `"box"`, `"circle"`, `"capsule"`).
 
-### Character Movement (`CharacterBody2D`)
+### Character Movement
 
 ```python
 class Player(pite.CharacterBody2D):
@@ -80,7 +80,7 @@ Returns `None` if no solid obstacle intersects, or a `dict` with `point` (`(floa
 
 ---
 
-## Tilemaps (`TileMap2D`)
+## Tilemaps
 
 ```python
 class Level(pite.TileMap2D):

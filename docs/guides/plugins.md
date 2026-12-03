@@ -23,7 +23,7 @@ my_game/
 
 `plugins/` is automatically placed on Python's `sys.path` and Pyright's `extraPaths`, so both game scripts and plugins can import `import dialogue_box` directly.
 
-### `plugin.toml`
+### plugin.toml
 
 ```toml
 id = "dialogue_box"
@@ -59,7 +59,7 @@ dialogue_locale = "str"
 # Third-party Python packages verified against vendor/
 ```
 
-### Enabling in `pite.toml`
+### Enabling in pite.toml
 
 Plugins are enabled per project in `pite.toml`:
 
@@ -68,7 +68,7 @@ Plugins are enabled per project in `pite.toml`:
 dialogue_box = { enabled = true }
 ```
 
-## CLI Workflow (`pite plugin`)
+## CLI Workflow
 
 ```sh
 pite plugin new <id>                     # Scaffold res://plugins/<id>/

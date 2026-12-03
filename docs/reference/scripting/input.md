@@ -42,7 +42,7 @@ if pite.released.mouse_left:
 
 ---
 
-## Named Input Actions (`res://input.pite.toml`)
+## Named Input Actions
 
 Named actions decouple gameplay code from physical keys and support multiple bindings and `+`-separated modifier chords.
 

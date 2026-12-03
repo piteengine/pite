@@ -8,7 +8,7 @@ Pite provides built-in APIs for per-game user save data (`user://`) and deferred
 
 ---
 
-## User Save Data (`user://`)
+## User Save Data
 
 ```python
 save_data = pite.load("slot1", {"hp": 100, "level": 1})
