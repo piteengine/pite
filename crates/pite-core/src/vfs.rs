@@ -57,10 +57,7 @@ pub fn strip_pack_rel(path: &Path) -> Option<String> {
         match c {
             Component::Normal(s) => parts.push(s.to_string_lossy().into_owned()),
             Component::CurDir => {}
-            Component::ParentDir => {
-                parts.pop();
-            }
-            Component::RootDir | Component::Prefix(_) => return None,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
         }
     }
     Some(parts.join("/"))
@@ -99,4 +96,30 @@ pub fn is_file(path: &Path) -> bool {
         }
     }
     path.is_file()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strip_pack_rel_normalizes_and_rejects_traversal() {
+        assert_eq!(
+            strip_pack_rel(Path::new("__pite_pack__/scenes/main.ptscn")).as_deref(),
+            Some("scenes/main.ptscn")
+        );
+        assert_eq!(
+            strip_pack_rel(Path::new("__pite_pack__/./scripts/player.py")).as_deref(),
+            Some("scripts/player.py")
+        );
+        assert_eq!(strip_pack_rel(Path::new("other/scenes/main.ptscn")), None);
+        assert_eq!(
+            strip_pack_rel(Path::new("__pite_pack__/../secret.txt")),
+            None
+        );
+        assert_eq!(
+            strip_pack_rel(Path::new("__pite_pack__/scenes/../../secret.txt")),
+            None
+        );
+    }
 }
