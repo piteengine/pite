@@ -238,10 +238,9 @@ pub fn write_packed_executable(
     );
     if let (Some(staged), Some(stage_root)) = (staged_python, python_stage_root) {
         if let Ok(rel) = staged.lib.strip_prefix(stage_root) {
-            cfg.push_str(&format!(
-                "python_lib_rel={}\n",
-                rel.to_string_lossy().replace('\\', "/")
-            ));
+            let rel_str = rel.to_string_lossy().replace('\\', "/");
+            let rel_str = rel_str.strip_prefix("bin/").unwrap_or(&rel_str);
+            cfg.push_str(&format!("python_lib_rel={rel_str}\n"));
         }
         if let Ok(rel) = staged.stdlib_zip.strip_prefix(stage_root) {
             cfg.push_str(&format!(
