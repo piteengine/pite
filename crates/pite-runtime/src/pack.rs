@@ -2,12 +2,12 @@
 //! Packed single-file archive loader (`[zip][offset: u64 LE][PITEPCK1]`).
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read};
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::{bail, Context, Result};
-use pite_core::vfs::{VfsProvider, PACK_MAGIC};
+use anyhow::{Context, Result};
+use pite_core::vfs::{PackSliceReader, VfsProvider};
 use zip::ZipArchive;
 
 /// In-memory VFS backed by the `game/` entries of a packed executable's appended zip.
@@ -18,34 +18,12 @@ pub struct ZipVfsProvider {
 impl ZipVfsProvider {
     /// Reads the `game/` entries from the zip appended to `pack_exe`.
     pub fn from_packed_exe(pack_exe: &Path) -> Result<Self> {
-        let mut f = std::fs::File::open(pack_exe)
+        let f = std::fs::File::open(pack_exe)
             .with_context(|| format!("cannot open packed executable {}", pack_exe.display()))?;
-        let file_len = f.metadata()?.len();
-        if file_len < 16 {
-            bail!(
-                "{} is too small to contain a packed payload",
-                pack_exe.display()
-            );
-        }
-        f.seek(SeekFrom::End(-16))?;
-        let mut footer = [0u8; 16];
-        f.read_exact(&mut footer)?;
-        if &footer[8..16] != PACK_MAGIC {
-            bail!(
-                "{} does not end with PITEPCK1 pack footer",
-                pack_exe.display()
-            );
-        }
-        let zip_offset = u64::from_le_bytes(footer[0..8].try_into().expect("8-byte slice"));
-        let zip_len = file_len
-            .checked_sub(16)
-            .and_then(|end| end.checked_sub(zip_offset))
-            .with_context(|| "invalid zip offset in pack footer")?;
-        f.seek(SeekFrom::Start(zip_offset))?;
-        let mut zip_bytes = vec![0u8; zip_len as usize];
-        f.read_exact(&mut zip_bytes)?;
+        let slice = PackSliceReader::open(f)
+            .with_context(|| format!("invalid packed payload in {}", pack_exe.display()))?;
 
-        let mut archive = ZipArchive::new(Cursor::new(zip_bytes))
+        let mut archive = ZipArchive::new(BufReader::new(slice))
             .context("cannot open zip payload in packed executable")?;
         let mut files = HashMap::new();
         for i in 0..archive.len() {

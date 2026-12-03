@@ -7,7 +7,7 @@
 //! transparently serve files from the VFS when a path is rooted at
 //! [`PACK_ROOT_SENTINEL`] (`__pite_pack__`) and fall back to `std::fs` otherwise.
 
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
@@ -98,6 +98,87 @@ pub fn is_file(path: &Path) -> bool {
     path.is_file()
 }
 
+/// Parses the `[zip][offset: u64 LE][PITEPCK1]` trailer and returns `(zip_offset, zip_len)`.
+pub fn read_pack_footer<R: Read + Seek>(r: &mut R) -> io::Result<(u64, u64)> {
+    let file_len = r.seek(SeekFrom::End(0))?;
+    if file_len < 16 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "packed file is too small to contain PITEPCK1 footer",
+        ));
+    }
+    r.seek(SeekFrom::End(-16))?;
+    let mut footer = [0u8; 16];
+    r.read_exact(&mut footer)?;
+    if &footer[8..16] != PACK_MAGIC {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid PITEPCK1 magic in footer",
+        ));
+    }
+    let offset = u64::from_le_bytes(footer[0..8].try_into().expect("8-byte slice"));
+    let zip_len = file_len
+        .checked_sub(16)
+        .and_then(|end| end.checked_sub(offset))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid zip offset"))?;
+    Ok((offset, zip_len))
+}
+
+/// Bounded `Read + Seek` view over the appended zip slice `[offset, offset + len)` in a packed file.
+pub struct PackSliceReader<R> {
+    inner: R,
+    offset: u64,
+    len: u64,
+    pos: u64,
+}
+
+impl<R: Read + Seek> PackSliceReader<R> {
+    /// Validates the `PITEPCK1` footer on `inner` and returns a bounded reader over the zip payload.
+    pub fn open(mut inner: R) -> io::Result<Self> {
+        let (offset, len) = read_pack_footer(&mut inner)?;
+        inner.seek(SeekFrom::Start(offset))?;
+        Ok(Self {
+            inner,
+            offset,
+            len,
+            pos: 0,
+        })
+    }
+}
+
+impl<R: Read + Seek> Read for PackSliceReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let remaining = self.len.saturating_sub(self.pos);
+        if remaining == 0 {
+            return Ok(0);
+        }
+        let max_read = buf.len().min(remaining.min(usize::MAX as u64) as usize);
+        let n = self.inner.read(&mut buf[..max_read])?;
+        self.pos += n as u64;
+        Ok(n)
+    }
+}
+
+impl<R: Read + Seek> Seek for PackSliceReader<R> {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        let target: i128 = match pos {
+            SeekFrom::Start(n) => n as i128,
+            SeekFrom::End(n) => self.len as i128 + n as i128,
+            SeekFrom::Current(n) => self.pos as i128 + n as i128,
+        };
+        if target < 0 || target > self.len as i128 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "seek out of packed zip bounds",
+            ));
+        }
+        let new_pos = target as u64;
+        self.inner.seek(SeekFrom::Start(self.offset + new_pos))?;
+        self.pos = new_pos;
+        Ok(new_pos)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,5 +202,24 @@ mod tests {
             strip_pack_rel(Path::new("__pite_pack__/scenes/../../secret.txt")),
             None
         );
+    }
+
+    #[test]
+    fn pack_slice_reader_bounds_and_validates_footer() {
+        let mut bad = io::Cursor::new(b"short".to_vec());
+        assert!(PackSliceReader::open(&mut bad).is_err());
+
+        let mut payload = b"STUB".to_vec();
+        let offset = payload.len() as u64;
+        payload.extend_from_slice(b"ZIP_DATA");
+        payload.extend_from_slice(&offset.to_le_bytes());
+        payload.extend_from_slice(PACK_MAGIC);
+
+        let mut reader = PackSliceReader::open(io::Cursor::new(payload)).unwrap();
+        let mut out = String::new();
+        reader.read_to_string(&mut out).unwrap();
+        assert_eq!(out, "ZIP_DATA");
+        assert_eq!(reader.seek(SeekFrom::End(-4)).unwrap(), 4);
+        assert!(reader.seek(SeekFrom::Start(99)).is_err());
     }
 }
