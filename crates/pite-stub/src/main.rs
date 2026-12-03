@@ -8,8 +8,8 @@
 
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{self, Cursor, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use zip::ZipArchive;
@@ -73,38 +73,90 @@ fn cache_base_dir() -> PathBuf {
     }
 }
 
-fn read_pack_zip(exe_path: &Path) -> io::Result<Vec<u8>> {
-    let mut f = File::open(exe_path)?;
-    let file_len = f.metadata()?.len();
-    if file_len < 16 {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "executable has no PITEPCK1 footer",
-        ));
-    }
-    f.seek(SeekFrom::End(-16))?;
-    let mut footer = [0u8; 16];
-    f.read_exact(&mut footer)?;
-    if &footer[8..16] != PACK_MAGIC {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "invalid PITEPCK1 magic in footer",
-        ));
-    }
-    let offset = u64::from_le_bytes([
-        footer[0], footer[1], footer[2], footer[3], footer[4], footer[5], footer[6], footer[7],
-    ]);
-    let zip_len = file_len
-        .checked_sub(16)
-        .and_then(|end| end.checked_sub(offset))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid zip offset"))?;
-    f.seek(SeekFrom::Start(offset))?;
-    let mut buf = vec![0u8; zip_len as usize];
-    f.read_exact(&mut buf)?;
-    Ok(buf)
+struct PackSlice<R> {
+    inner: R,
+    offset: u64,
+    len: u64,
+    pos: u64,
 }
 
-fn extract_runtime(archive: &mut ZipArchive<Cursor<Vec<u8>>>, cache_dir: &Path) -> io::Result<()> {
+impl<R: Read + Seek> PackSlice<R> {
+    fn open(mut inner: R) -> io::Result<Self> {
+        let file_len = inner.seek(SeekFrom::End(0))?;
+        if file_len < 16 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "executable has no PITEPCK1 footer",
+            ));
+        }
+        inner.seek(SeekFrom::End(-16))?;
+        let mut footer = [0u8; 16];
+        inner.read_exact(&mut footer)?;
+        if &footer[8..16] != PACK_MAGIC {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid PITEPCK1 magic in footer",
+            ));
+        }
+        let offset = u64::from_le_bytes([
+            footer[0], footer[1], footer[2], footer[3], footer[4], footer[5], footer[6], footer[7],
+        ]);
+        let len = file_len
+            .checked_sub(16)
+            .and_then(|end| end.checked_sub(offset))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid zip offset"))?;
+        inner.seek(SeekFrom::Start(offset))?;
+        Ok(Self {
+            inner,
+            offset,
+            len,
+            pos: 0,
+        })
+    }
+}
+
+impl<R: Read + Seek> Read for PackSlice<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let remaining = self.len.saturating_sub(self.pos);
+        if remaining == 0 {
+            return Ok(0);
+        }
+        let max_read = buf.len().min(remaining.min(usize::MAX as u64) as usize);
+        let n = self.inner.read(&mut buf[..max_read])?;
+        self.pos += n as u64;
+        Ok(n)
+    }
+}
+
+impl<R: Read + Seek> Seek for PackSlice<R> {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        let target: i128 = match pos {
+            SeekFrom::Start(n) => n as i128,
+            SeekFrom::End(n) => self.len as i128 + n as i128,
+            SeekFrom::Current(n) => self.pos as i128 + n as i128,
+        };
+        if target < 0 || target > self.len as i128 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "seek out of packed zip bounds",
+            ));
+        }
+        let new_pos = target as u64;
+        self.inner.seek(SeekFrom::Start(self.offset + new_pos))?;
+        self.pos = new_pos;
+        Ok(new_pos)
+    }
+}
+
+fn is_safe_rel_path(rel: &Path) -> bool {
+    rel.components()
+        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+}
+
+fn extract_runtime<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    cache_dir: &Path,
+) -> io::Result<()> {
     fs::create_dir_all(cache_dir)?;
     for i in 0..archive.len() {
         let mut entry = archive
@@ -124,6 +176,12 @@ fn extract_runtime(archive: &mut ZipArchive<Cursor<Vec<u8>>>, cache_dir: &Path) 
         } else {
             continue;
         };
+        if !is_safe_rel_path(&dest_rel) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("unsafe path in packed archive: {name}"),
+            ));
+        }
         let dest = cache_dir.join(dest_rel);
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent)?;
@@ -140,6 +198,40 @@ fn extract_runtime(archive: &mut ZipArchive<Cursor<Vec<u8>>>, cache_dir: &Path) 
     Ok(())
 }
 
+fn ensure_runtime_cached<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    cache_dir: &Path,
+) -> io::Result<()> {
+    if cache_dir.join(".ready").is_file() {
+        return Ok(());
+    }
+    if let Some(parent) = cache_dir.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let tmp_name = format!(
+        "{}.tmp-{}",
+        cache_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("pack"),
+        std::process::id()
+    );
+    let tmp_dir = cache_dir.with_file_name(tmp_name);
+    let _ = fs::remove_dir_all(&tmp_dir);
+    extract_runtime(archive, &tmp_dir)?;
+    match fs::rename(&tmp_dir, cache_dir) {
+        Ok(()) => Ok(()),
+        Err(err) => {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            if cache_dir.join(".ready").is_file() {
+                Ok(())
+            } else {
+                Err(err)
+            }
+        }
+    }
+}
+
 fn prepend_env_path(cmd: &mut Command, var: &str, dir: &Path) {
     let sep = if cfg!(windows) { ";" } else { ":" };
     let val = match std::env::var_os(var) {
@@ -154,9 +246,11 @@ fn prepend_env_path(cmd: &mut Command, var: &str, dir: &Path) {
 fn run() -> Result<i32, String> {
     let exe_path =
         std::env::current_exe().map_err(|e| format!("cannot locate current exe: {e}"))?;
-    let zip_bytes =
-        read_pack_zip(&exe_path).map_err(|e| format!("cannot read packed payload: {e}"))?;
-    let mut archive = ZipArchive::new(Cursor::new(zip_bytes))
+    let exe_file =
+        File::open(&exe_path).map_err(|e| format!("cannot open packed executable: {e}"))?;
+    let slice =
+        PackSlice::open(exe_file).map_err(|e| format!("cannot read packed payload: {e}"))?;
+    let mut archive = ZipArchive::new(BufReader::new(slice))
         .map_err(|e| format!("cannot open packed zip: {e}"))?;
 
     let cfg_text = {
@@ -172,10 +266,8 @@ fn run() -> Result<i32, String> {
     let cfg = PackConfig::parse(&cfg_text)?;
 
     let cache_dir = cache_base_dir().join(format!("pack-{}", cfg.cache_key));
-    if !cache_dir.join(".ready").is_file() {
-        extract_runtime(&mut archive, &cache_dir)
-            .map_err(|e| format!("cannot extract runtime cache: {e}"))?;
-    }
+    ensure_runtime_cached(&mut archive, &cache_dir)
+        .map_err(|e| format!("cannot extract runtime cache: {e}"))?;
 
     let player_path = cache_dir.join(&cfg.player_bin);
     let mut cmd = Command::new(&player_path);
@@ -223,7 +315,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
+    use std::io::{Cursor, Write};
     use zip::write::SimpleFileOptions;
     use zip::ZipWriter;
 
@@ -266,24 +358,24 @@ mod tests {
     }
 
     #[test]
-    fn read_pack_zip_validates_footer_and_extracts_payload() {
+    fn pack_slice_validates_footer_and_streams_payload() {
         let dir = unique_temp_dir("read_pack");
         let exe = dir.join("game.bin");
 
         // Too short
         fs::write(&exe, b"short").unwrap();
-        assert!(read_pack_zip(&exe).is_err());
+        assert!(PackSlice::open(File::open(&exe).unwrap()).is_err());
 
         // Bad magic
         fs::write(&exe, vec![0u8; 32]).unwrap();
-        assert!(read_pack_zip(&exe).is_err());
+        assert!(PackSlice::open(File::open(&exe).unwrap()).is_err());
 
         // Invalid offset (> file_len - 16)
         let mut bad_offset = vec![0u8; 32];
         bad_offset[16..24].copy_from_slice(&999u64.to_le_bytes());
         bad_offset[24..32].copy_from_slice(PACK_MAGIC);
         fs::write(&exe, &bad_offset).unwrap();
-        assert!(read_pack_zip(&exe).is_err());
+        assert!(PackSlice::open(File::open(&exe).unwrap()).is_err());
 
         // Valid packed payload: stub bytes + zip + offset + magic
         let mut buf = b"STUB_HEADER".to_vec();
@@ -294,7 +386,9 @@ mod tests {
         buf.extend_from_slice(PACK_MAGIC);
         fs::write(&exe, &buf).unwrap();
 
-        let extracted = read_pack_zip(&exe).unwrap();
+        let mut slice = PackSlice::open(File::open(&exe).unwrap()).unwrap();
+        let mut extracted = Vec::new();
+        slice.read_to_end(&mut extracted).unwrap();
         assert_eq!(extracted, zip_payload);
 
         let _ = fs::remove_dir_all(&dir);
@@ -317,7 +411,7 @@ mod tests {
         }
         let mut archive = ZipArchive::new(Cursor::new(zip_buf.into_inner())).unwrap();
         let cache = dir.join("cache");
-        extract_runtime(&mut archive, &cache).unwrap();
+        ensure_runtime_cached(&mut archive, &cache).unwrap();
 
         assert_eq!(
             fs::read(cache.join("pite-player")).unwrap(),
@@ -329,6 +423,28 @@ mod tests {
         );
         assert!(!cache.join("scenes/main.ptscn").exists());
         assert!(cache.join(".ready").is_file());
+
+        // Second call is a fast no-op
+        ensure_runtime_cached(&mut archive, &cache).unwrap();
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extract_runtime_rejects_zip_slip_traversal() {
+        let dir = unique_temp_dir("zip_slip");
+        let mut zip_buf = Cursor::new(Vec::new());
+        {
+            let mut w = ZipWriter::new(&mut zip_buf);
+            let opts = SimpleFileOptions::default();
+            w.start_file("runtime/../../escape.txt", opts).unwrap();
+            w.write_all(b"evil").unwrap();
+            w.finish().unwrap();
+        }
+        let mut archive = ZipArchive::new(Cursor::new(zip_buf.into_inner())).unwrap();
+        let cache = dir.join("cache");
+        assert!(extract_runtime(&mut archive, &cache).is_err());
+        assert!(!dir.join("escape.txt").exists());
 
         let _ = fs::remove_dir_all(&dir);
     }
