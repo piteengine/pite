@@ -9,6 +9,16 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "docs/**"
+      - "zensical.toml"
+      - "scripts/update-nav.py"
+      - "crates/pite-editor/**"
+      - "crates/pite-core/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/docs.yml"
+      - ".github/actions/**"
 
 permissions:
   contents: read
