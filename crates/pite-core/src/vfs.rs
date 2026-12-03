@@ -7,8 +7,9 @@
 //! transparently serve files from the VFS when a path is rooted at
 //! [`PACK_ROOT_SENTINEL`] (`__pite_pack__`) and fall back to `std::fs` otherwise.
 
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 /// Magic footer bytes at the end of a packed Pite executable (`[zip_offset: u64 LE][PACK_MAGIC]`).
@@ -179,6 +180,35 @@ impl<R: Read + Seek> Seek for PackSliceReader<R> {
     }
 }
 
+static ATOMIC_TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Atomically writes `bytes` to `path` via a sibling temporary file and rename.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    let seq = ATOMIC_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let tmp_path = path.with_file_name(format!(".{file_name}.tmp-{}-{seq}", std::process::id()));
+    let write_res = (|| -> io::Result<()> {
+        let mut f = std::fs::File::create(&tmp_path)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    if let Err(err) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,5 +251,21 @@ mod tests {
         assert_eq!(out, "ZIP_DATA");
         assert_eq!(reader.seek(SeekFrom::End(-4)).unwrap(), 4);
         assert!(reader.seek(SeekFrom::Start(99)).is_err());
+    }
+
+    #[test]
+    fn write_atomic_creates_and_overwrites_without_leaving_temp_files() {
+        let dir = std::env::temp_dir().join(format!("pite_atomic_test_{}", std::process::id()));
+        let target = dir.join("nested").join("assets.pite.toml");
+        write_atomic(&target, b"first").unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"first");
+        write_atomic(&target, b"second").unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"second");
+        let entries: Vec<_> = std::fs::read_dir(target.parent().unwrap())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .collect();
+        assert_eq!(entries.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
