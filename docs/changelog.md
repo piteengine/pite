@@ -41,6 +41,10 @@ All notable changes to the Pite game engine are documented here.
     - Added `res://input.pite.toml` (`format_version = 1`, `[actions]`) supporting multiple bindings per action and `+`-separated key/mouse chords (e.g., `"Space"`, `"Control+S"`, `"MouseLeft"`).
     - Exposed `pite.action.held(name)`, `pite.action.pressed(name)`, `pite.action.released(name)`, `pite.action.axis(neg, pos)`, and `pite.action.vector(left, right, up, down)` in Python scripts and `pite-stubs`.
     - Added the **Input Map** tab in **Project Settings**, validation in `pite check`, and staging in `pite export`.
+- **Hardening & Reliability Fixes**:
+    - Hardened `pite-stub` to stream packed zip payloads without buffering the whole archive in memory, reject Zip Slip traversal entries, and extract runtime caches atomically (`tmp` + rename).
+    - Fixed packed-export script and plugin resolution (`pite_core::vfs::is_file` in `GameSession::rebuild` and `sys.path` setup in `PluginHost`) and ensured `pite.change_scene()` / `pite.reload_scene()` reset script instances cleanly.
+    - Added `pite_core::vfs::write_atomic` for `assets.pite.toml` saves, skipped symlinks in `scan_files` to prevent circular walks, and removed stale colliders on repeated `PhysicsWorld::attach_shape` calls.
 
 ## v0.5.0 - 2026-11-26
 

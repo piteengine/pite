@@ -42,6 +42,7 @@ window_height = 720
 - **`python`** (`str`, default `"3.12"`): Target Python version for runtime and tooling.
 - **`author`** (`str`, optional): Author or studio credit string.
 - **`icon`** (`str`, optional): Project-relative path (`res://…`) to an application icon (`.png`).
+- **`default_font`** (`str`, optional): Project-relative path (`res://…`) to a `.ttf` or `.otf` font used as the fallback for `Control` nodes (`Label`, `Button`) before the bundled Inter font.
 - **`window_width`** / **`window_height`** (`int`, default `1280` / `720`): Base design resolution. The game opens maximized and uniformly scales content to fit the screen, preserving aspect ratio with clean letterboxing. Input coordinates map proportionally through the same projection.
 
 ---
