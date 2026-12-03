@@ -8,6 +8,7 @@ use super::node2d::PyNode2D;
 #[pyclass(extends = PyNode2D, subclass, name = "Button")]
 pub(crate) struct PyButton {
     pub(crate) size: Py<crate::vec2::Vec2>,
+    pub(crate) custom_minimum_size: Py<crate::vec2::Vec2>,
     /// Press-through state: true between a press inside the button and the
     /// matching release. Reset by reload (new `PyButton` instance), which is
     /// what we want — a click that started before a reload must not fire.
@@ -20,9 +21,14 @@ impl PyButton {
     pub(crate) fn new(py: Python<'_>) -> PyResult<PyClassInitializer<Self>> {
         let pos = Py::new(py, crate::vec2::Vec2::new(0.0, 0.0))?;
         let size = Py::new(py, crate::vec2::Vec2::new(0.0, 0.0))?;
+        let custom_minimum_size = Py::new(py, crate::vec2::Vec2::new(0.0, 0.0))?;
         Ok(PyClassInitializer::from(PyNode::new())
             .add_subclass(PyNode2D { position: pos })
-            .add_subclass(PyButton { size, armed: false }))
+            .add_subclass(PyButton {
+                size,
+                custom_minimum_size,
+                armed: false,
+            }))
     }
 
     /// Per-frame click polling. Press-inside + release-inside fires
@@ -34,7 +40,7 @@ impl PyButton {
         let py = slf.py();
         let (host, node) = crate::python::host_and_path(slf.as_any())?;
 
-        // Size + world-space center for hit-testing.
+        // Size + world-space top-left origin for hit-testing.
         let (w, h) = {
             let v = host.get_vec2(&node, "size");
             (v.x, v.y)
@@ -50,7 +56,7 @@ impl PyButton {
         // through the camera pose the runtime installed this frame.
         let (mx, my) = crate::input_mouse();
         let (wx, wy) = crate::screen_to_world((mx, my));
-        let inside = (wx - px).abs() <= w / 2.0 && (wy - pyw).abs() <= h / 2.0;
+        let inside = wx >= px && wx <= px + w && wy >= pyw && wy <= pyw + h;
 
         let mut armed = slf.borrow().armed;
         if crate::input_pressed("MouseLeft") && inside {
@@ -88,6 +94,9 @@ crate::pite_props! {
         font: Str,
         color: Color,
         size: Vec2,
+        custom_minimum_size: Vec2,
+        size_flags_horizontal: Str,
+        size_flags_vertical: Str,
         disabled: Bool,
     }
 }

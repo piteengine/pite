@@ -7,6 +7,7 @@ mod button;
 mod camera2d;
 mod character_body2d;
 mod collision_shape2d;
+mod containers;
 mod label;
 mod node;
 mod node2d;
@@ -22,6 +23,10 @@ pub(crate) use button::PyButton;
 pub(crate) use camera2d::PyCamera2D;
 pub(crate) use character_body2d::PyCharacterBody2D;
 pub(crate) use collision_shape2d::PyCollisionShape2D;
+pub(crate) use containers::{
+    PyCenterContainer, PyGridContainer, PyHBoxContainer, PyHFlowContainer, PyMarginContainer,
+    PyScrollContainer, PyVBoxContainer, PyVFlowContainer,
+};
 pub(crate) use label::PyLabel;
 pub(crate) use node::PyNode;
 pub(crate) use node2d::PyNode2D;

@@ -17,8 +17,10 @@ mod tests;
 pub(crate) mod props;
 
 use nodes::{
-    PyAnimatedSprite2D, PyArea2D, PyButton, PyCamera2D, PyCharacterBody2D, PyCollisionShape2D,
-    PyLabel, PyNode, PyNode2D, PyRigidBody2D, PySprite2D, PyStaticBody2D, PyTileMap2D, PyTimer,
+    PyAnimatedSprite2D, PyArea2D, PyButton, PyCamera2D, PyCenterContainer, PyCharacterBody2D,
+    PyCollisionShape2D, PyGridContainer, PyHBoxContainer, PyHFlowContainer, PyLabel,
+    PyMarginContainer, PyNode, PyNode2D, PyRigidBody2D, PyScrollContainer, PySprite2D,
+    PyStaticBody2D, PyTileMap2D, PyTimer, PyVBoxContainer, PyVFlowContainer,
 };
 
 #[pyfunction]
@@ -306,6 +308,14 @@ fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyTimer>()?;
     m.add_class::<PyLabel>()?;
     m.add_class::<PyButton>()?;
+    m.add_class::<PyHBoxContainer>()?;
+    m.add_class::<PyVBoxContainer>()?;
+    m.add_class::<PyCenterContainer>()?;
+    m.add_class::<PyHFlowContainer>()?;
+    m.add_class::<PyVFlowContainer>()?;
+    m.add_class::<PyGridContainer>()?;
+    m.add_class::<PyMarginContainer>()?;
+    m.add_class::<PyScrollContainer>()?;
     m.add_class::<PyStaticBody2D>()?;
     m.add_class::<PyCharacterBody2D>()?;
     m.add_class::<PyRigidBody2D>()?;
