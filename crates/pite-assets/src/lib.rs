@@ -60,9 +60,6 @@ pub struct AssetRegistry {
     by_path: HashMap<String, AssetEntry>,
 }
 
-/// Backward-compatibility alias for [`AssetRegistry`].
-pub type UidRegistry = AssetRegistry;
-
 impl AssetRegistry {
     /// Registers or updates the asset entry for a given resource path.
     pub fn register(&mut self, path: impl Into<String>, hash: impl Into<String>, size: u64) {
@@ -174,6 +171,9 @@ pub fn scan_files(root: &Path) -> Result<Vec<ScannedFile>> {
             if name.starts_with('.') {
                 continue;
             }
+            if entry.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
+                continue;
+            }
             if fs_path.is_dir() {
                 if is_skipped_dir(&name) {
                     continue;
@@ -246,7 +246,7 @@ pub fn save_registry(root: &Path, reg: &AssetRegistry) -> Result<()> {
     };
     let text = toml::to_string(&doc)?;
     let path = root.join(MANIFEST_FILE);
-    std::fs::write(&path, text).map_err(|source| AssetError::Io {
+    pite_core::vfs::write_atomic(&path, text.as_bytes()).map_err(|source| AssetError::Io {
         op: "write",
         path,
         source,
