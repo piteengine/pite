@@ -993,4 +993,39 @@ h = 32
         );
         assert!(!r.shared.free_slots.is_empty(), "slot must be recycled");
     }
+
+    #[test]
+    fn queue_rect_line_text_uv_and_cache_methods_work() {
+        let Ok(mut r) = crate::OffscreenRenderer::new_offscreen(64, 64) else {
+            return;
+        };
+        r.shared.begin_frame();
+        r.shared.set_camera((10.0, 20.0), 2.0);
+        r.shared.set_default_font(None);
+        r.shared
+            .queue_rect((0.0, 0.0), (16.0, 8.0), [255, 0, 0, 255]);
+        r.shared
+            .queue_rect_layered((4.0, 4.0), (10.0, 10.0), [0, 255, 0, 128], 2);
+        r.shared
+            .queue_line_layered((0.0, 0.0), (20.0, 0.0), [0, 0, 255, 255], 2.0, 3);
+        r.shared
+            .queue_sprite_uv(
+                "__white__",
+                [0.0, 0.0, 1.0, 1.0],
+                (16.0, 16.0),
+                (8.0, 8.0),
+                0.0,
+                1,
+                [255, 255, 255, 255],
+            )
+            .unwrap();
+        r.shared
+            .draw_text_queued_layered("hi", (12.0, 12.0), 14.0, [255, 255, 255, 255], 4);
+        let batches = r.shared.build((64, 64));
+        assert!(!batches.is_empty());
+
+        r.shared.reload_asset("/nonexistent/tex.png");
+        r.shared.clear_asset_cache();
+        assert!(!r.shared.texture_lookup.contains_key("__white__"));
+    }
 }
