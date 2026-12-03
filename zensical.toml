@@ -7,7 +7,15 @@ copyright = "<a href=\"https://github.com/piteengine/pite\">Pite Docs</a> © 202
 repo_url = "https://github.com/piteengine/pite"
 repo_name = "piteengine/pite"
 edit_uri = "blob/main/docs/"
-extra_css = [ "overrides/extra.css" ]
+extra_javascript = [
+  "overrides/katex.js",
+  "https://unpkg.com/katex@0/dist/katex.min.js",
+  "https://unpkg.com/katex@0/dist/contrib/auto-render.min.js",
+]
+extra_css = [
+  "https://unpkg.com/katex@0/dist/katex.min.css",
+  "overrides/extra.css",
+]
 nav = [
   { "Home" = "index.md" },
   { "Getting Started" = [
@@ -54,8 +62,6 @@ nav = [
     "developer/maintenance.md",
   ] },
 ]
-
-
 
 [project.theme]
 favicon = "images/logo.svg"
