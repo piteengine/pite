@@ -132,6 +132,9 @@ impl GameSession {
         });
 
         self.rebuild_physics();
+        let schemas = self.schemas.clone();
+        self.host
+            .with_tree_mut(|tree| pite_core::layout_containers(tree, &schemas));
 
         let all_nodes: Vec<_> = self.host.with_tree(|tree| {
             tree.iter()

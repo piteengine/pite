@@ -203,6 +203,9 @@ impl GameSession {
         for err in pite_script::tween_tick(&self.host, delta) {
             tracing::error!("tween callback error: {err}");
         }
+        let schemas = self.schemas.clone();
+        self.host
+            .with_tree_mut(|tree| pite_core::layout_containers(tree, &schemas));
         if let Some(pending) = pite_script::take_pending_scene() {
             self.apply_pending_scene(pending);
         }

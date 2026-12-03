@@ -63,8 +63,11 @@ pub(crate) enum NodeDraw {
         font: Option<String>,
         color: [u8; 4],
         pos: (f64, f64),
+        extent: (f64, f64),
         z_index: i32,
     },
+    PushClip([f64; 4]),
+    PopClip,
     Button {
         text: String,
         size: f32,
@@ -157,12 +160,17 @@ pub(crate) fn extract_draw(
                 Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
                 _ => None,
             };
+            let extent = match node.props.get("size") {
+                Some(PropValue::Vec2(w, h)) => (*w, *h),
+                _ => (100.0, 40.0),
+            };
             Some(NodeDraw::Text {
                 text,
                 size,
                 font,
                 color,
                 pos,
+                extent,
                 z_index,
             })
         }
@@ -210,6 +218,35 @@ pub(crate) fn button_size(node: &pite_core::Node) -> (f64, f64) {
     }
 }
 
+fn collect_draws(
+    schemas: &SchemaRegistry,
+    tree: &pite_core::NodeTree,
+    id: &pite_core::NodeId,
+    out: &mut Vec<NodeDraw>,
+) {
+    let Some(node) = tree.get(id) else {
+        return;
+    };
+    let is_scroll = node.type_name == "ScrollContainer";
+    if is_scroll {
+        let pos = pite_core::global_position(tree, id);
+        let (w, h) = match node.props.get("size") {
+            Some(PropValue::Vec2(w, h)) => (*w, *h),
+            _ => (100.0, 40.0),
+        };
+        out.push(NodeDraw::PushClip([pos.0, pos.1, w, h]));
+    }
+    if let Some(draw) = extract_draw(schemas, node, tree) {
+        out.push(draw);
+    }
+    for cid in tree.children_of(id) {
+        collect_draws(schemas, tree, &cid, out);
+    }
+    if is_scroll {
+        out.push(NodeDraw::PopClip);
+    }
+}
+
 impl GameSession {
     pub fn draw_into(&mut self, r: &mut dyn Renderer2D) -> Result<()> {
         if !self.dirty_assets.is_empty() {
@@ -236,9 +273,11 @@ impl GameSession {
         // renderable types add an arm in `render_role`, not another pass.
         let schemas = self.schemas.clone();
         let draws: Vec<NodeDraw> = self.host.with_tree(|tree| {
-            tree.iter()
-                .filter_map(|n| extract_draw(&schemas, n, tree))
-                .collect()
+            let mut out = Vec::new();
+            if let Some(root) = tree.root() {
+                collect_draws(&schemas, tree, root, &mut out);
+            }
+            out
         });
 
         for draw in draws {
@@ -344,12 +383,20 @@ impl GameSession {
                     font,
                     color,
                     pos,
+                    extent: (w, h),
                     z_index,
                 } => {
                     let resolved = font
                         .as_deref()
                         .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
-                    r.draw_text_font(&text, pos, size, color, resolved.as_deref(), z_index)?;
+                    let center = (pos.0 + w * 0.5, pos.1 + h * 0.5);
+                    r.draw_text_font(&text, center, size, color, resolved.as_deref(), z_index)?;
+                }
+                NodeDraw::PushClip(rect) => {
+                    r.push_clip_rect(rect);
+                }
+                NodeDraw::PopClip => {
+                    r.pop_clip_rect();
                 }
                 NodeDraw::Button {
                     text,
@@ -360,14 +407,15 @@ impl GameSession {
                     extent: (w, h),
                     z_index,
                 } => {
-                    r.draw_rect_layered(pos, (w, h), color, z_index)?;
+                    let center = (pos.0 + w * 0.5, pos.1 + h * 0.5);
+                    r.draw_rect_layered(center, (w, h), color, z_index)?;
                     if !text.is_empty() {
                         let resolved = font
                             .as_deref()
                             .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
                         r.draw_text_font(
                             &text,
-                            pos,
+                            center,
                             size,
                             [255, 255, 255, 255],
                             resolved.as_deref(),
