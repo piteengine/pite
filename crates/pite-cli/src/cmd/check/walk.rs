@@ -49,7 +49,7 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// Configures the [`SchemaRegistry`] and enabled plugin IDs used during checks.
+    /// Configures the [`pite_core::SchemaRegistry`] and enabled plugin IDs used during checks.
     pub fn with_plugins(
         mut self,
         schemas: pite_core::SchemaRegistry,

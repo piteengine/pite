@@ -33,7 +33,7 @@ pub struct RuntimePluginSpec {
     pub autoloads: Vec<(String, String)>,
 }
 
-/// Hosts runtime plugin entrypoints and autoload singletons outside the scene [`NodeTree`].
+/// Hosts runtime plugin entrypoints and autoload singletons outside the scene [`pite_core::NodeTree`].
 #[derive(Default)]
 pub struct PluginHost {
     inner: Mutex<PluginHostInner>,

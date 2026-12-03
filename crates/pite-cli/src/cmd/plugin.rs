@@ -21,7 +21,7 @@ use crate::ui::{BarTone, Cell, Table, Ui};
 
 #[derive(Debug, Subcommand)]
 pub enum PluginAction {
-    /// Download or copy a plugin into plugins/<id>/ (disabled until enabled).
+    /// Download or copy a plugin into `plugins/<id>/` (disabled until enabled).
     Add {
         /// Git URL, .zip URL/path, or local directory path.
         source: String,
@@ -42,14 +42,14 @@ pub enum PluginAction {
         /// Plugin ID (snake_case).
         id: String,
     },
-    /// Remove a plugin from pite.toml and delete plugins/<id>/.
+    /// Remove a plugin from `pite.toml` and delete `plugins/<id>/`.
     Remove {
         /// Plugin ID (snake_case).
         id: String,
     },
     /// List installed and configured plugins.
     List,
-    /// Scaffold a starter plugin under plugins/<id>/ and enable it.
+    /// Scaffold a starter plugin under `plugins/<id>/` and enable it.
     New {
         /// Plugin ID (snake_case Python identifier).
         id: String,

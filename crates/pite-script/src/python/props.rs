@@ -24,7 +24,7 @@
 //! }
 //! ```
 //!
-//! Inside each expansion, `paste::paste!` runs **outside** `#[pymethods]`, so
+//! Inside each expansion, `pastey::paste!` runs **outside** `#[pymethods]`, so
 //! the setter name `set_<key>` is already spelled when PyO3's proc macro runs.
 //!
 //! # Kinds

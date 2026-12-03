@@ -46,7 +46,7 @@ pub fn replace_res_ref(text: &str, old: &str, new: &str) -> (String, usize) {
 }
 
 /// Rewrite every `*.ptscn` / `*.py` file under `root` (same skip
-/// rules as [`scan_files`]) for each `(old, new)` rename. Only files
+/// rules as [`crate::scan_files`]) for each `(old, new)` rename. Only files
 /// with at least one quote-wrapped hit are written back. Returns the
 /// sorted `res://`-style paths of touched files.
 pub fn apply_renames(root: &Path, renames: &[(String, String)]) -> Result<Vec<String>> {

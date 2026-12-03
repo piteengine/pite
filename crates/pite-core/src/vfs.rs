@@ -3,7 +3,7 @@
 //!
 //! When running from a packed executable, `pite-runtime` installs a [`VfsProvider`]
 //! backed by the in-memory zip payload. All engine crates route project/asset
-//! reads through [`read_bytes`], [`read_to_string`], and [`exists`], which
+//! reads through [`read_bytes`], [`read_to_string`], and [`is_file`], which
 //! transparently serve files from the VFS when a path is rooted at
 //! [`PACK_ROOT_SENTINEL`] (`__pite_pack__`) and fall back to `std::fs` otherwise.
 
