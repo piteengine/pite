@@ -41,6 +41,7 @@ nav = [
           "reference/scripting/persistence-and-scenes.md",
           "reference/scripting/audio.md",
           "reference/scripting/physics-and-tilemaps.md",
+          "reference/scripting/ui-containers.md",
       ]},
       "reference/manifest.md",
       "reference/cli.md",
