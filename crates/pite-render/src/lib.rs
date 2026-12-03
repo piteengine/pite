@@ -153,6 +153,10 @@ pub trait Renderer2D {
     fn set_camera(&mut self, _pos: (f64, f64), _zoom: f64) {}
     fn reload_asset(&mut self, _path: &str) {}
     fn clear_asset_cache(&mut self) {}
+    /// Push a world-space scissor clip rectangle `[x, y, w, h]` onto the clip stack.
+    fn push_clip_rect(&mut self, _world_rect: [f64; 4]) {}
+    /// Pop the most recently pushed scissor clip rectangle.
+    fn pop_clip_rect(&mut self) {}
 }
 
 #[derive(Debug, Default)]
@@ -199,6 +203,10 @@ impl Renderer2D for NoopRenderer {
 
     fn reload_asset(&mut self, _path: &str) {}
     fn clear_asset_cache(&mut self) {}
+    /// Push a world-space scissor clip rectangle `[x, y, w, h]` onto the clip stack.
+    fn push_clip_rect(&mut self, _world_rect: [f64; 4]) {}
+    /// Pop the most recently pushed scissor clip rectangle.
+    fn pop_clip_rect(&mut self) {}
 }
 
 #[cfg(test)]

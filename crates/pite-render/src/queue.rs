@@ -14,6 +14,7 @@ use crate::text;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SpriteBatch {
     pub(crate) texture_id: u32,
+    pub(crate) clip_rect: [u32; 4],
     pub(crate) instance_range: std::ops::Range<u32>,
 }
 
@@ -29,6 +30,7 @@ pub(crate) struct QueuedSprite {
     pub(crate) color: [u8; 4],
     pub(crate) z_index: i32,
     pub(crate) order: usize,
+    pub(crate) clip_rect: Option<[f64; 4]>,
 }
 
 impl QueuedSprite {
@@ -43,6 +45,7 @@ impl QueuedSprite {
             color: [255, 255, 255, 255],
             z_index,
             order,
+            clip_rect: None,
         }
     }
 }
@@ -109,9 +112,26 @@ pub(crate) fn build_groups(
             rotation: sprite.rotation,
             color: sprite.color,
         };
+        let pixel_clip = match sprite.clip_rect {
+            Some([rx, ry, rw, rh]) => {
+                let (x0, y0) = world_to_screen((rx, ry), cam, zoom, size);
+                let (x1, y1) = world_to_screen((rx + rw, ry + rh), cam, zoom, size);
+                let min_x = (x0.min(x1).floor().max(0.0) as u32).min(size.0);
+                let min_y = (y0.min(y1).floor().max(0.0) as u32).min(size.1);
+                let max_x = (x0.max(x1).ceil().max(0.0) as u32).min(size.0);
+                let max_y = (y0.max(y1).ceil().max(0.0) as u32).min(size.1);
+                let cw = max_x.saturating_sub(min_x);
+                let ch = max_y.saturating_sub(min_y);
+                if cw == 0 || ch == 0 {
+                    continue;
+                }
+                [min_x, min_y, cw, ch]
+            }
+            None => [0, 0, size.0.max(1), size.1.max(1)],
+        };
 
         if let Some(last) = batches.last_mut() {
-            if last.texture_id == sprite.texture_id {
+            if last.texture_id == sprite.texture_id && last.clip_rect == pixel_clip {
                 instances.push(instance);
                 last.instance_range.end += 1;
                 continue;
@@ -121,6 +141,7 @@ pub(crate) fn build_groups(
         instances.push(instance);
         batches.push(SpriteBatch {
             texture_id: sprite.texture_id,
+            clip_rect: pixel_clip,
             instance_range: start..start + 1,
         });
     }
@@ -185,6 +206,12 @@ pub(crate) fn encode_groups(
             let Some(Some(tex)) = shared.textures.get(batch.texture_id as usize) else {
                 continue;
             };
+            pass.set_scissor_rect(
+                batch.clip_rect[0],
+                batch.clip_rect[1],
+                batch.clip_rect[2],
+                batch.clip_rect[3],
+            );
             pass.set_bind_group(0, &tex.bind_group, &[]);
             pass.draw_indexed(0..6, 0, batch.instance_range.clone());
         }
@@ -213,6 +240,7 @@ pub(crate) struct SharedQueue {
     default_font: Option<String>,
     queue_list: Vec<QueuedSprite>,
     order_counter: usize,
+    clip_stack: Vec<[f64; 4]>,
     sprite_atlases: std::collections::HashMap<String, Atlas>,
     cam: (f64, f64),
     zoom: f64,
@@ -265,6 +293,7 @@ impl SharedQueue {
             default_font: None,
             queue_list: Vec::new(),
             order_counter: 0,
+            clip_stack: Vec::new(),
             sprite_atlases: std::collections::HashMap::new(),
             cam: (0.0, 0.0),
             zoom: 1.0,
@@ -278,6 +307,28 @@ impl SharedQueue {
     pub(crate) fn begin_frame(&mut self) {
         self.queue_list.clear();
         self.order_counter = 0;
+        self.clip_stack.clear();
+    }
+
+    pub(crate) fn push_clip_rect(&mut self, world_rect: [f64; 4]) {
+        let next = if let Some(&[px, py, pw, ph]) = self.clip_stack.last() {
+            let x0 = world_rect[0].max(px);
+            let y0 = world_rect[1].max(py);
+            let x1 = (world_rect[0] + world_rect[2]).min(px + pw);
+            let y1 = (world_rect[1] + world_rect[3]).min(py + ph);
+            [x0, y0, (x1 - x0).max(0.0), (y1 - y0).max(0.0)]
+        } else {
+            world_rect
+        };
+        self.clip_stack.push(next);
+    }
+
+    pub(crate) fn pop_clip_rect(&mut self) {
+        self.clip_stack.pop();
+    }
+
+    fn current_clip(&self) -> Option<[f64; 4]> {
+        self.clip_stack.last().copied()
     }
 
     fn upload_instances(&mut self, instances: &[SpriteInstance]) {
@@ -406,6 +457,7 @@ impl SharedQueue {
             None => (FULL_UV, None),
         };
         let texture_id = self.texture_id_for(texture);
+        let clip_rect = self.current_clip();
         self.queue_list.push(QueuedSprite {
             texture_id,
             world,
@@ -416,6 +468,7 @@ impl SharedQueue {
             color,
             z_index,
             order,
+            clip_rect,
         });
         Ok(())
     }
@@ -434,6 +487,7 @@ impl SharedQueue {
     ) -> Result<()> {
         let order = self.next_order();
         let texture_id = self.texture_id_for(texture);
+        let clip_rect = self.current_clip();
         self.queue_list.push(QueuedSprite {
             texture_id,
             world,
@@ -444,6 +498,7 @@ impl SharedQueue {
             color,
             z_index,
             order,
+            clip_rect,
         });
         Ok(())
     }
@@ -476,9 +531,11 @@ impl SharedQueue {
     ) {
         let texture_id = self.ensure_white_1x1();
         let order = self.next_order();
+        let clip_rect = self.current_clip();
         self.queue_list.push(QueuedSprite {
             size_world: Some((size.0.max(1.0), size.1.max(1.0))),
             color,
+            clip_rect,
             ..QueuedSprite::plain(texture_id, world, z_index, order)
         });
     }
@@ -497,10 +554,12 @@ impl SharedQueue {
         let mid = ((from.0 + to.0) * 0.5, (from.1 + to.1) * 0.5);
         let texture_id = self.ensure_white_1x1();
         let order = self.next_order();
+        let clip_rect = self.current_clip();
         self.queue_list.push(QueuedSprite {
             size_world: Some((len.max(1.0), thickness.max(1.0))),
             rotation: dy.atan2(dx) as f32,
             color,
+            clip_rect,
             ..QueuedSprite::plain(texture_id, mid, z_index, order)
         });
     }
@@ -573,8 +632,11 @@ impl SharedQueue {
         }
         let texture_id = self.texture_id_for(&key);
         let order = self.next_order();
-        self.queue_list
-            .push(QueuedSprite::plain(texture_id, world, z_index, order));
+        let clip_rect = self.current_clip();
+        self.queue_list.push(QueuedSprite {
+            clip_rect,
+            ..QueuedSprite::plain(texture_id, world, z_index, order)
+        });
     }
 
     /// Drain the queue, resolve every queued texture once, and build the
@@ -834,6 +896,14 @@ macro_rules! delegate_renderer2d_to_shared {
         fn clear_asset_cache(&mut self) {
             self.shared.clear_asset_cache();
         }
+
+        fn push_clip_rect(&mut self, world_rect: [f64; 4]) {
+            self.shared.push_clip_rect(world_rect);
+        }
+
+        fn pop_clip_rect(&mut self) {
+            self.shared.pop_clip_rect();
+        }
     };
 }
 
@@ -881,6 +951,7 @@ h = 32
             color: [255, 255, 255, 255],
             z_index: 0,
             order: 0,
+            clip_rect: None,
         }
     }
 
@@ -1027,5 +1098,32 @@ h = 32
         r.shared.reload_asset("/nonexistent/tex.png");
         r.shared.clear_asset_cache();
         assert!(!r.shared.texture_lookup.contains_key("__white__"));
+    }
+
+    #[test]
+    fn push_clip_rect_splits_batches_and_clips_offscreen_pixels() {
+        use crate::Renderer2D;
+        let Ok(mut r) = crate::OffscreenRenderer::new_offscreen(64, 64) else {
+            return;
+        };
+        r.begin_frame().unwrap();
+        r.push_clip_rect([-16.0, -16.0, 32.0, 32.0]);
+        r.draw_rect((0.0, 0.0), (64.0, 64.0), [0, 255, 0, 255])
+            .unwrap();
+        r.pop_clip_rect();
+        let px = r.render_to_rgba().unwrap();
+        // Corner (0, 0) is outside clip [-16..16] -> background clear, not green
+        assert!(
+            px[1] < 100,
+            "corner pixel should be clipped, got {:?}",
+            &px[..4]
+        );
+        // Center (32, 32) is inside clip -> green
+        let mid = (32 * 64 + 32) * 4;
+        assert!(
+            px[mid + 1] > 200,
+            "center pixel should be green, got {:?}",
+            &px[mid..mid + 4]
+        );
     }
 }
