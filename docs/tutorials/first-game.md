@@ -151,7 +151,7 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
         - In the Inspector under `Node2D` section, set `position` to `X: 640.0`, `Y: 360.0`.
     2. **Add Score Label**:
         - Select `Main`, click **+**, choose `Label`, name it `ScoreLabel`, and click **Create**.
-        - In the Inspector under `Label`, set `text` to `Score: 0`, `font_size` to `32.0`, and `color` to `#FACC15`. Under `Node2D`, set `position` to `X: 120.0`, `Y: 50.0`.
+        - In the Inspector under `Label`, set `text` to `Score: 0`, `font_size` to `32.0`, and `color` to `#facc15`. Under `Node2D`, set `position` to `X: 60.0`, `Y: 60.0` and `size` to `X: 130.0`, `Y: 0.0`.
     3. **Add Player**:
         - Select `Main`, click **+**, choose `CharacterBody2D`, name it `Player`. Under `Node2D`, set `position` to `X: 640.0`, `Y: 360.0`.
         - Select `Player`, click **+**, add a child `Sprite2D` named `Sprite`. Drag `assets/player.png` from the Assets panel into the `texture` field in the Inspector.
@@ -172,7 +172,7 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
 === "Direct File Edit"
     When you create a blank project, `scenes/main.ptscn` starts with a single root `Node2D` named `Main` (lines 1–8). Open `scenes/main.ptscn` and expand the scene tree by adding the nodes for the camera, HUD label, player, and gem (highlighted below):
 
-    ```toml title="scenes/main.ptscn" hl_lines="9-92"
+    ```toml title="scenes/main.ptscn" hl_lines="9-90"
     format_version = 1
     root = "root"
 
@@ -182,7 +182,7 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
     name = "Main"
 
     [[node]]
-    id = "cam"
+    id = "camera"
     type = "Camera2D"
     name = "Camera"
     parent = "root"
@@ -191,15 +191,16 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
     position = [640.0, 360.0]
 
     [[node]]
-    id = "score_label"
+    id = "scorelabel"
     type = "Label"
     name = "ScoreLabel"
     parent = "root"
 
     [node.props]
-    color = "#FACC15"
+    color = "#facc15ff"
     font_size = 32.0
-    position = [120.0, 50.0]
+    position = [60.0, 60.0]
+    size = [130.0, 0.0]
     text = "Score: 0"
 
     [[node]]
@@ -211,12 +212,8 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
     [node.props]
     position = [640.0, 360.0]
 
-    [node.script]
-    path = "res://scripts/player.py"
-    class = "Player"
-
     [[node]]
-    id = "player_sprite"
+    id = "sprite"
     type = "Sprite2D"
     name = "Sprite"
     parent = "player"
@@ -225,17 +222,19 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
     texture = "res://assets/player.png"
 
     [[node]]
-    id = "player_collider"
+    id = "collider"
     type = "CollisionShape2D"
     name = "Collider"
     parent = "player"
 
     [node.props]
-    shape = "circle"
-    radius = 24.0
+    height = 35.0
+    position = [0.0, 20.0]
+    radius = 25.0
+    shape = "capsule"
 
     [[node]]
-    id = "gem"
+    id = "area2d"
     type = "Area2D"
     name = "Gem"
     parent = "root"
@@ -248,31 +247,30 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
     class = "Gem"
 
     [[node]]
-    id = "gem_sprite"
+    id = "sprite_2"
     type = "Sprite2D"
     name = "Sprite"
-    parent = "gem"
+    parent = "area2d"
 
     [node.props]
     texture = "res://assets/gem.png"
 
     [[node]]
-    id = "gem_collider"
+    id = "collider_2"
     type = "CollisionShape2D"
     name = "Collider"
-    parent = "gem"
+    parent = "area2d"
 
     [node.props]
     shape = "circle"
-    radius = 16.0
     ```
 
 ### Scene Breakdown
 
-- **Camera (`cam`)**: Centers the game view at `(640, 360)`, framing the entire 1280×720 world.
-- **ScoreLabel (`score_label`)**: A `Label` node positioned near the top-left to show the current score.
-- **Player (`player`)**: A `CharacterBody2D` containing a `Sprite2D` graphic and a circular `CollisionShape2D` collider, attached to `scripts/player.py`.
-- **Gem (`gem`)**: An `Area2D` trigger zone containing its own sprite and collider, attached to `scripts/gem.py`.
+- **Camera**: Centers the game view at `(640, 360)`, framing the entire 1280×720 world.
+- **ScoreLabel**: A `Label` node positioned near the top-left to show the current score.
+- **Player**: A `CharacterBody2D` containing a `Sprite2D` graphic and a circular `CollisionShape2D` collider, attached to `scripts/player.py`.
+- **Gem**: An `Area2D` trigger zone containing its own sprite and collider, attached to `scripts/gem.py`.
 
 ---
 
@@ -280,7 +278,7 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
 
 Create the player script with smooth 8-directional movement:
 
-```python title="scripts/player.py" hl_lines="8-9"
+```python title="scripts/player.py"
 import pite
 
 
@@ -345,6 +343,8 @@ class Player(pite.CharacterBody2D):
     1. Create `scripts/player.py` in your code editor and paste the Python code above.
     2. In `scenes/main.ptscn`, ensure the `Player` node includes the script reference:
         ```toml
+        # Add this section directly after "player" node section
+
         [node.script]
         path = "res://scripts/player.py"
         class = "Player"
@@ -437,42 +437,35 @@ To turn the collector into a complete game, add a countdown timer that gives pla
 === "In Editor"
     1. **Add TimeLabel**:
         - Select `Main` in the Scene Tree, click **+**, add a `Label` named `TimeLabel`.
-        - In the Inspector under `Label`, set `text` to `Time: 30`, `font_size` to `28.0`, and `color` to `#FFFFFF`. Under `Node2D`, set `position` to `X: 1150.0`, `Y: 50.0`.
+        - In the Inspector under `Label`, set `text` to `Time: 30`. Under `Node2D`, set `position` to `X: 1100.0`, `Y: 60.0` and `size` to `X: 130.0`, `Y: 0.0`.
     2. **Add GameTimer**:
         - Select `Main`, click **+**, add a `Timer` named `GameTimer`.
-        - In the Inspector under `Timer`, set `wait_time` to `1.0`.
+        - In the Inspector under `Timer`, ensure `wait_time` is `1.0`.
     3. Press ++ctrl+s++ to save!
 
 === "Direct File Edit"
     Append the `TimeLabel` and `GameTimer` nodes to the end of `scenes/main.ptscn` (highlighted below):
 
-    ```toml title="scenes/main.ptscn" hl_lines="3-26"
+    ```toml title="scenes/main.ptscn"
     # (append to the end of scenes/main.ptscn)
 
     [[node]]
-    id = "time_label"
+    id = "timelabel"
     type = "Label"
     name = "TimeLabel"
     parent = "root"
 
     [node.props]
-    color = "#FFFFFF"
-    font_size = 28.0
-    position = [1150.0, 50.0]
+    font_size = 32.0
+    position = [1100.0, 60.0]
+    size = [130.0, 0.0]
     text = "Time: 30"
 
     [[node]]
-    id = "game_timer"
+    id = "gametimer"
     type = "Timer"
     name = "GameTimer"
     parent = "root"
-
-    [node.props]
-    wait_time = 1.0
-
-    [node.script]
-    path = "res://scripts/game_timer.py"
-    class = "GameTimer"
     ```
 
 ### Create the Timer Script
@@ -513,6 +506,16 @@ class GameTimer(pite.Timer):
     3. Press **Play (`▶`)** to test your complete timed arcade game!
 
 === "Direct File Edit"
+    Attach script to the node like gem script:
+
+    ```toml title="scenes/main.ptscn"
+    # Add after "gametimer" node section:
+
+    [node.script]
+    path = "res://scripts/game_timer.py"
+    class = "GameTimer"
+    ```
+
     Save `scripts/game_timer.py` in your code editor and run:
     ```sh title="Terminal"
     pite run
@@ -539,7 +542,7 @@ Package your finished game for distribution:
     pite export macos
     ```
 
-The exported build is placed in `dist/gem-collector-<platform>/` containing the standalone game binary, runtime, and all packed assets ready to share with friends.
+The exported build is placed in `dist/gem-collector-<platform>/` containing the standalone game ready to share with friends.
 
 ---
 

@@ -24,7 +24,8 @@ parent = "root"
 [node.props]
 color = "#facc15ff"
 font_size = 32.0
-position = [120.0, 50.0]
+position = [60.0, 60.0]
+size = [130.0, 0.0]
 text = "Score: 0"
 
 [[node]]
@@ -99,8 +100,9 @@ name = "TimeLabel"
 parent = "root"
 
 [node.props]
-font_size = 28.0
-position = [1150.0, 50.0]
+font_size = 32.0
+position = [1100.0, 60.0]
+size = [130.0, 0.0]
 text = "Time: 30"
 
 [[node]]
