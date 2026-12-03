@@ -160,7 +160,7 @@ impl EditorApp {
                 let mut selected = current_str.to_string();
                 let mut changed = false;
                 let combo_w = (available_w - 18.0).max(30.0);
-                egui::ComboBox::from_id_salt(ui.scope_id().with("enum_combo"))
+                egui::ComboBox::from_id_salt(ui.next_auto_id().with("enum_combo"))
                     .width(combo_w)
                     .selected_text(&selected)
                     .show_ui(ui, |ui| {
