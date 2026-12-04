@@ -339,10 +339,21 @@ impl EditorApp {
 
             let is_sprite_section =
                 section_name == "Sprite2D" || section_name == "AnimatedSprite2D";
+            let has_atlas = matches!(
+                node.props.get("atlas"),
+                Some(PropValue::Str(s)) if !s.is_empty()
+            );
             let grid_props: Vec<PropDef> = if is_sprite_section {
                 filtered
                     .iter()
-                    .filter(|d| !matches!(d.key.as_ref(), "texture" | "atlas"))
+                    .filter(|d| match d.key.as_ref() {
+                        // Atlas assignment is handled by the atlas actions row.
+                        "atlas" => false,
+                        // Texture and atlas are mutually exclusive, so only show
+                        // the texture row when no atlas is assigned.
+                        "texture" => !has_atlas,
+                        _ => true,
+                    })
                     .cloned()
                     .collect()
             } else {
@@ -612,21 +623,23 @@ impl EditorApp {
                 let filter: &[&str] = if is_animated {
                     &["ptatlas"]
                 } else {
-                    &["ptatlas", "png"]
+                    &["png", "ptatlas"]
                 };
                 if ui
                     .add_sized(
                         egui::vec2(icon_btn_w, row_h),
                         egui::Button::new(egui_phosphor::regular::FOLDER_OPEN),
                     )
-                    .on_hover_text("Browse atlas or texture…")
+                    .on_hover_text("Browse texture or atlas…")
                     .clicked()
                 {
                     if let Some(picked) = self.pick_asset_dialog(filter) {
                         if picked.to_ascii_lowercase().ends_with(".ptatlas") {
+                            self.set_prop(node_id, "texture", PropValue::Str(String::new()));
                             self.set_prop(node_id, "atlas", PropValue::Str(picked));
                         } else {
                             self.set_prop(node_id, "atlas", PropValue::Str(String::new()));
+                            self.set_prop(node_id, "frame", PropValue::Str(String::new()));
                             self.set_prop(node_id, "texture", PropValue::Str(picked));
                         }
                     }
@@ -701,8 +714,10 @@ impl EditorApp {
                 {
                     if let Some(picked) = self.pick_asset_dialog(filter) {
                         if picked.to_ascii_lowercase().ends_with(".ptatlas") {
+                            self.set_prop(node_id, "texture", PropValue::Str(String::new()));
                             self.set_prop(node_id, "atlas", PropValue::Str(picked));
                         } else {
+                            self.set_prop(node_id, "frame", PropValue::Str(String::new()));
                             self.set_prop(node_id, "texture", PropValue::Str(picked));
                         }
                     }

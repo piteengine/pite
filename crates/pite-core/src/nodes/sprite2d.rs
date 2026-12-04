@@ -15,11 +15,9 @@ pub static PROPS: &[PropSchema] = &[
     PropSchema {
         key: "texture",
         label: "Texture",
-        doc: "Path to a png/jpg/webp image to draw. Mutually exclusive with `atlas`.",
+        doc: "Path to a `.png` image to draw. Mutually exclusive with `atlas`.",
         default_value: DefaultPropVal::Str(""),
-        hint: PropHint::Asset {
-            filter: &["png", "jpg", "jpeg", "webp"],
-        },
+        hint: PropHint::Asset { filter: &["png"] },
         read_only: false,
     },
     PropSchema {
