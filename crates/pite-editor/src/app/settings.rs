@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use eframe::egui;
+use egui_phosphor::regular;
 
 use super::EditorApp;
 
@@ -31,7 +32,8 @@ pub(crate) struct SettingsDraft {
     pub(crate) input_map: pite_project::InputMapFile,
     pub(crate) input_dirty: bool,
     pub(crate) new_action_name: String,
-    pub(crate) new_binding_draft: HashMap<String, String>,
+    pub(crate) listening_action: Option<String>,
+    pub(crate) collapsed_actions: HashSet<String>,
     pub(crate) error: String,
 }
 
@@ -65,7 +67,8 @@ impl EditorApp {
                     input_map,
                     input_dirty: false,
                     new_action_name: String::new(),
-                    new_binding_draft: HashMap::new(),
+                    listening_action: None,
+                    collapsed_actions: HashSet::new(),
                     error: String::new(),
                     base,
                 });
@@ -169,6 +172,7 @@ impl EditorApp {
 
     pub(super) fn show_settings(&mut self, ctx: &egui::Context) {
         let mut open = self.settings.is_some();
+        let mut trigger_save = false;
         egui::Window::new("Project Settings")
             .open(&mut open)
             .default_size(egui::vec2(520.0, 540.0))
@@ -179,82 +183,104 @@ impl EditorApp {
                 let Some(draft) = self.settings.as_mut() else {
                     return;
                 };
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut draft.tab, SettingsTab::General, "General");
-                    ui.selectable_value(&mut draft.tab, SettingsTab::InputMap, "Input Map");
-                });
-                ui.separator();
-                let footer_h = if draft.error.is_empty() { 40.0 } else { 64.0 };
-                let body_h = (ui.available_height() - footer_h).max(120.0);
-                match draft.tab {
-                    SettingsTab::General => {
-                        egui::ScrollArea::vertical()
-                            .id_salt("settings_general_scroll")
-                            .max_height(body_h)
-                            .show(ui, |ui| {
-                                let label_w = 110.0;
-                                let grid_spacing = egui::vec2(8.0, 6.0);
-                                let col1_w =
-                                    (ui.available_width() - label_w - grid_spacing.x - 4.0)
-                                        .max(120.0);
-                                let field_row =
-                                    |ui: &mut egui::Ui, label: &str, val: &mut String| {
-                                        ui.label(label);
+                egui::Panel::bottom("settings_footer")
+                    .frame(egui::Frame::NONE.inner_margin(egui::Margin {
+                        left: 0,
+                        right: 0,
+                        top: 6,
+                        bottom: 0,
+                    }))
+                    .show(ui, |ui| {
+                        if !draft.error.is_empty() {
+                            ui.label(
+                                egui::RichText::new(format!("error: {}", draft.error))
+                                    .color(egui::Color32::from_rgb(240, 100, 100)),
+                            );
+                        }
+                        if ui.button("Save").clicked() {
+                            trigger_save = true;
+                        }
+                    });
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.selectable_value(&mut draft.tab, SettingsTab::General, "General");
+                            ui.selectable_value(&mut draft.tab, SettingsTab::InputMap, "Input Map");
+                        });
+                        ui.separator();
+                        match draft.tab {
+                            SettingsTab::General => {
+                                egui::ScrollArea::vertical()
+                                    .id_salt("settings_general_scroll")
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        let label_w = 110.0;
+                                        let grid_spacing = egui::vec2(8.0, 6.0);
+                                        let col1_w =
+                                            (ui.available_width() - label_w - grid_spacing.x - 4.0)
+                                                .max(120.0);
+                                        let field_row =
+                                            |ui: &mut egui::Ui, label: &str, val: &mut String| {
+                                                ui.label(label);
+                                                ui.add(
+                                                    egui::TextEdit::singleline(val)
+                                                        .desired_width(col1_w),
+                                                );
+                                                ui.end_row();
+                                            };
+                                        egui::Grid::new("settings-grid")
+                                            .num_columns(2)
+                                            .min_col_width(label_w)
+                                            .max_col_width(col1_w)
+                                            .spacing(grid_spacing)
+                                            .show(ui, |ui| {
+                                                field_row(ui, "Name", &mut draft.name);
+                                                field_row(ui, "Author", &mut draft.author);
+                                                field_row(ui, "Main scene", &mut draft.main_scene);
+                                                field_row(ui, "Python", &mut draft.python);
+                                                field_row(ui, "Icon", &mut draft.icon);
+                                                field_row(
+                                                    ui,
+                                                    "Default font",
+                                                    &mut draft.default_font,
+                                                );
+                                                field_row(ui, "Window width", &mut draft.width);
+                                                field_row(ui, "Window height", &mut draft.height);
+                                            });
+                                        ui.add_space(6.0);
+                                        ui.separator();
+                                        ui.heading("Export");
+                                        egui::Grid::new("settings-export-grid")
+                                            .num_columns(2)
+                                            .min_col_width(label_w)
+                                            .max_col_width(col1_w)
+                                            .spacing(grid_spacing)
+                                            .show(ui, |ui| {
+                                                field_row(
+                                                    ui,
+                                                    "Binary name",
+                                                    &mut draft.binary_name,
+                                                );
+                                            });
+                                        ui.add_space(4.0);
+                                        ui.label("Extra staged files, one per line:");
                                         ui.add(
-                                            egui::TextEdit::singleline(val).desired_width(col1_w),
+                                            egui::TextEdit::multiline(&mut draft.include)
+                                                .desired_width(f32::INFINITY)
+                                                .desired_rows(4),
                                         );
-                                        ui.end_row();
-                                    };
-                                egui::Grid::new("settings-grid")
-                                    .num_columns(2)
-                                    .min_col_width(label_w)
-                                    .max_col_width(col1_w)
-                                    .spacing(grid_spacing)
-                                    .show(ui, |ui| {
-                                        field_row(ui, "Name", &mut draft.name);
-                                        field_row(ui, "Author", &mut draft.author);
-                                        field_row(ui, "Main scene", &mut draft.main_scene);
-                                        field_row(ui, "Python", &mut draft.python);
-                                        field_row(ui, "Icon", &mut draft.icon);
-                                        field_row(ui, "Default font", &mut draft.default_font);
-                                        field_row(ui, "Window width", &mut draft.width);
-                                        field_row(ui, "Window height", &mut draft.height);
                                     });
-                                ui.add_space(6.0);
-                                ui.separator();
-                                ui.heading("Export");
-                                egui::Grid::new("settings-export-grid")
-                                    .num_columns(2)
-                                    .min_col_width(label_w)
-                                    .max_col_width(col1_w)
-                                    .spacing(grid_spacing)
-                                    .show(ui, |ui| {
-                                        field_row(ui, "Binary name", &mut draft.binary_name);
-                                    });
-                                ui.add_space(4.0);
-                                ui.label("Extra staged files, one per line:");
-                                ui.add(
-                                    egui::TextEdit::multiline(&mut draft.include)
-                                        .desired_width(f32::INFINITY)
-                                        .desired_rows(4),
-                                );
-                            });
-                    }
-                    SettingsTab::InputMap => {
-                        show_input_map_tab(ui, draft);
-                    }
-                }
-                ui.separator();
-                if !draft.error.is_empty() {
-                    ui.label(
-                        egui::RichText::new(format!("error: {}", draft.error))
-                            .color(egui::Color32::from_rgb(240, 100, 100)),
-                    );
-                }
-                if ui.button("Save").clicked() {
-                    self.save_settings();
-                }
+                            }
+                            SettingsTab::InputMap => {
+                                show_input_map_tab(ui, draft);
+                            }
+                        }
+                    });
             });
+        if trigger_save {
+            self.save_settings();
+        }
         if !open {
             self.settings = None;
         }
@@ -263,85 +289,314 @@ impl EditorApp {
 
 fn show_input_map_tab(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
     ui.horizontal(|ui| {
-        ui.label("New action:");
-        let resp = ui.text_edit_singleline(&mut draft.new_action_name);
+        let btn_w = 72.0;
+        let input_w = (ui.available_width() - btn_w - 8.0).max(120.0);
+        let resp = ui.add(
+            egui::TextEdit::singleline(&mut draft.new_action_name)
+                .hint_text("New action name (e.g. jump, move_left)…")
+                .desired_width(input_w),
+        );
         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if ui.button("+ Add Action").clicked() || enter {
+        if ui.button("+ Add").clicked() || enter {
             let name = draft.new_action_name.trim().to_string();
             if name.is_empty() {
                 draft.error = "action name cannot be empty".to_string();
             } else {
-                draft.input_map.actions.entry(name).or_default();
+                draft.input_map.actions.entry(name.clone()).or_default();
+                draft.collapsed_actions.remove(&name);
                 draft.new_action_name.clear();
                 draft.input_dirty = true;
                 draft.error.clear();
             }
         }
     });
-    ui.label(
-        egui::RichText::new("Chords use '+' (e.g. Space, Control+S, Shift+W, MouseLeft).")
-            .small()
-            .color(crate::theme::FAINT),
-    );
+    ui.add_space(4.0);
     ui.separator();
 
     let mut remove_action: Option<String> = None;
     let action_names: Vec<String> = draft.input_map.actions.keys().cloned().collect();
+
     egui::ScrollArea::vertical()
-        .max_height(260.0)
+        .id_salt("settings_input_map_scroll")
+        .auto_shrink([false, false])
         .show(ui, |ui| {
+            if action_names.is_empty() {
+                ui.add_space(16.0);
+                ui.vertical_centered(|ui| {
+                    ui.label(
+                        egui::RichText::new("No input actions defined yet.")
+                            .color(crate::theme::FAINT),
+                    );
+                    ui.label(
+                        egui::RichText::new(
+                            "Add an action above, then click + Bind to capture a key or mouse button.",
+                        )
+                        .small()
+                        .color(crate::theme::FAINT),
+                    );
+                });
+                return;
+            }
+
             for action in &action_names {
-                ui.group(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.strong(action);
-                        if ui.small_button("Remove Action").clicked() {
-                            remove_action = Some(action.clone());
-                        }
-                    });
-                    if let Some(bindings) = draft.input_map.actions.get_mut(action) {
-                        let mut remove_idx: Option<usize> = None;
-                        for (idx, b) in bindings.iter().enumerate() {
-                            ui.horizontal(|ui| {
-                                ui.monospace(b);
-                                if ui.small_button("×").clicked() {
-                                    remove_idx = Some(idx);
-                                }
-                            });
-                        }
-                        if let Some(idx) = remove_idx {
-                            bindings.remove(idx);
-                            draft.input_dirty = true;
-                        }
-                        let entry = draft.new_binding_draft.entry(action.clone()).or_default();
+                let is_collapsed = draft.collapsed_actions.contains(action);
+                let is_listening = draft.listening_action.as_deref() == Some(action.as_str());
+                let binding_count = draft
+                    .input_map
+                    .actions
+                    .get(action)
+                    .map_or(0, Vec::len);
+
+                egui::Frame::new()
+                    .fill(egui::Color32::from_rgb(24, 29, 35))
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::symmetric(8, 5))
+                    .show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.add(
-                                egui::TextEdit::singleline(entry)
-                                    .hint_text("e.g. Space or Control+S")
-                                    .desired_width(160.0),
-                            );
-                            if ui.small_button("+ Add Binding").clicked() {
-                                let raw = entry.trim().to_string();
-                                match pite_project::parse_chord(&raw) {
-                                    Ok(canonical) => {
-                                        let formatted = canonical.join("+");
-                                        if !bindings.contains(&formatted) {
-                                            bindings.push(formatted);
-                                            draft.input_dirty = true;
-                                        }
-                                        entry.clear();
-                                        draft.error.clear();
-                                    }
-                                    Err(err) => draft.error = err,
+                            let caret = if is_collapsed {
+                                regular::CARET_RIGHT
+                            } else {
+                                regular::CARET_DOWN
+                            };
+                            if ui
+                                .add(
+                                    egui::Button::new(
+                                        egui::RichText::new(caret).color(crate::theme::FAINT),
+                                    )
+                                    .frame(false),
+                                )
+                                .clicked()
+                            {
+                                if is_collapsed {
+                                    draft.collapsed_actions.remove(action);
+                                } else {
+                                    draft.collapsed_actions.insert(action.clone());
                                 }
                             }
+                            ui.strong(action);
+                            ui.label(
+                                egui::RichText::new(format!("({binding_count})"))
+                                    .small()
+                                    .color(crate::theme::FAINT),
+                            );
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .small_button(regular::TRASH)
+                                        .on_hover_text("Remove action")
+                                        .clicked()
+                                    {
+                                        remove_action = Some(action.clone());
+                                    }
+                                    if ui
+                                        .small_button(format!("{} Bind", regular::PLUS))
+                                        .on_hover_text("Listen for key or mouse button")
+                                        .clicked()
+                                    {
+                                        draft.collapsed_actions.remove(action);
+                                        draft.listening_action = Some(action.clone());
+                                        draft.error.clear();
+                                    }
+                                },
+                            );
                         });
-                    }
-                });
+                    });
+
+                if !is_collapsed {
+                    ui.indent(format!("action_bindings_{action}"), |ui| {
+                        if let Some(bindings) = draft.input_map.actions.get_mut(action) {
+                            let mut remove_idx: Option<usize> = None;
+                            for (idx, b) in bindings.iter().enumerate() {
+                                ui.horizontal(|ui| {
+                                    let icon = if b.contains("Mouse") {
+                                        regular::CURSOR
+                                    } else {
+                                        regular::KEYBOARD
+                                    };
+                                    ui.label(egui::RichText::new(icon).color(crate::theme::FAINT));
+                                    ui.monospace(b);
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if ui
+                                                .small_button("×")
+                                                .on_hover_text("Remove binding")
+                                                .clicked()
+                                            {
+                                                remove_idx = Some(idx);
+                                            }
+                                        },
+                                    );
+                                });
+                            }
+                            if let Some(idx) = remove_idx {
+                                bindings.remove(idx);
+                                draft.input_dirty = true;
+                            }
+
+                            if is_listening {
+                                let mut cancel_hovered = false;
+                                let mut esc_hovered = false;
+                                let mut captured: Option<String> = None;
+                                let mut cancelled = false;
+
+                                egui::Frame::new()
+                                    .fill(egui::Color32::from_rgb(18, 46, 44))
+                                    .stroke(egui::Stroke::new(1.0, crate::theme::ACCENT))
+                                    .corner_radius(4.0)
+                                    .inner_margin(egui::Margin::symmetric(8, 5))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                egui::RichText::new(
+                                                    "Press any key or mouse button…",
+                                                )
+                                                .color(crate::theme::TEXT),
+                                            );
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    let cancel_resp = ui.small_button("Cancel");
+                                                    cancel_hovered = cancel_resp.hovered();
+                                                    if cancel_resp.clicked() {
+                                                        cancelled = true;
+                                                    }
+                                                    let esc_resp = ui
+                                                        .small_button("Esc")
+                                                        .on_hover_text("Bind Escape key");
+                                                    esc_hovered = esc_resp.hovered();
+                                                    if esc_resp.clicked() {
+                                                        captured = Some("Escape".to_string());
+                                                    }
+                                                },
+                                            );
+                                        });
+                                    });
+
+                                if !cancelled && captured.is_none() {
+                                    captured = capture_input_chord(
+                                        ui,
+                                        cancel_hovered || esc_hovered,
+                                        &mut cancelled,
+                                    );
+                                }
+
+                                if cancelled {
+                                    draft.listening_action = None;
+                                } else if let Some(chord) = captured {
+                                    if !bindings.contains(&chord) {
+                                        bindings.push(chord);
+                                        draft.input_dirty = true;
+                                    }
+                                    draft.listening_action = None;
+                                    draft.error.clear();
+                                }
+                            }
+                        }
+                    });
+                }
+                ui.add_space(4.0);
             }
         });
+
     if let Some(name) = remove_action {
         draft.input_map.actions.remove(&name);
-        draft.new_binding_draft.remove(&name);
+        draft.collapsed_actions.remove(&name);
+        if draft.listening_action.as_deref() == Some(name.as_str()) {
+            draft.listening_action = None;
+        }
         draft.input_dirty = true;
     }
+}
+
+fn capture_input_chord(ui: &egui::Ui, ignore_mouse: bool, cancelled: &mut bool) -> Option<String> {
+    ui.input(|i| {
+        if i.key_pressed(egui::Key::Escape) {
+            *cancelled = true;
+            return None;
+        }
+        let mut parts: Vec<&'static str> = Vec::new();
+        if i.modifiers.ctrl {
+            parts.push("Control");
+        }
+        if i.modifiers.shift {
+            parts.push("Shift");
+        }
+        if i.modifiers.alt {
+            parts.push("Alt");
+        }
+
+        if let Some(key_name) = pressed_canonical_key(i) {
+            parts.push(key_name);
+            return Some(parts.join("+"));
+        }
+        if !ignore_mouse {
+            if i.pointer.primary_pressed() {
+                parts.push("MouseLeft");
+                return Some(parts.join("+"));
+            }
+            if i.pointer.secondary_pressed() {
+                parts.push("MouseRight");
+                return Some(parts.join("+"));
+            }
+            if i.pointer.button_pressed(egui::PointerButton::Middle) {
+                parts.push("MouseMiddle");
+                return Some(parts.join("+"));
+            }
+        }
+        None
+    })
+}
+
+fn pressed_canonical_key(input: &egui::InputState) -> Option<&'static str> {
+    const MAP: &[(egui::Key, &str)] = &[
+        (egui::Key::ArrowLeft, "ArrowLeft"),
+        (egui::Key::ArrowRight, "ArrowRight"),
+        (egui::Key::ArrowUp, "ArrowUp"),
+        (egui::Key::ArrowDown, "ArrowDown"),
+        (egui::Key::Space, "Space"),
+        (egui::Key::Enter, "Enter"),
+        (egui::Key::Tab, "Tab"),
+        (egui::Key::Backspace, "Backspace"),
+        (egui::Key::A, "A"),
+        (egui::Key::B, "B"),
+        (egui::Key::C, "C"),
+        (egui::Key::D, "D"),
+        (egui::Key::E, "E"),
+        (egui::Key::F, "F"),
+        (egui::Key::G, "G"),
+        (egui::Key::H, "H"),
+        (egui::Key::I, "I"),
+        (egui::Key::J, "J"),
+        (egui::Key::K, "K"),
+        (egui::Key::L, "L"),
+        (egui::Key::M, "M"),
+        (egui::Key::N, "N"),
+        (egui::Key::O, "O"),
+        (egui::Key::P, "P"),
+        (egui::Key::Q, "Q"),
+        (egui::Key::R, "R"),
+        (egui::Key::S, "S"),
+        (egui::Key::T, "T"),
+        (egui::Key::U, "U"),
+        (egui::Key::V, "V"),
+        (egui::Key::W, "W"),
+        (egui::Key::X, "X"),
+        (egui::Key::Y, "Y"),
+        (egui::Key::Z, "Z"),
+        (egui::Key::Num0, "0"),
+        (egui::Key::Num1, "1"),
+        (egui::Key::Num2, "2"),
+        (egui::Key::Num3, "3"),
+        (egui::Key::Num4, "4"),
+        (egui::Key::Num5, "5"),
+        (egui::Key::Num6, "6"),
+        (egui::Key::Num7, "7"),
+        (egui::Key::Num8, "8"),
+        (egui::Key::Num9, "9"),
+    ];
+    MAP.iter()
+        .find(|(k, _)| input.key_pressed(*k))
+        .map(|(_, name)| *name)
 }
