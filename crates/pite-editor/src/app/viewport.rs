@@ -484,37 +484,42 @@ impl EditorApp {
         if (self.viewport_zoom - 1.0).abs() <= 0.001 && self.viewport_pan == egui::Vec2::ZERO {
             return;
         }
-        let hud_rect = egui::Rect::from_min_size(
-            egui::pos2(outer_rect.right() - 128.0, outer_rect.top() + 8.0),
-            egui::vec2(120.0, 24.0),
+        let hud_rect = egui::Rect::from_min_max(
+            egui::pos2(outer_rect.right() - 200.0, outer_rect.top() + 8.0),
+            egui::pos2(outer_rect.right() - 8.0, outer_rect.top() + 36.0),
         );
-        ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
-            egui::Frame::NONE
-                .fill(crate::theme::PANEL)
-                .stroke(egui::Stroke::new(1.0, crate::theme::PANEL_STROKE))
-                .corner_radius(4.0)
-                .inner_margin(egui::Margin::symmetric(6, 2))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new(format!("{:.0}%", self.viewport_zoom * 100.0))
-                                .small()
-                                .color(crate::theme::FAINT),
-                        );
-                        if ui
-                            .add(
-                                egui::Button::new(egui::RichText::new("Reset").small())
-                                    .frame(false),
-                            )
-                            .on_hover_text("Reset viewport pan & zoom (Ctrl+0)")
-                            .clicked()
-                        {
-                            self.viewport_pan = egui::Vec2::ZERO;
-                            self.viewport_zoom = 1.0;
-                        }
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(hud_rect)
+                .layout(egui::Layout::right_to_left(egui::Align::Min)),
+            |ui| {
+                egui::Frame::NONE
+                    .fill(crate::theme::PANEL)
+                    .stroke(egui::Stroke::new(1.0, crate::theme::PANEL_STROKE))
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::symmetric(6, 2))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new(format!("{:.0}%", self.viewport_zoom * 100.0))
+                                    .small()
+                                    .color(crate::theme::FAINT),
+                            );
+                            if ui
+                                .add(
+                                    egui::Button::new(egui::RichText::new("Reset").small())
+                                        .frame(false),
+                                )
+                                .on_hover_text("Reset viewport pan & zoom (Ctrl+0)")
+                                .clicked()
+                            {
+                                self.viewport_pan = egui::Vec2::ZERO;
+                                self.viewport_zoom = 1.0;
+                            }
+                        });
                     });
-                });
-        });
+            },
+        );
     }
 
     /// Show a compact snap-to-grid toggle in the top-left of the viewport.
