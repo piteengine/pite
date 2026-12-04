@@ -814,10 +814,16 @@ impl eframe::App for EditorApp {
         if cmd(egui::Key::Q) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        if ctx.input(|i| i.modifiers.shift && i.key_pressed(egui::Key::F5)) {
-            self.stop();
-        } else if ctx.input(|i| i.key_pressed(egui::Key::F5)) || cmd(egui::Key::R) {
-            self.toggle_play();
+        // Playtest shortcuts stay out of text fields so typing in the Inspector,
+        // Code editor, or a rename field keeps priority. They are handled here,
+        // before game input forwarding, so they also work with the pointer over
+        // the viewport.
+        if !ctx.text_edit_focused() {
+            if ctx.input(|i| i.modifiers.shift && i.key_pressed(egui::Key::F5)) {
+                self.stop();
+            } else if ctx.input(|i| i.key_pressed(egui::Key::F5)) || cmd(egui::Key::R) {
+                self.toggle_play();
+            }
         }
 
         let root = self
