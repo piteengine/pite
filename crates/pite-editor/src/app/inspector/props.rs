@@ -216,7 +216,7 @@ impl EditorApp {
                 let (btn_rect, btn_resp) =
                     ui.allocate_exact_size(egui::vec2(available_w, ROW_H), egui::Sense::click());
                 if ui.is_rect_visible(btn_rect) {
-                    ui.painter().rect_filled(btn_rect, 3.0, c);
+                    ui.painter().rect_filled(btn_rect, 6.0, c);
                     let border_stroke = if btn_resp.hovered() {
                         egui::Stroke::new(1.0, crate::theme::TEXT)
                     } else {
@@ -224,7 +224,7 @@ impl EditorApp {
                     };
                     ui.painter().rect_stroke(
                         btn_rect,
-                        3.0,
+                        6.0,
                         border_stroke,
                         egui::StrokeKind::Inside,
                     );
@@ -299,8 +299,8 @@ impl EditorApp {
                 };
                 if ui.is_rect_visible(browse_rect) {
                     let p = ui.painter();
-                    p.rect_filled(browse_rect, 3.0, browse_bg);
-                    p.rect_stroke(browse_rect, 3.0, browse_stroke, egui::StrokeKind::Inside);
+                    p.rect_filled(browse_rect, 6.0, browse_bg);
+                    p.rect_stroke(browse_rect, 6.0, browse_stroke, egui::StrokeKind::Inside);
                     p.text(
                         browse_rect.center(),
                         egui::Align2::CENTER_CENTER,
@@ -434,10 +434,10 @@ pub(super) fn render_custom_value_editor(
             let (btn_rect, btn_resp) =
                 ui.allocate_exact_size(egui::vec2(available_w, ROW_H), egui::Sense::click());
             if ui.is_rect_visible(btn_rect) {
-                ui.painter().rect_filled(btn_rect, 3.0, c);
+                ui.painter().rect_filled(btn_rect, 6.0, c);
                 ui.painter().rect_stroke(
                     btn_rect,
-                    3.0,
+                    6.0,
                     egui::Stroke::new(1.0, egui::Color32::from_rgb(50, 60, 70)),
                     egui::StrokeKind::Inside,
                 );
