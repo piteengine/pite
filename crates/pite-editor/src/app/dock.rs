@@ -1357,6 +1357,8 @@ impl EditorApp {
 
 fn apply_inspector_style(ui: &mut egui::Ui) {
     let style = ui.style_mut();
+    style.visuals.widgets.inactive.bg_fill = crate::theme::BG;
+    style.visuals.widgets.inactive.weak_bg_fill = crate::theme::BG;
     style.spacing.item_spacing = egui::vec2(6.0, 4.0);
     style.spacing.button_padding = egui::vec2(6.0, 3.0);
     style.text_styles.insert(
