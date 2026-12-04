@@ -15,7 +15,6 @@ parent = "root"
 [node.props]
 atlas = "res://assets/sheet.ptatlas"
 frame = "player"
-position = [160.0, 240.0]
 
 [node.script]
 path = "res://scripts/player.py"
@@ -27,9 +26,6 @@ type = "Camera2D"
 name = "Camera"
 parent = "root"
 
-[node.props]
-position = [160.0, 240.0]
-
 [[node]]
 id = "hplabel"
 type = "Label"
@@ -37,9 +33,10 @@ name = "HpLabel"
 parent = "root"
 
 [node.props]
-color = "#4ADE80"
+color = "#4ade80ff"
 font_size = 28.0
-position = [160.0, 100.0]
+position = [-50.0, -300.0]
+size = [100.0, 30.0]
 text = "HP: 3"
 
 [[node]]
@@ -49,10 +46,10 @@ name = "HitBtn"
 parent = "root"
 
 [node.props]
-color = "#4ADE80"
+color = "#4ade80ff"
 font_size = 28.0
-position = [160.0, 540.0]
-size = [224.0, 53.0]
+position = [-100.0, 300.0]
+size = [200.0, 40.0]
 text = "HIT"
 
 [node.script]
@@ -65,4 +62,4 @@ parent = "root"
 prefix = "e1_"
 
 [instance.overrides]
-"sprite.position" = [480.0, 144.0]
+"enemy.position" = [400.0, 0.0]
