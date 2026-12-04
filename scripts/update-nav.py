@@ -15,10 +15,9 @@ import re
 import sys
 from pathlib import Path
 
-NODES_SECTION_PATTERN = re.compile(
-    r'([ \t]*)\{\s*"Nodes"\s*=\s*\[[^\]]*\]\s*\},?',
-    re.DOTALL
-)
+INHERITS_PATTERN = re.compile(r"^\*\*Inherits:\*\*\s*`([^`]+)`", re.MULTILINE)
+
+NODES_START_PATTERN = re.compile(r'([ \t]*)\{\s*"Nodes"\s*=\s*\[')
 
 REFERENCE_SECTION_PATTERN = re.compile(
     r'(\{\s*"Reference"\s*=\s*\[)(.*?)(\]\s*\},?)',
@@ -35,35 +34,117 @@ def find_repo_root() -> Path:
     raise FileNotFoundError("Could not find repository root containing zensical.toml and Cargo.toml")
 
 
-def scan_node_files(nodes_dir: Path) -> list[str]:
+def scan_node_hierarchy(nodes_dir: Path) -> tuple[list[str], dict[str, list[str]]]:
+    """Scan docs/reference/nodes/*.md and return (roots, children_by_parent)."""
     if not nodes_dir.is_dir():
         raise FileNotFoundError(f"Nodes directory not found: {nodes_dir}")
 
-    files = [
-        p.name
-        for p in nodes_dir.glob("*.md")
-        if p.name != "index.md"
-    ]
-    files.sort(key=str.lower)
-    return files
+    stems: list[str] = []
+    parents: dict[str, str | None] = {}
+    for p in nodes_dir.glob("*.md"):
+        if p.name == "index.md":
+            continue
+        stem = p.stem
+        stems.append(stem)
+        text = p.read_text(encoding="utf-8")
+        m = INHERITS_PATTERN.search(text)
+        parents[stem] = m.group(1) if m else None
+
+    stems.sort(key=str.lower)
+    stem_set = set(stems)
+
+    roots: list[str] = []
+    children: dict[str, list[str]] = {s: [] for s in stems}
+    for stem in stems:
+        parent = parents[stem]
+        if parent and parent in stem_set:
+            children[parent].append(stem)
+        else:
+            roots.append(stem)
+
+    return roots, children
 
 
-def build_nodes_toml_block(node_files: list[str], indent: str = "      ") -> str:
+def _append_node_entries(
+    lines: list[str],
+    name: str,
+    children: dict[str, list[str]],
+    indent: str,
+) -> None:
+    kids = children.get(name, [])
+    if not kids:
+        lines.append(f'{indent}"reference/nodes/{name}.md",')
+        return
+    lines.append(f'{indent}{{ "{name}" = [')
+    child_indent = indent + "    "
+    lines.append(f'{child_indent}"reference/nodes/{name}.md",')
+    for kid in kids:
+        _append_node_entries(lines, kid, children, child_indent)
+    lines.append(f"{indent}]}},")
+
+
+def build_nodes_toml_block(
+    roots: list[str],
+    children: dict[str, list[str]],
+    indent: str = "      ",
+) -> str:
     lines = [f'{indent}{{ "Nodes" = [']
     inner_indent = indent + "    "
     lines.append(f'{inner_indent}"reference/nodes/index.md",')
-    for name in node_files:
-        lines.append(f'{inner_indent}"reference/nodes/{name}",')
+    for root in roots:
+        _append_node_entries(lines, root, children, inner_indent)
     lines.append(f"{indent}]}},")
     return "\n".join(lines)
 
 
-def update_zensical_content(content: str, node_files: list[str]) -> str:
-    nodes_block = build_nodes_toml_block(node_files)
+def _find_nodes_section_span(content: str) -> tuple[int, int] | None:
+    """Find the (start, end) span of `{ "Nodes" = [ ... ] },` handling nested brackets."""
+    m = NODES_START_PATTERN.search(content)
+    if not m:
+        return None
+    bracket_start = m.end() - 1
+    depth = 0
+    in_string = False
+    escaped = False
+    i = bracket_start
+    while i < len(content):
+        ch = content[i]
+        if escaped:
+            escaped = False
+        elif in_string:
+            if ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        else:
+            if ch == '"':
+                in_string = True
+            elif ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+                if depth == 0:
+                    end = i + 1
+                    rest = content[end:]
+                    tail_match = re.match(r"\s*\},?", rest)
+                    if not tail_match:
+                        return None
+                    return m.start(), end + tail_match.end()
+        i += 1
+    return None
 
-    if NODES_SECTION_PATTERN.search(content):
-        # Replace existing Nodes section
-        return NODES_SECTION_PATTERN.sub(nodes_block, content, count=1)
+
+def update_zensical_content(
+    content: str,
+    roots: list[str],
+    children: dict[str, list[str]],
+) -> str:
+    nodes_block = build_nodes_toml_block(roots, children)
+
+    span = _find_nodes_section_span(content)
+    if span is not None:
+        start, end = span
+        return content[:start] + nodes_block + content[end:]
 
     # Insert into Reference section if not present
     ref_match = REFERENCE_SECTION_PATTERN.search(content)
@@ -88,9 +169,10 @@ def main() -> int:
     zensical_path = root / "zensical.toml"
     nodes_dir = root / "docs" / "reference" / "nodes"
 
-    node_files = scan_node_files(nodes_dir)
+    roots, children = scan_node_hierarchy(nodes_dir)
+    node_count = sum(1 for _ in children)
     original_text = zensical_path.read_text(encoding="utf-8")
-    updated_text = update_zensical_content(original_text, node_files)
+    updated_text = update_zensical_content(original_text, roots, children)
 
     if args.check:
         if original_text != updated_text:
@@ -105,7 +187,7 @@ def main() -> int:
 
     if original_text != updated_text:
         zensical_path.write_text(updated_text, encoding="utf-8")
-        print(f"Updated {zensical_path.relative_to(root)} with {len(node_files)} node references.")
+        print(f"Updated {zensical_path.relative_to(root)} with {node_count} node references.")
     else:
         print(f"{zensical_path.relative_to(root)} is already up-to-date.")
 
