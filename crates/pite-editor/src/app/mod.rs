@@ -42,8 +42,21 @@ pub(crate) struct MenuSeparatorTracker<'a> {
     needs_separator: bool,
 }
 
+pub(crate) fn apply_menu_text_style(ui: &mut egui::Ui) {
+    let style = ui.style_mut();
+    style.text_styles.insert(
+        egui::TextStyle::Button,
+        egui::FontId::new(13.0, egui::FontFamily::Proportional),
+    );
+    style.text_styles.insert(
+        egui::TextStyle::Body,
+        egui::FontId::new(13.0, egui::FontFamily::Proportional),
+    );
+}
+
 impl<'a> MenuSeparatorTracker<'a> {
     pub fn new(ui: &'a mut egui::Ui) -> Self {
+        apply_menu_text_style(ui);
         Self {
             ui,
             has_previous_items: false,
@@ -884,6 +897,7 @@ impl eframe::App for EditorApp {
             // row get zero space and vanish.
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("Scene", |ui| {
+                    apply_menu_text_style(ui);
                     if ui.button("New Scene  Ctrl+N").clicked() {
                         self.new_scene_via_dialog();
                         ui.close();
@@ -896,6 +910,7 @@ impl eframe::App for EditorApp {
                         ui.add_enabled(false, egui::Button::new("Open Recent"));
                     } else {
                         ui.menu_button("Open Recent", |ui| {
+                            apply_menu_text_style(ui);
                             let recent = self.recent.clone();
                             for path in &recent {
                                 if ui.button(path.display().to_string()).clicked() {
@@ -935,6 +950,7 @@ impl eframe::App for EditorApp {
                     }
                 });
                 ui.menu_button("Edit", |ui| {
+                    apply_menu_text_style(ui);
                     let undo_label = match self.undo_history.undo_label() {
                         Some(l) => format!("Undo {l}  Ctrl+Z"),
                         None => "Undo  Ctrl+Z".to_string(),
@@ -959,6 +975,7 @@ impl eframe::App for EditorApp {
                     }
                 });
                 ui.menu_button("Project", |ui| {
+                    apply_menu_text_style(ui);
                     if ui.button("Project Settings…").clicked() {
                         self.open_settings();
                         ui.close();
@@ -968,6 +985,7 @@ impl eframe::App for EditorApp {
                 if !menu_actions.is_empty() {
                     let mut clicked_action: Option<(String, String)> = None;
                     ui.menu_button("Plugins", |ui| {
+                        apply_menu_text_style(ui);
                         for (plugin_id, label) in &menu_actions {
                             if ui.button(label).clicked() {
                                 clicked_action = Some((plugin_id.clone(), label.clone()));
@@ -984,6 +1002,7 @@ impl eframe::App for EditorApp {
                     }
                 }
                 ui.menu_button("Help", |ui| {
+                    apply_menu_text_style(ui);
                     if ui.button("Repository").clicked() {
                         ctx.open_url(egui::OpenUrl::new_tab("https://github.com/piteengine/pite"));
                     }
