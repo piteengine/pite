@@ -247,7 +247,9 @@ impl EditorApp {
 
         let mut scenes = Vec::new();
         for file in self.asset_files() {
-            if file.extension().and_then(|e| e.to_str()) == Some("ptscn") {
+            if file.extension().and_then(|e| e.to_str()) == Some("ptscn")
+                && !is_same_scene_path(&file, &self.scene_path)
+            {
                 if let Ok(rel) = file.strip_prefix(&root) {
                     scenes.push(rel.to_string_lossy().replace('\\', "/"));
                 }
@@ -262,7 +264,7 @@ impl EditorApp {
             .resizable(true)
             .show(ctx, |ui| {
                 if scenes.is_empty() {
-                    ui.label("No .ptscn scene files found in project.");
+                    ui.label("No other .ptscn scene files found in project.");
                 } else {
                     egui::ScrollArea::vertical()
                         .max_height(260.0)
@@ -295,6 +297,10 @@ impl EditorApp {
                                 if resp.double_clicked() || resp.clicked() {
                                     let fs_path =
                                         root.join(sc.replace('/', std::path::MAIN_SEPARATOR_STR));
+                                    if is_same_scene_path(&fs_path, &self.scene_path) {
+                                        self.log("Cannot instantiate the current scene in itself.");
+                                        continue;
+                                    }
                                     let parent = modal
                                         .parent
                                         .clone()
@@ -335,6 +341,16 @@ impl EditorApp {
         if close {
             self.instance_modal = None;
         }
+    }
+}
+
+pub(in crate::app) fn is_same_scene_path(a: &std::path::Path, b: &std::path::Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => false,
     }
 }
 
