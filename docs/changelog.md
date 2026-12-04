@@ -4,6 +4,9 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Add Node Dialog Abstract Hierarchy**:
+    - Updated the editor's **Create New Node** tree to display abstract base node types (`Control`, `Container`, `CollisionObject2D`, `PhysicsBody2D`, etc.) in their inheritance positions for clearer organization, while pruning empty abstract branches.
+    - Kept abstract entries non-instantiable (selectable to inspect their description, with **Create**, double-click, `Enter`, and `ops::add_node_with_schemas` guarded against instantiation), made branches collapsible (defaulting to collapsed under level 3), and updated search so matching an abstract parent reveals its concrete descendants.
 - **Audio Mixing & Buses**:
     - Added dynamic named audio buses (all routing through `"master"`) in `pite-audio` and `pite-script`: `pite.play(path, volume=1.0, bus="master")`, `pite.set_bus_volume(bus, volume)`, `pite.bus_volume(bus)`, `pite.set_bus_muted(bus, muted)`, `pite.is_bus_muted(bus)`, and `pite.stop_bus(bus)`.
 - **Scene Switching API (`pite.change_scene()`, `pite.reload_scene()`)**:

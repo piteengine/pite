@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use pite_core::{NodeId, NodeSchema, SchemaRegistry};
 
@@ -24,6 +24,7 @@ pub struct AddNodeModal {
     pub selected_type: String,
     pub name: String,
     pub search: String,
+    pub expanded: HashSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -40,65 +41,83 @@ pub struct InstanceSceneModal {
 pub struct NodeTypeInfo {
     pub type_name: String,
     pub description: String,
+    pub abstract_class: bool,
     pub children: Vec<NodeTypeInfo>,
 }
 
-/// Add-node tree derived from a [`SchemaRegistry`]: every concrete type sits
-/// under its nearest **non-abstract** ancestor. Abstract bases flatten out, so
-/// plugin nodes inheriting `Control` or `Node2D` appear directly in the tree.
+/// Add-node tree derived from a [`SchemaRegistry`]: includes both concrete
+/// and abstract node types along their `inherits` chain, pruning abstract
+/// branches that have no concrete descendants.
 pub fn build_node_hierarchy_from(schemas: &SchemaRegistry) -> Vec<NodeTypeInfo> {
     let mut by_parent: HashMap<&str, Vec<&NodeSchema>> = HashMap::new();
     let mut roots: Vec<&NodeSchema> = Vec::new();
     for schema in schemas.iter() {
-        if schema.abstract_class {
-            continue;
-        }
-        match nearest_visible_ancestor(schemas, schema.type_name.as_ref()) {
+        match schema
+            .inherits
+            .as_deref()
+            .filter(|p| schemas.get(p).is_some())
+        {
             Some(parent) => by_parent.entry(parent).or_default().push(schema),
             None => roots.push(schema),
         }
     }
     roots
         .into_iter()
-        .map(|schema| build_branch(schema, &by_parent))
+        .filter_map(|schema| build_branch(schema, &by_parent))
         .collect()
 }
 
-fn build_branch(schema: &NodeSchema, by_parent: &HashMap<&str, Vec<&NodeSchema>>) -> NodeTypeInfo {
-    let children = by_parent
+fn build_branch(
+    schema: &NodeSchema,
+    by_parent: &HashMap<&str, Vec<&NodeSchema>>,
+) -> Option<NodeTypeInfo> {
+    let children: Vec<NodeTypeInfo> = by_parent
         .get(schema.type_name.as_ref())
-        .map(|kids| kids.iter().map(|s| build_branch(s, by_parent)).collect())
+        .map(|kids| {
+            kids.iter()
+                .filter_map(|s| build_branch(s, by_parent))
+                .collect()
+        })
         .unwrap_or_default();
-    NodeTypeInfo {
+    if schema.abstract_class && children.is_empty() {
+        return None;
+    }
+    Some(NodeTypeInfo {
         type_name: schema.type_name.to_string(),
         description: schema.description.to_string(),
+        abstract_class: schema.abstract_class,
         children,
-    }
+    })
 }
 
-/// Walk `inherits` until a non-abstract ancestor; `None` for the root.
-fn nearest_visible_ancestor<'a>(
-    schemas: &'a SchemaRegistry,
-    type_name: &'a str,
-) -> Option<&'a str> {
-    let mut current = schemas.get(type_name)?.inherits.as_deref();
-    while let Some(name) = current {
-        let schema = schemas.get(name)?;
-        if !schema.abstract_class {
-            return Some(schema.type_name.as_ref());
-        }
-        current = schema.inherits.as_deref();
-    }
-    None
+pub(super) fn node_type_self_matches(info: &NodeTypeInfo, query: &str) -> bool {
+    info.type_name.to_lowercase().contains(query) || info.description.to_lowercase().contains(query)
 }
 
 pub(super) fn node_type_matches_search(info: &NodeTypeInfo, query: &str) -> bool {
-    if info.type_name.to_lowercase().contains(query)
-        || info.description.to_lowercase().contains(query)
-    {
-        return true;
+    node_type_self_matches(info, query)
+        || info
+            .children
+            .iter()
+            .any(|child| node_type_matches_search(child, query))
+}
+
+/// Returns the set of node type names that start expanded in the Add Node
+/// tree: levels 1 and 2 (`depth < 2`) are expanded, so anything under level 3
+/// starts collapsed.
+pub fn default_expanded_node_types(hierarchy: &[NodeTypeInfo]) -> HashSet<String> {
+    fn collect(items: &[NodeTypeInfo], depth: usize, out: &mut HashSet<String>) {
+        if depth >= 2 {
+            return;
+        }
+        for item in items {
+            if !item.children.is_empty() {
+                out.insert(item.type_name.clone());
+                collect(&item.children, depth + 1, out);
+            }
+        }
     }
-    info.children
-        .iter()
-        .any(|child| node_type_matches_search(child, query))
+    let mut out = HashSet::new();
+    collect(hierarchy, 0, &mut out);
+    out
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -9,7 +10,9 @@ use crate::icons::{self, Icon};
 use crate::ops;
 
 use super::super::EditorApp;
-use super::node_types::{build_node_hierarchy_from, node_type_matches_search, NodeTypeInfo};
+use super::node_types::{
+    build_node_hierarchy_from, node_type_matches_search, node_type_self_matches, NodeTypeInfo,
+};
 
 impl EditorApp {
     pub(in crate::app) fn show_node_modals(&mut self, ctx: &egui::Context) {
@@ -52,6 +55,9 @@ impl EditorApp {
                 let schemas = self.session.schemas().clone();
                 let hierarchy = build_node_hierarchy_from(&schemas);
                 let search_lower = modal.search.to_lowercase();
+                let selected_is_abstract = schemas
+                    .get(&modal.selected_type)
+                    .is_some_and(|s| s.abstract_class);
                 let tree_height = ui.available_height() - 140.0;
                 egui::ScrollArea::vertical()
                     .max_height(tree_height)
@@ -61,6 +67,8 @@ impl EditorApp {
                             &schemas,
                             &hierarchy,
                             &search_lower,
+                            false,
+                            &mut modal.expanded,
                             &mut modal.selected_type,
                             &mut modal.name,
                             &mut create,
@@ -84,6 +92,9 @@ impl EditorApp {
                         ui.horizontal(|ui| {
                             ui.label(egui::RichText::new(icon.as_str()).color(color).size(16.0));
                             ui.label(egui::RichText::new(&modal.selected_type).strong());
+                            if selected_is_abstract {
+                                ui.label(egui::RichText::new("(abstract)").weak().size(11.0));
+                            }
                         });
                         ui.label(egui::RichText::new(desc).weak().size(12.0));
                     });
@@ -93,15 +104,24 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.label("Node Name:");
                     let resp = ui.text_edit_singleline(&mut modal.name);
-                    if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    if !selected_is_abstract
+                        && resp.lost_focus()
+                        && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    {
                         create = true;
                     }
                 });
 
                 ui.add_space(6.0);
 
+                let can_create = !selected_is_abstract
+                    && !modal.selected_type.is_empty()
+                    && !modal.name.trim().is_empty();
                 ui.horizontal(|ui| {
-                    if ui.button("Create").clicked() {
+                    if ui
+                        .add_enabled(can_create, egui::Button::new("Create"))
+                        .clicked()
+                    {
                         create = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -114,7 +134,16 @@ impl EditorApp {
             close = true;
         }
 
-        if create && !modal.selected_type.is_empty() && !modal.name.is_empty() {
+        let selected_is_abstract = self
+            .session
+            .schemas()
+            .get(&modal.selected_type)
+            .is_some_and(|s| s.abstract_class);
+        if create
+            && !selected_is_abstract
+            && !modal.selected_type.is_empty()
+            && !modal.name.is_empty()
+        {
             let parent = modal
                 .parent
                 .clone()
@@ -309,22 +338,33 @@ impl EditorApp {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_node_hierarchy(
     ui: &mut egui::Ui,
     schemas: &pite_core::SchemaRegistry,
     items: &[NodeTypeInfo],
     search: &str,
+    parent_matched: bool,
+    expanded: &mut HashSet<String>,
     selected_type: &mut String,
     name: &mut String,
     create: &mut bool,
 ) {
     for item in items {
-        if !search.is_empty() && !node_type_matches_search(item, search) {
+        let self_matches =
+            search.is_empty() || parent_matched || node_type_self_matches(item, search);
+        let any_matches = self_matches
+            || item
+                .children
+                .iter()
+                .any(|c| node_type_matches_search(c, search));
+        if !any_matches {
             continue;
         }
 
         let is_selected = *selected_type == item.type_name;
         let has_children = !item.children.is_empty();
+        let is_expanded = !search.is_empty() || expanded.contains(&item.type_name);
 
         let row_width = ui.available_width();
         let (rect, resp) =
@@ -339,39 +379,79 @@ fn render_node_hierarchy(
         }
 
         let p = ui.painter();
+        if has_children {
+            let caret_icon = if is_expanded {
+                Icon::CaretDown
+            } else {
+                Icon::CaretRight
+            };
+            let caret_rect = egui::Rect::from_min_size(
+                egui::Pos2::new(rect.left() + 2.0, rect.center().y - 6.0),
+                egui::vec2(12.0, 12.0),
+            );
+            icons::draw_icon(p, caret_rect, caret_icon, crate::theme::FAINT);
+        }
+
         let icon = icons::node_type_icon_in(schemas, &item.type_name);
         let color = icons::node_type_color_in(schemas, &item.type_name);
         let icon_rect = egui::Rect::from_min_size(
-            egui::Pos2::new(rect.left() + 4.0, rect.center().y - 8.0),
+            egui::Pos2::new(rect.left() + 16.0, rect.center().y - 8.0),
             egui::vec2(16.0, 16.0),
         );
         icons::draw_icon(p, icon_rect, icon, color);
 
         p.text(
-            egui::Pos2::new(rect.left() + 24.0, rect.center().y),
+            egui::Pos2::new(rect.left() + 36.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
             &item.type_name,
             egui::FontId::new(13.0, egui::FontFamily::Proportional),
             crate::theme::TEXT,
         );
 
+        let mut toggled = false;
         if resp.clicked() {
-            *selected_type = item.type_name.clone();
-            *name = item.type_name.clone();
+            let on_caret = has_children
+                && resp
+                    .interact_pointer_pos()
+                    .is_some_and(|pos| pos.x < rect.left() + 16.0);
+            if on_caret {
+                toggled = true;
+            } else {
+                *selected_type = item.type_name.clone();
+                if !item.abstract_class {
+                    *name = item.type_name.clone();
+                }
+            }
         }
         if resp.double_clicked() {
-            *selected_type = item.type_name.clone();
-            *name = item.type_name.clone();
-            *create = true;
+            if item.abstract_class {
+                if has_children {
+                    toggled = true;
+                }
+            } else {
+                *selected_type = item.type_name.clone();
+                *name = item.type_name.clone();
+                *create = true;
+            }
         }
 
-        if has_children {
+        if toggled && search.is_empty() {
+            if expanded.contains(&item.type_name) {
+                expanded.remove(&item.type_name);
+            } else {
+                expanded.insert(item.type_name.clone());
+            }
+        }
+
+        if has_children && is_expanded {
             ui.indent(&item.type_name, |ui| {
                 render_node_hierarchy(
                     ui,
                     schemas,
                     &item.children,
                     search,
+                    self_matches,
+                    expanded,
                     selected_type,
                     name,
                     create,

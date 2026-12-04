@@ -3,7 +3,7 @@ mod modals;
 mod node_types;
 
 #[cfg(test)]
-pub(super) use node_types::build_node_hierarchy_from;
+pub(super) use node_types::{build_node_hierarchy_from, default_expanded_node_types};
 pub(super) use node_types::{
     AddNodeModal, DropZone, InstanceSceneModal, NodeDndPayload, RenameNodeModal,
 };
@@ -76,11 +76,13 @@ impl EditorApp {
     }
 
     pub(super) fn open_add_node_modal(&mut self, parent: Option<NodeId>) {
+        let hierarchy = node_types::build_node_hierarchy_from(self.session.schemas());
         self.add_node_modal = Some(AddNodeModal {
             parent,
             selected_type: "Node2D".to_string(),
             name: "Node2D".to_string(),
             search: String::new(),
+            expanded: node_types::default_expanded_node_types(&hierarchy),
         });
     }
 

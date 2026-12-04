@@ -677,7 +677,8 @@ fn dynamic_schema_appears_in_node_hierarchy_and_inherits_icons() {
         })
         .unwrap();
 
-    // `Control` is abstract and inherits `Node2D`, so `DialogueBox` flattens under `Node2D`.
+    // `Control` is abstract and inherits `Node2D`, so `Control` appears under `Node2D`
+    // and `DialogueBox` appears under `Control`.
     let hierarchy = super::tree::build_node_hierarchy_from(&schemas);
     let node_branch = hierarchy
         .iter()
@@ -688,12 +689,18 @@ fn dynamic_schema_appears_in_node_hierarchy_and_inherits_icons() {
         .iter()
         .find(|n| n.type_name == "Node2D")
         .expect("Node2D must exist under Node");
+    let control_branch = node2d_branch
+        .children
+        .iter()
+        .find(|c| c.type_name == "Control")
+        .expect("abstract Control should appear under Node2D");
+    assert!(control_branch.abstract_class);
     assert!(
-        node2d_branch
+        control_branch
             .children
             .iter()
-            .any(|c| c.type_name == "DialogueBox"),
-        "DialogueBox should appear under nearest non-abstract ancestor Node2D"
+            .any(|c| c.type_name == "DialogueBox" && !c.abstract_class),
+        "DialogueBox should appear under Control"
     );
 
     // Inherits Control's icon and UI green color.
@@ -705,6 +712,74 @@ fn dynamic_schema_appears_in_node_hierarchy_and_inherits_icons() {
         icons::node_type_color_in(&schemas, "DialogueBox"),
         icons::node_type_color_in(&schemas, "Control")
     );
+}
+
+#[test]
+fn abstract_branches_with_no_concrete_descendants_are_pruned_and_cannot_be_added() {
+    use std::borrow::Cow;
+
+    let mut schemas = pite_core::SchemaRegistry::new();
+    schemas
+        .register(pite_core::NodeSchema {
+            type_name: Cow::Borrowed("EmptyAbstractBase"),
+            description: Cow::Borrowed("Abstract base with no concrete children"),
+            inherits: Some(Cow::Borrowed("Node2D")),
+            props: Vec::new(),
+            signals: Vec::new(),
+            abstract_class: true,
+            plugin_id: Some("test".to_string()),
+        })
+        .unwrap();
+
+    let hierarchy = super::tree::build_node_hierarchy_from(&schemas);
+    let node2d = hierarchy
+        .iter()
+        .find(|n| n.type_name == "Node")
+        .unwrap()
+        .children
+        .iter()
+        .find(|n| n.type_name == "Node2D")
+        .unwrap();
+    assert!(
+        !node2d
+            .children
+            .iter()
+            .any(|c| c.type_name == "EmptyAbstractBase"),
+        "abstract branch with no concrete descendants should be pruned"
+    );
+
+    // Built-in abstract hierarchy (e.g., CollisionObject2D -> PhysicsBody2D -> RigidBody2D) is preserved.
+    let col_obj = node2d
+        .children
+        .iter()
+        .find(|c| c.type_name == "CollisionObject2D")
+        .expect("CollisionObject2D should appear under Node2D");
+    assert!(col_obj.abstract_class);
+    let phys_body = col_obj
+        .children
+        .iter()
+        .find(|c| c.type_name == "PhysicsBody2D")
+        .expect("PhysicsBody2D should appear under CollisionObject2D");
+    assert!(phys_body.abstract_class);
+    assert!(phys_body
+        .children
+        .iter()
+        .any(|c| c.type_name == "RigidBody2D" && !c.abstract_class));
+
+    // Backend safeguard rejects abstract types.
+    let mut tree = pite_core::NodeTree::new();
+    let err = crate::ops::add_node_with_schemas(&mut tree, None, "Control", "MyControl", &schemas)
+        .expect_err("adding an abstract node type must fail");
+    assert!(err.to_string().contains("abstract"));
+
+    // Default expansion expands levels 1 and 2 (`Node`, `Node2D`) and collapses level 3+ (`Control`, `Container`, `CollisionObject2D`, `PhysicsBody2D`).
+    let expanded = super::tree::default_expanded_node_types(&hierarchy);
+    assert!(expanded.contains("Node"));
+    assert!(expanded.contains("Node2D"));
+    assert!(!expanded.contains("Control"));
+    assert!(!expanded.contains("Container"));
+    assert!(!expanded.contains("CollisionObject2D"));
+    assert!(!expanded.contains("PhysicsBody2D"));
 }
 
 #[test]

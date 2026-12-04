@@ -59,6 +59,9 @@ pub fn add_node_with_schemas(
     name: &str,
     schemas: &SchemaRegistry,
 ) -> Result<NodeId> {
+    if schemas.get(type_name).is_some_and(|s| s.abstract_class) {
+        anyhow::bail!("cannot instantiate abstract node type `{type_name}`");
+    }
     let registry = schemas.to_node_type_registry();
     let slug = slugify(name);
     let mut candidate = slug.clone();
