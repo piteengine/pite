@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 
 use super::viewport::{
-    apply_gizmo_drag, fit_view, snap_value, viewport_cursor, viewport_frame_rect, zoom_viewport_at,
-    GizmoAxis, VIEWPORT_MAX_ZOOM, VIEWPORT_MIN_ZOOM,
+    apply_gizmo_drag, apply_resize_drag, apply_rotate_drag, fit_view, snap_value, viewport_cursor,
+    viewport_frame_rect, zoom_viewport_at, GizmoAxis, ResizeHandle, VIEWPORT_MAX_ZOOM,
+    VIEWPORT_MIN_ZOOM,
 };
 use super::*;
 
@@ -181,6 +182,48 @@ fn gizmo_drag_constraints_and_grid_snap_work() {
         ),
         (13.0, 48.0)
     );
+}
+
+#[test]
+fn rotate_and_resize_drag_helpers_snap_and_keep_aspect() {
+    // 10° drag snaps to 15° when snap_15_deg is true
+    let r = apply_rotate_drag(
+        0.0,
+        (0.0, 0.0),
+        (10.0, 0.0),
+        (
+            10.0 * 10.0_f64.to_radians().cos(),
+            10.0 * 10.0_f64.to_radians().sin(),
+        ),
+        true,
+    );
+    assert!((r - 15.0_f64.to_radians()).abs() < 1e-6);
+
+    // BottomRight resize keeping 2:1 aspect ratio
+    let (pos, sz) = apply_resize_drag(
+        (10.0, 20.0),
+        (100.0, 50.0),
+        (110.0, 70.0),
+        (160.0, 120.0),
+        ResizeHandle::BottomRight,
+        true,
+        None,
+    );
+    assert_eq!(pos, (10.0, 20.0));
+    assert_eq!(sz, (150.0, 75.0));
+
+    // TopLeft resize shifts position and shrinks size
+    let (pos, sz) = apply_resize_drag(
+        (10.0, 20.0),
+        (100.0, 50.0),
+        (10.0, 20.0),
+        (30.0, 30.0),
+        ResizeHandle::TopLeft,
+        false,
+        None,
+    );
+    assert_eq!(pos, (30.0, 30.0));
+    assert_eq!(sz, (80.0, 40.0));
 }
 
 #[test]

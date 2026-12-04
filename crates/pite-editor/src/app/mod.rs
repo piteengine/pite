@@ -233,6 +233,8 @@ pub struct EditorApp {
     pub(super) gizmo_snap_enabled: bool,
     pub(super) gizmo_snap_step: f64,
     pub(super) gizmo_drag: Option<viewport::GizmoDragState>,
+    pub(super) viewport_tool: viewport::ViewportTool,
+    pub(super) viewport_pick_menu: Option<(egui::Pos2, Vec<(String, String)>)>,
 }
 
 impl EditorApp {
@@ -340,6 +342,8 @@ impl EditorApp {
             gizmo_snap_enabled: false,
             gizmo_snap_step: 16.0,
             gizmo_drag: None,
+            viewport_tool: viewport::ViewportTool::Select,
+            viewport_pick_menu: None,
         };
         let plugin_errs = app.session.plugin_errors.clone();
         for err in plugin_errs {

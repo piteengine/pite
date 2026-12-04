@@ -81,6 +81,16 @@ pub(crate) fn viewport_cursor(
     Some((x, y))
 }
 
+/// Active viewport edit mode (Godot-style).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ViewportTool {
+    #[default]
+    Select,
+    Move,
+    Rotate,
+    Resize,
+}
+
 /// Active drag axis for the viewport transform gizmo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GizmoAxis {
@@ -89,13 +99,45 @@ pub(crate) enum GizmoAxis {
     Y,
 }
 
+/// Which of the 8 bounding-box handles (or axis resize) is being dragged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ResizeHandle {
+    TopLeft,
+    Top,
+    TopRight,
+    Right,
+    BottomRight,
+    Bottom,
+    BottomLeft,
+    Left,
+}
+
+/// Active transform gizmo drag payload.
+#[derive(Clone, Debug)]
+pub(crate) enum GizmoKind {
+    Move {
+        axis: GizmoAxis,
+        start_world: (f64, f64),
+        start_local_pos: (f64, f64),
+    },
+    Rotate {
+        center_world: (f64, f64),
+        start_world: (f64, f64),
+        start_rotation: f64,
+    },
+    Resize {
+        handle: ResizeHandle,
+        start_world: (f64, f64),
+        start_local_pos: (f64, f64),
+        start_size: (f64, f64),
+    },
+}
+
 /// Active transform gizmo drag state.
 #[derive(Clone, Debug)]
 pub(crate) struct GizmoDragState {
     pub(crate) node_id: pite_core::NodeId,
-    pub(crate) axis: GizmoAxis,
-    pub(crate) start_world: (f64, f64),
-    pub(crate) start_local_pos: (f64, f64),
+    pub(crate) kind: GizmoKind,
 }
 
 /// Snap `value` to the nearest multiple of `step` when `step > 0.0`.
@@ -134,6 +176,91 @@ pub(crate) fn apply_gizmo_drag(
         }
     }
     (nx, ny)
+}
+
+/// Compute the new `rotation` (radians) for a rotate drag.
+pub(crate) fn apply_rotate_drag(
+    start_rotation: f64,
+    center_world: (f64, f64),
+    start_world: (f64, f64),
+    cur_world: (f64, f64),
+    snap_15_deg: bool,
+) -> f64 {
+    let a0 = (start_world.1 - center_world.1).atan2(start_world.0 - center_world.0);
+    let a1 = (cur_world.1 - center_world.1).atan2(cur_world.0 - center_world.0);
+    let mut rot = start_rotation + (a1 - a0);
+    if snap_15_deg {
+        rot = snap_value(rot, 15.0_f64.to_radians());
+    }
+    rot
+}
+
+/// Compute `(new_pos, new_size)` for a bounding-box handle or resize drag.
+pub(crate) fn apply_resize_drag(
+    start_pos: (f64, f64),
+    start_size: (f64, f64),
+    start_world: (f64, f64),
+    cur_world: (f64, f64),
+    handle: ResizeHandle,
+    keep_aspect: bool,
+    snap: Option<f64>,
+) -> ((f64, f64), (f64, f64)) {
+    let mut dx = cur_world.0 - start_world.0;
+    let mut dy = cur_world.1 - start_world.1;
+    if let Some(step) = snap {
+        dx = snap_value(dx, step);
+        dy = snap_value(dy, step);
+    }
+
+    let (moves_left, moves_right) = match handle {
+        ResizeHandle::TopLeft | ResizeHandle::Left | ResizeHandle::BottomLeft => (true, false),
+        ResizeHandle::TopRight | ResizeHandle::Right | ResizeHandle::BottomRight => (false, true),
+        ResizeHandle::Top | ResizeHandle::Bottom => (false, false),
+    };
+    let (moves_top, moves_bottom) = match handle {
+        ResizeHandle::TopLeft | ResizeHandle::Top | ResizeHandle::TopRight => (true, false),
+        ResizeHandle::BottomLeft | ResizeHandle::Bottom | ResizeHandle::BottomRight => {
+            (false, true)
+        }
+        ResizeHandle::Left | ResizeHandle::Right => (false, false),
+    };
+
+    let mut nx = start_pos.0;
+    let mut ny = start_pos.1;
+    let mut nw = start_size.0;
+    let mut nh = start_size.1;
+
+    if moves_left {
+        let clamped_dx = dx.min(start_size.0 - 1.0);
+        nx += clamped_dx;
+        nw -= clamped_dx;
+    } else if moves_right {
+        nw = (start_size.0 + dx).max(1.0);
+    }
+
+    if moves_top {
+        let clamped_dy = dy.min(start_size.1 - 1.0);
+        ny += clamped_dy;
+        nh -= clamped_dy;
+    } else if moves_bottom {
+        nh = (start_size.1 + dy).max(1.0);
+    }
+
+    if keep_aspect && start_size.0 > 0.0 && start_size.1 > 0.0 {
+        let aspect = start_size.0 / start_size.1;
+        if moves_left || moves_right {
+            let target_h = (nw / aspect).max(1.0);
+            if moves_top {
+                ny += nh - target_h;
+            }
+            nh = target_h;
+        } else if moves_top || moves_bottom {
+            let target_w = (nh * aspect).max(1.0);
+            nw = target_w;
+        }
+    }
+
+    ((nx, ny), (nw.max(1.0), nh.max(1.0)))
 }
 
 /// Minimum and maximum editor viewport zoom multipliers.
@@ -445,16 +572,18 @@ impl EditorApp {
             let consumed = self.handle_plugin_viewport_pointer(ui, view_rect, (view_w, view_h));
             if !consumed {
                 self.handle_tilemap_viewport(ui, &painter, view_rect, (view_w, view_h));
-                self.handle_transform_gizmo(ui, &painter, view_rect, (view_w, view_h));
+                self.handle_transform_gizmo(ui, &outer, &painter, view_rect, (view_w, view_h));
             }
             draw_collision_overlays(&self.session, &painter, view_rect, (view_w, view_h));
             let snapshot = self.editor_snapshot();
             let (errors, actions) = self.editor_plugins.draw_viewport_overlays(ui, snapshot);
             self.apply_plugin_feedback(errors, actions);
             self.draw_viewport_hud(ui, outer.rect);
-            self.draw_gizmo_snap_hud(ui, outer.rect);
+            self.draw_viewport_toolbar(ui, outer.rect, outer.hovered());
+            self.draw_viewport_pick_menu(ui);
         } else {
             self.gizmo_drag = None;
+            self.viewport_pick_menu = None;
         }
     }
 
@@ -546,11 +675,27 @@ impl EditorApp {
         );
     }
 
-    /// Show a compact snap-to-grid toggle in the top-left of the viewport.
-    fn draw_gizmo_snap_hud(&mut self, ui: &mut egui::Ui, outer_rect: egui::Rect) {
+    /// Show the Godot-style edit mode toolbar (Select / Move / Rotate / Resize) and snap toggle.
+    fn draw_viewport_toolbar(&mut self, ui: &mut egui::Ui, outer_rect: egui::Rect, hovered: bool) {
+        if hovered && !ui.ctx().egui_wants_keyboard_input() {
+            ui.input(|i| {
+                if !i.modifiers.any() {
+                    if i.key_pressed(egui::Key::Q) {
+                        self.viewport_tool = ViewportTool::Select;
+                    } else if i.key_pressed(egui::Key::W) {
+                        self.viewport_tool = ViewportTool::Move;
+                    } else if i.key_pressed(egui::Key::E) {
+                        self.viewport_tool = ViewportTool::Rotate;
+                    } else if i.key_pressed(egui::Key::S) {
+                        self.viewport_tool = ViewportTool::Resize;
+                    }
+                }
+            });
+        }
+
         let hud_rect = egui::Rect::from_min_size(
             egui::pos2(outer_rect.left() + 8.0, outer_rect.top() + 8.0),
-            egui::vec2(108.0, 24.0),
+            egui::vec2(220.0, 24.0),
         );
         ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
             egui::Frame::NONE
@@ -559,100 +704,133 @@ impl EditorApp {
                 .corner_radius(4.0)
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
-                    let label = if self.gizmo_snap_enabled {
-                        format!("Snap: {}px", self.gizmo_snap_step as i32)
-                    } else {
-                        "Snap: Off".to_string()
-                    };
-                    let color = if self.gizmo_snap_enabled {
-                        crate::theme::ACCENT
-                    } else {
-                        crate::theme::FAINT
-                    };
-                    if ui
-                        .add(
-                            egui::Button::new(egui::RichText::new(label).small().color(color))
-                                .frame(false),
-                        )
-                        .on_hover_text(
-                            "Toggle grid snap for viewport gizmo (or hold Ctrl while dragging)",
-                        )
-                        .clicked()
-                    {
-                        self.gizmo_snap_enabled = !self.gizmo_snap_enabled;
-                    }
+                    ui.horizontal_centered(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        let tools = [
+                            (
+                                ViewportTool::Select,
+                                egui_phosphor::regular::CURSOR,
+                                "Select Mode (Q)\nCtrl: Rotate • Alt: Move • Ctrl+Alt: Resize",
+                            ),
+                            (
+                                ViewportTool::Move,
+                                egui_phosphor::regular::ARROWS_OUT_CARDINAL,
+                                "Move Mode (W)\nShift: Lock to single axis",
+                            ),
+                            (
+                                ViewportTool::Rotate,
+                                egui_phosphor::regular::ARROW_CLOCKWISE,
+                                "Rotate Mode (E)\nShift: Snap to 15° steps",
+                            ),
+                            (
+                                ViewportTool::Resize,
+                                egui_phosphor::regular::ARROWS_OUT,
+                                "Resize Mode (S)\nShift: Keep aspect ratio",
+                            ),
+                        ];
+                        for (tool, icon, tip) in tools {
+                            let active = self.viewport_tool == tool;
+                            let col = if active {
+                                crate::theme::ACCENT
+                            } else {
+                                crate::theme::TEXT
+                            };
+                            let btn =
+                                egui::Button::new(egui::RichText::new(icon).size(12.0).color(col))
+                                    .frame(false)
+                                    .min_size(egui::vec2(18.0, 18.0));
+                            if ui.add(btn).on_hover_text(tip).clicked() {
+                                self.viewport_tool = tool;
+                            }
+                        }
+                        ui.separator();
+                        let label = if self.gizmo_snap_enabled {
+                            format!("Snap: {}px", self.gizmo_snap_step as i32)
+                        } else {
+                            "Snap: Off".to_string()
+                        };
+                        let color = if self.gizmo_snap_enabled {
+                            crate::theme::ACCENT
+                        } else {
+                            crate::theme::FAINT
+                        };
+                        if ui
+                            .add(
+                                egui::Button::new(egui::RichText::new(label).small().color(color))
+                                    .frame(false),
+                            )
+                            .on_hover_text("Toggle grid snap for viewport gizmos")
+                            .clicked()
+                        {
+                            self.gizmo_snap_enabled = !self.gizmo_snap_enabled;
+                        }
+                    });
                 });
         });
     }
 
-    /// Draw and handle the interactive 2D move gizmo for the selected node.
+    /// Show the RMB node-picker menu in Select mode when multiple nodes overlap under cursor.
+    fn draw_viewport_pick_menu(&mut self, ui: &mut egui::Ui) {
+        let Some((pos, items)) = self.viewport_pick_menu.clone() else {
+            return;
+        };
+        let mut close = false;
+        let area_resp = egui::Area::new(ui.make_persistent_id("viewport_pick_menu"))
+            .fixed_pos(pos)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_min_width(140.0);
+                    for (id, label) in &items {
+                        let is_sel = self.selected.as_deref() == Some(id.as_str());
+                        if ui.selectable_label(is_sel, label).clicked() {
+                            self.selected = Some(id.clone());
+                            close = true;
+                        }
+                    }
+                });
+            });
+        if close
+            || (ui.input(|i| i.pointer.any_pressed()) && !area_resp.response.hovered())
+            || ui.input(|i| i.key_pressed(egui::Key::Escape))
+        {
+            self.viewport_pick_menu = None;
+        }
+    }
+
+    /// Draw and handle Godot-style viewport edit modes (Select / Move / Rotate / Resize).
     fn handle_transform_gizmo(
         &mut self,
         ui: &mut egui::Ui,
+        outer: &egui::Response,
         painter: &egui::Painter,
         view_rect: egui::Rect,
         view_size: (u32, u32),
     ) {
-        let Some(selected_id) = self.selected.clone() else {
-            self.gizmo_drag = None;
-            return;
-        };
-        let node_id = pite_core::NodeId::from(selected_id);
-        let node_info = self.session.host().with_tree(|t| {
-            let n = t.get(&node_id)?;
-            if n.type_name == "TileMap2D"
-                && (self.tilemap_selected_frame.is_some() || self.tilemap_eraser)
-            {
-                return None;
-            }
-            let local_pos = match n.props.get("position") {
-                Some(PropValue::Vec2(x, y)) => (*x, *y),
-                _ => return None,
-            };
-            let global_pos = pite_core::global_position(t, &node_id);
-            Some((local_pos, global_pos))
-        });
-        let Some((local_pos, global_pos)) = node_info else {
-            self.gizmo_drag = None;
-            return;
-        };
+        let (hover_pos, primary_pressed, primary_down, secondary_clicked, space_down, modifiers) =
+            ui.input(|i| {
+                (
+                    i.pointer.hover_pos(),
+                    i.pointer.primary_pressed(),
+                    i.pointer.primary_down(),
+                    i.pointer.secondary_clicked(),
+                    i.key_down(egui::Key::Space),
+                    i.modifiers,
+                )
+            });
 
         let ((cam_x, cam_y), _) = self.session.camera_view();
         let eff_zoom = self.session.effective_zoom();
         let (view_w, view_h) = view_size;
-        let (sx, sy) =
-            pite_render::world_to_screen(global_pos, (cam_x, cam_y), eff_zoom, (view_w, view_h));
-        let origin = egui::pos2(
-            view_rect.min.x + (sx / view_w.max(1) as f32) * view_rect.width(),
-            view_rect.min.y + (sy / view_h.max(1) as f32) * view_rect.height(),
-        );
 
-        const AXIS_LEN: f32 = 38.0;
-        const CENTER_R: f32 = 6.0;
-        let x_tip = origin + egui::vec2(AXIS_LEN, 0.0);
-        let y_tip = origin + egui::vec2(0.0, AXIS_LEN);
-
-        let (hover_pos, primary_pressed, primary_down, space_down, cmd_down) = ui.input(|i| {
-            (
-                i.pointer.hover_pos(),
-                i.pointer.primary_pressed(),
-                i.pointer.primary_down(),
-                i.key_down(egui::Key::Space),
-                i.modifiers.command,
+        let world_to_vp = |wp: (f64, f64)| -> egui::Pos2 {
+            let (sx, sy) =
+                pite_render::world_to_screen(wp, (cam_x, cam_y), eff_zoom, (view_w, view_h));
+            egui::pos2(
+                view_rect.min.x + (sx / view_w.max(1) as f32) * view_rect.width(),
+                view_rect.min.y + (sy / view_h.max(1) as f32) * view_rect.height(),
             )
-        });
-
-        let hit_axis = hover_pos.and_then(|p| {
-            if p.distance(origin) <= CENTER_R + 4.0 {
-                Some(GizmoAxis::Free)
-            } else if p.x >= origin.x && p.x <= x_tip.x + 8.0 && (p.y - origin.y).abs() <= 7.0 {
-                Some(GizmoAxis::X)
-            } else if p.y >= origin.y && p.y <= y_tip.y + 8.0 && (p.x - origin.x).abs() <= 7.0 {
-                Some(GizmoAxis::Y)
-            } else {
-                None
-            }
-        });
+        };
 
         let cursor_world = hover_pos.and_then(|cp| {
             let off = viewport_cursor(view_rect, view_size, cp)?;
@@ -665,72 +843,519 @@ impl EditorApp {
             Some((w.0 as f64, w.1 as f64))
         });
 
-        if !space_down && primary_pressed {
-            if let (Some(axis), Some(w)) = (hit_axis, cursor_world) {
-                self.gizmo_drag = Some(GizmoDragState {
-                    node_id: node_id.clone(),
-                    axis,
-                    start_world: w,
-                    start_local_pos: local_pos,
+        // Effective tool: in Select mode, Ctrl -> Rotate, Alt -> Move, Ctrl+Alt -> Resize.
+        let effective_tool =
+            if self.gizmo_drag.is_none() && self.viewport_tool == ViewportTool::Select {
+                match (modifiers.command, modifiers.alt) {
+                    (true, true) => ViewportTool::Resize,
+                    (true, false) => ViewportTool::Rotate,
+                    (false, true) => ViewportTool::Move,
+                    (false, false) => ViewportTool::Select,
+                }
+            } else {
+                self.viewport_tool
+            };
+
+        // Helper closure to compute world-space OBB `(center, size, rotation_rad, local_pos, has_size, in_container)`
+        type NodeBounds = ((f64, f64), (f64, f64), f64, (f64, f64), bool, bool);
+        let schemas = self.session.schemas().clone();
+        let node_bounds = |id: &pite_core::NodeId| -> Option<NodeBounds> {
+            let info = self.session.host().with_tree(|t| {
+                let n = t.get(id)?;
+                if n.type_name == "TileMap2D"
+                    && (self.tilemap_selected_frame.is_some() || self.tilemap_eraser)
+                {
+                    return None;
+                }
+                let local_pos = match n.props.get("position") {
+                    Some(PropValue::Vec2(x, y)) => (*x, *y),
+                    _ => return None,
+                };
+                let gp = pite_core::global_position(t, id);
+                let rot = match n.props.get("rotation") {
+                    Some(PropValue::Num(r)) => *r,
+                    _ => 0.0,
+                };
+                let size_prop = match n.props.get("size") {
+                    Some(PropValue::Vec2(w, h)) => Some((*w, *h)),
+                    _ => None,
+                };
+                let in_container = n
+                    .parent
+                    .as_ref()
+                    .and_then(|pid| t.get(pid))
+                    .is_some_and(|p| {
+                        schemas
+                            .inheritance_chain(&p.type_name)
+                            .contains(&"Container")
+                    });
+                let atlas_frame = if size_prop.is_none()
+                    && (n.type_name == "Sprite2D" || n.type_name == "AnimatedSprite2D")
+                {
+                    let atlas_res = match n.props.get("atlas") {
+                        Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
+                        _ => None,
+                    };
+                    let frame_name = match n.props.get("frame") {
+                        Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
+                        _ => None,
+                    };
+                    Some((atlas_res, frame_name))
+                } else {
+                    None
+                };
+                Some((gp, rot, local_pos, size_prop, in_container, atlas_frame))
+            })?;
+
+            let (gp, rot, local_pos, size_prop, in_container, atlas_frame) = info;
+            if let Some((w, h)) = size_prop {
+                Some((
+                    (gp.0 + w * 0.5, gp.1 + h * 0.5),
+                    (w, h),
+                    rot,
+                    local_pos,
+                    true,
+                    in_container,
+                ))
+            } else if let Some((Some(atlas_res), frame_opt)) = atlas_frame {
+                let mut sz = (32.0, 32.0);
+                if let Some(abs) = self.resolve_res(&atlas_res) {
+                    if let Ok(atlas) = pite_render::atlas::load_atlas(&abs) {
+                        let f = frame_opt
+                            .as_deref()
+                            .and_then(|k| atlas.frames.get(k))
+                            .or_else(|| atlas.frames.values().next());
+                        if let Some(fr) = f {
+                            sz = (fr.w as f64, fr.h as f64);
+                        }
+                    }
+                }
+                Some((gp, sz, rot, local_pos, false, in_container))
+            } else {
+                Some((gp, (24.0, 24.0), rot, local_pos, false, in_container))
+            }
+        };
+
+        let point_in_box =
+            |wp: (f64, f64), center: (f64, f64), size: (f64, f64), rot: f64| -> bool {
+                let dx = wp.0 - center.0;
+                let dy = wp.1 - center.1;
+                let (s, c) = (-rot).sin_cos();
+                let lx = dx * c - dy * s;
+                let ly = dx * s + dy * c;
+                lx.abs() <= size.0 * 0.5 && ly.abs() <= size.1 * 0.5
+            };
+
+        let box_corners_vp = |center: (f64, f64), size: (f64, f64), rot: f64| -> [egui::Pos2; 4] {
+            let hw = size.0 * 0.5;
+            let hh = size.1 * 0.5;
+            let (s, c) = rot.sin_cos();
+            let local = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)];
+            local.map(|(lx, ly)| {
+                let wx = center.0 + lx * c - ly * s;
+                let wy = center.1 + lx * s + ly * c;
+                world_to_vp((wx, wy))
+            })
+        };
+
+        // Handle RMB context menu in Select mode
+        let mut pending_pick_menu = None;
+        if effective_tool == ViewportTool::Select
+            && secondary_clicked
+            && outer.hovered()
+            && !space_down
+        {
+            if let (Some(cp), Some(cw)) = (hover_pos, cursor_world) {
+                let ids: Vec<(pite_core::NodeId, String)> = self.session.host().with_tree(|t| {
+                    t.iter()
+                        .map(|n| (n.id.clone(), format!("{} ({})", n.name, n.type_name)))
+                        .collect()
                 });
+                let mut hits = Vec::new();
+                for (id, label) in ids.into_iter().rev() {
+                    if let Some((center, size, rot, _, _, _)) = node_bounds(&id) {
+                        if point_in_box(cw, center, size, rot) {
+                            hits.push((id.to_string(), label));
+                        }
+                    }
+                }
+                if !hits.is_empty() {
+                    pending_pick_menu = Some((cp, hits));
+                }
             }
         }
 
+        let selected_id = self.selected.clone().map(pite_core::NodeId::from);
+        let selected_bounds = selected_id.as_ref().and_then(node_bounds);
+
+        // 8 resize handles in Select mode (only for Control nodes outside a Container)
+        let mut handle_positions: Vec<(ResizeHandle, egui::Pos2)> = Vec::new();
+        if let Some((center, size, rot, _, has_size, in_container)) = selected_bounds {
+            let corners = box_corners_vp(center, size, rot);
+            // Bounding box shared in all modes
+            painter.add(egui::Shape::closed_line(
+                corners.to_vec(),
+                egui::Stroke::new(1.5, crate::theme::ACCENT),
+            ));
+
+            if effective_tool == ViewportTool::Select && has_size && !in_container {
+                let mid =
+                    |a: egui::Pos2, b: egui::Pos2| egui::pos2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+                handle_positions = vec![
+                    (ResizeHandle::TopLeft, corners[0]),
+                    (ResizeHandle::Top, mid(corners[0], corners[1])),
+                    (ResizeHandle::TopRight, corners[1]),
+                    (ResizeHandle::Right, mid(corners[1], corners[2])),
+                    (ResizeHandle::BottomRight, corners[2]),
+                    (ResizeHandle::Bottom, mid(corners[2], corners[3])),
+                    (ResizeHandle::BottomLeft, corners[3]),
+                    (ResizeHandle::Left, mid(corners[3], corners[0])),
+                ];
+                for (_, hp) in &handle_positions {
+                    let hr = egui::Rect::from_center_size(*hp, egui::vec2(7.0, 7.0));
+                    painter.rect_filled(hr, 1.0, egui::Color32::WHITE);
+                    painter.rect_stroke(
+                        hr,
+                        1.0,
+                        egui::Stroke::new(1.0, crate::theme::ACCENT),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+            }
+        }
+
+        // Axis gizmos for Move (2 arrows, no free center) and Resize (2 square-tipped axes, Control only)
+        const AXIS_LEN: f32 = 42.0;
+        let show_move_gizmos = effective_tool == ViewportTool::Move && selected_bounds.is_some();
+        let show_resize_gizmos = effective_tool == ViewportTool::Resize
+            && selected_bounds.is_some_and(|(_, _, _, _, has_size, _)| has_size);
+
+        let origin = selected_bounds.map(|(c, _, _, _, _, _)| world_to_vp(c));
+        let hit_axis = if show_move_gizmos || show_resize_gizmos {
+            if let (Some(org), Some(p)) = (origin, hover_pos) {
+                let x_tip = org + egui::vec2(AXIS_LEN, 0.0);
+                let y_tip = org + egui::vec2(0.0, AXIS_LEN);
+                if p.x >= org.x && p.x <= x_tip.x + 8.0 && (p.y - org.y).abs() <= 7.0 {
+                    Some(GizmoAxis::X)
+                } else if p.y >= org.y && p.y <= y_tip.y + 8.0 && (p.x - org.x).abs() <= 7.0 {
+                    Some(GizmoAxis::Y)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        let hit_handle = if effective_tool == ViewportTool::Select {
+            hover_pos.and_then(|p| {
+                handle_positions
+                    .iter()
+                    .find(|(_, hp)| p.distance(*hp) <= 6.0)
+                    .map(|(h, _)| *h)
+            })
+        } else {
+            None
+        };
+
+        // Start drag on primary press inside viewport
+        if !space_down && primary_pressed && outer.hovered() {
+            if let (Some(cp), Some(cw)) = (hover_pos, cursor_world) {
+                if view_rect.contains(cp) {
+                    match effective_tool {
+                        ViewportTool::Select => {
+                            if let (Some(h), Some(id), Some((_, size, _, local_pos, _, _))) =
+                                (hit_handle, selected_id.as_ref(), selected_bounds)
+                            {
+                                self.gizmo_drag = Some(GizmoDragState {
+                                    node_id: id.clone(),
+                                    kind: GizmoKind::Resize {
+                                        handle: h,
+                                        start_world: cw,
+                                        start_local_pos: local_pos,
+                                        start_size: size,
+                                    },
+                                });
+                            } else if let (Some(id), Some((center, size, rot, local_pos, _, _))) =
+                                (selected_id.as_ref(), selected_bounds)
+                            {
+                                if point_in_box(cw, center, size, rot) {
+                                    self.gizmo_drag = Some(GizmoDragState {
+                                        node_id: id.clone(),
+                                        kind: GizmoKind::Move {
+                                            axis: GizmoAxis::Free,
+                                            start_world: cw,
+                                            start_local_pos: local_pos,
+                                        },
+                                    });
+                                } else {
+                                    // Pick topmost node under cursor and start dragging it
+                                    let ids: Vec<pite_core::NodeId> = self
+                                        .session
+                                        .host()
+                                        .with_tree(|t| t.iter().map(|n| n.id.clone()).collect());
+                                    let mut picked = None;
+                                    for id in ids.into_iter().rev() {
+                                        if let Some((c, s, r, lp, _, _)) = node_bounds(&id) {
+                                            if point_in_box(cw, c, s, r) {
+                                                picked = Some((id, lp));
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    if let Some((pid, lp)) = picked {
+                                        self.selected = Some(pid.to_string());
+                                        self.gizmo_drag = Some(GizmoDragState {
+                                            node_id: pid,
+                                            kind: GizmoKind::Move {
+                                                axis: GizmoAxis::Free,
+                                                start_world: cw,
+                                                start_local_pos: lp,
+                                            },
+                                        });
+                                    } else {
+                                        self.selected = None;
+                                    }
+                                }
+                            } else {
+                                let ids: Vec<pite_core::NodeId> = self
+                                    .session
+                                    .host()
+                                    .with_tree(|t| t.iter().map(|n| n.id.clone()).collect());
+                                for id in ids.into_iter().rev() {
+                                    if let Some((c, s, r, lp, _, _)) = node_bounds(&id) {
+                                        if point_in_box(cw, c, s, r) {
+                                            self.selected = Some(id.to_string());
+                                            self.gizmo_drag = Some(GizmoDragState {
+                                                node_id: id,
+                                                kind: GizmoKind::Move {
+                                                    axis: GizmoAxis::Free,
+                                                    start_world: cw,
+                                                    start_local_pos: lp,
+                                                },
+                                            });
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        ViewportTool::Move => {
+                            if let (Some(id), Some((_, _, _, local_pos, _, _))) =
+                                (selected_id.as_ref(), selected_bounds)
+                            {
+                                let axis = hit_axis.unwrap_or(GizmoAxis::Free);
+                                self.gizmo_drag = Some(GizmoDragState {
+                                    node_id: id.clone(),
+                                    kind: GizmoKind::Move {
+                                        axis,
+                                        start_world: cw,
+                                        start_local_pos: local_pos,
+                                    },
+                                });
+                            }
+                        }
+                        ViewportTool::Rotate => {
+                            if let (Some(id), Some((center, _, rot, _, _, _))) =
+                                (selected_id.as_ref(), selected_bounds)
+                            {
+                                self.gizmo_drag = Some(GizmoDragState {
+                                    node_id: id.clone(),
+                                    kind: GizmoKind::Rotate {
+                                        center_world: center,
+                                        start_world: cw,
+                                        start_rotation: rot,
+                                    },
+                                });
+                            }
+                        }
+                        ViewportTool::Resize => {
+                            if let (Some(id), Some((_, size, _, local_pos, true, _))) =
+                                (selected_id.as_ref(), selected_bounds)
+                            {
+                                let handle = match hit_axis {
+                                    Some(GizmoAxis::X) => ResizeHandle::Right,
+                                    Some(GizmoAxis::Y) => ResizeHandle::Bottom,
+                                    _ => ResizeHandle::BottomRight,
+                                };
+                                self.gizmo_drag = Some(GizmoDragState {
+                                    node_id: id.clone(),
+                                    kind: GizmoKind::Resize {
+                                        handle,
+                                        start_world: cw,
+                                        start_local_pos: local_pos,
+                                        start_size: size,
+                                    },
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Update active drag
         if !primary_down {
             if self.gizmo_drag.is_some() {
                 self.gizmo_drag = None;
                 self.undo_history.end_coalesce();
             }
         } else if let (Some(drag), Some(cur_w)) = (self.gizmo_drag.clone(), cursor_world) {
-            if drag.node_id == node_id {
-                let snap = if self.gizmo_snap_enabled ^ cmd_down {
-                    Some(self.gizmo_snap_step)
-                } else {
-                    None
-                };
-                let (nx, ny) = apply_gizmo_drag(
-                    drag.start_local_pos,
-                    drag.start_world,
-                    cur_w,
-                    drag.axis,
-                    snap,
-                );
-                let ck = format!("gizmo:{node_id}");
-                self.undo_history.begin_coalesce(ck.clone());
-                let _ =
-                    self.set_prop_recorded(&node_id, "position", PropValue::Vec2(nx, ny), Some(ck));
-                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            let snap = if self.gizmo_snap_enabled {
+                Some(self.gizmo_snap_step)
+            } else {
+                None
+            };
+            match drag.kind {
+                GizmoKind::Move {
+                    axis,
+                    start_world,
+                    start_local_pos,
+                } => {
+                    let eff_axis = if axis == GizmoAxis::Free && modifiers.shift {
+                        if (cur_w.0 - start_world.0).abs() >= (cur_w.1 - start_world.1).abs() {
+                            GizmoAxis::X
+                        } else {
+                            GizmoAxis::Y
+                        }
+                    } else {
+                        axis
+                    };
+                    let (nx, ny) =
+                        apply_gizmo_drag(start_local_pos, start_world, cur_w, eff_axis, snap);
+                    let ck = format!("gizmo:{}", drag.node_id);
+                    self.undo_history.begin_coalesce(ck.clone());
+                    let _ = self.set_prop_recorded(
+                        &drag.node_id,
+                        "position",
+                        PropValue::Vec2(nx, ny),
+                        Some(ck),
+                    );
+                }
+                GizmoKind::Rotate {
+                    center_world,
+                    start_world,
+                    start_rotation,
+                } => {
+                    let rot = apply_rotate_drag(
+                        start_rotation,
+                        center_world,
+                        start_world,
+                        cur_w,
+                        modifiers.shift,
+                    );
+                    let ck = format!("gizmo:rot:{}", drag.node_id);
+                    self.undo_history.begin_coalesce(ck.clone());
+                    let _ = self.set_prop_recorded(
+                        &drag.node_id,
+                        "rotation",
+                        PropValue::Num(rot),
+                        Some(ck),
+                    );
+                }
+                GizmoKind::Resize {
+                    handle,
+                    start_world,
+                    start_local_pos,
+                    start_size,
+                } => {
+                    let ((nx, ny), (nw, nh)) = apply_resize_drag(
+                        start_local_pos,
+                        start_size,
+                        start_world,
+                        cur_w,
+                        handle,
+                        modifiers.shift,
+                        snap,
+                    );
+                    let ck = format!("gizmo:size:{}", drag.node_id);
+                    self.undo_history.begin_coalesce(ck.clone());
+                    if (nx - start_local_pos.0).abs() > 1e-6
+                        || (ny - start_local_pos.1).abs() > 1e-6
+                    {
+                        let _ = self.set_prop_recorded(
+                            &drag.node_id,
+                            "position",
+                            PropValue::Vec2(nx, ny),
+                            Some(ck.clone()),
+                        );
+                    }
+                    let _ = self.set_prop_recorded(
+                        &drag.node_id,
+                        "size",
+                        PropValue::Vec2(nw, nh),
+                        Some(ck),
+                    );
+                }
             }
-        } else if hit_axis.is_some() && !space_down {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        } else if (hit_axis.is_some() || hit_handle.is_some()) && !space_down {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
 
-        let active_axis = self.gizmo_drag.as_ref().map(|d| d.axis).or(hit_axis);
-        let x_col = if active_axis == Some(GizmoAxis::X) {
-            egui::Color32::from_rgb(255, 130, 120)
-        } else {
-            egui::Color32::from_rgb(224, 86, 76)
-        };
-        let y_col = if active_axis == Some(GizmoAxis::Y) {
-            egui::Color32::from_rgb(120, 235, 150)
-        } else {
-            egui::Color32::from_rgb(76, 195, 110)
-        };
-        let c_col = if active_axis == Some(GizmoAxis::Free) {
-            crate::theme::ACCENT
-        } else {
-            crate::theme::TEXT
-        };
+        // Draw Move / Resize 2-axis gizmos (no free center)
+        if let Some(org) = origin {
+            if show_move_gizmos || show_resize_gizmos {
+                let x_tip = org + egui::vec2(AXIS_LEN, 0.0);
+                let y_tip = org + egui::vec2(0.0, AXIS_LEN);
+                let drag_axis = self.gizmo_drag.as_ref().and_then(|d| match d.kind {
+                    GizmoKind::Move { axis, .. } => Some(axis),
+                    _ => None,
+                });
+                let active_axis = drag_axis.or(hit_axis);
+                let x_col = if active_axis == Some(GizmoAxis::X) {
+                    egui::Color32::from_rgb(255, 130, 120)
+                } else {
+                    egui::Color32::from_rgb(224, 86, 76)
+                };
+                let y_col = if active_axis == Some(GizmoAxis::Y) {
+                    egui::Color32::from_rgb(120, 235, 150)
+                } else {
+                    egui::Color32::from_rgb(76, 195, 110)
+                };
 
-        painter.line_segment([origin, x_tip], egui::Stroke::new(2.0, x_col));
-        painter.circle_filled(x_tip, 4.0, x_col);
-        painter.line_segment([origin, y_tip], egui::Stroke::new(2.0, y_col));
-        painter.circle_filled(y_tip, 4.0, y_col);
-        painter.rect_filled(
-            egui::Rect::from_center_size(origin, egui::vec2(CENTER_R * 2.0, CENTER_R * 2.0)),
-            2.0,
-            c_col,
-        );
+                painter.line_segment([org, x_tip], egui::Stroke::new(2.0, x_col));
+                painter.line_segment([org, y_tip], egui::Stroke::new(2.0, y_col));
+                if show_move_gizmos {
+                    // Arrowheads for Move
+                    painter.add(egui::Shape::convex_polygon(
+                        vec![
+                            x_tip + egui::vec2(6.0, 0.0),
+                            x_tip + egui::vec2(-3.0, -4.0),
+                            x_tip + egui::vec2(-3.0, 4.0),
+                        ],
+                        x_col,
+                        egui::Stroke::NONE,
+                    ));
+                    painter.add(egui::Shape::convex_polygon(
+                        vec![
+                            y_tip + egui::vec2(0.0, 6.0),
+                            y_tip + egui::vec2(-4.0, -3.0),
+                            y_tip + egui::vec2(4.0, -3.0),
+                        ],
+                        y_col,
+                        egui::Stroke::NONE,
+                    ));
+                } else {
+                    // Square tips for Resize
+                    painter.rect_filled(
+                        egui::Rect::from_center_size(x_tip, egui::vec2(7.0, 7.0)),
+                        1.0,
+                        x_col,
+                    );
+                    painter.rect_filled(
+                        egui::Rect::from_center_size(y_tip, egui::vec2(7.0, 7.0)),
+                        1.0,
+                        y_col,
+                    );
+                }
+            }
+        }
+        if let Some(menu) = pending_pick_menu {
+            self.viewport_pick_menu = Some(menu);
+        }
     }
 
     fn handle_plugin_viewport_pointer(
