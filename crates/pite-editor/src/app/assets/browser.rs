@@ -8,7 +8,8 @@ use crate::icons;
 
 use super::super::{EditorApp, MenuSeparatorTracker};
 use super::{
-    list_asset_dir, show_in_file_manager, AssetClipboardEntry, AssetDndPayload, NewFileKind,
+    is_protected_project_file, list_asset_dir, show_in_file_manager, AssetClipboardEntry,
+    AssetDndPayload, NewFileKind,
 };
 
 impl EditorApp {
@@ -417,9 +418,14 @@ impl EditorApp {
                 _ => icons::Icon::File,
             };
 
+            let is_protected = is_protected_project_file(&full);
             let row_width = ui.available_width().max(160.0);
-            let (rect, row_resp) =
-                ui.allocate_exact_size(egui::vec2(row_width, 20.0), egui::Sense::click_and_drag());
+            let sense = if is_protected {
+                egui::Sense::click()
+            } else {
+                egui::Sense::click_and_drag()
+            };
+            let (rect, row_resp) = ui.allocate_exact_size(egui::vec2(row_width, 20.0), sense);
 
             let is_source =
                 if let Some(dragged) = egui::DragAndDrop::payload::<AssetDndPayload>(ui.ctx()) {
@@ -444,7 +450,7 @@ impl EditorApp {
                 };
 
             // Start drag only when threshold is passed
-            if row_resp.drag_started() {
+            if !is_protected && row_resp.drag_started() {
                 egui::DragAndDrop::set_payload(
                     ui.ctx(),
                     AssetDndPayload {
@@ -560,7 +566,7 @@ impl EditorApp {
                 }
 
                 menu.start_section();
-                if menu.button("Cut").clicked() {
+                if !is_protected && menu.button("Cut").clicked() {
                     self.asset_clipboard = Some(AssetClipboardEntry {
                         rel_path: file_rel.clone(),
                         is_cut: true,

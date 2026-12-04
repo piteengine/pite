@@ -329,6 +329,20 @@ fn move_asset_rel_handles_files_and_cycles() {
 }
 
 #[test]
+fn move_asset_rel_rejects_special_project_files() {
+    let dir = std::env::temp_dir().join(format!("pite-asset-prot-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    for name in ["pite.toml", "input.pite.toml", "assets.pite.toml"] {
+        std::fs::write(dir.join(name), "").unwrap();
+        let err = assets::move_asset_rel(&dir, name, "sub")
+            .expect_err("special project file must not be movable");
+        assert!(format!("{err:#}").contains("special project file"));
+        assert!(dir.join(name).exists());
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn rename_asset_rel_and_reference_pairs() {
     let dir = std::env::temp_dir().join(format!("pite-asset-ren-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("old_dir")).unwrap();

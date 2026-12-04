@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 
 pub use super::assets_fs::{
-    copy_recursive, list_asset_dir, move_asset_rel, rename_asset_rel, resolve_duplicate_path,
-    resolve_unique_path, show_in_file_manager, AssetClipboardEntry, AssetDndPayload, AssetModal,
-    NewFileKind,
+    copy_recursive, is_protected_project_file, list_asset_dir, move_asset_rel, rename_asset_rel,
+    resolve_duplicate_path, resolve_unique_path, show_in_file_manager, AssetClipboardEntry,
+    AssetDndPayload, AssetModal, NewFileKind,
 };
 mod browser;
 mod modals;

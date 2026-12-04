@@ -213,6 +213,14 @@ fn collect_dir_renames(
     Ok(())
 }
 
+/// Returns true for root-level special project files that must stay at the project root.
+pub fn is_protected_project_file(rel_path: &str) -> bool {
+    matches!(
+        rel_path,
+        pite_project::MANIFEST_FILE | pite_project::INPUT_MAP_FILE | pite_assets::MANIFEST_FILE
+    )
+}
+
 /// Moves an asset on disk and returns the list of `(old_res, new_res)` reference pairs.
 /// Enforces directory cycle and path-sandboxing checks.
 pub fn move_asset_rel(
@@ -221,10 +229,11 @@ pub fn move_asset_rel(
     dst_dir_rel: &str,
 ) -> anyhow::Result<Vec<(String, String)>> {
     let src_norm = pite_core::parse_rel_subpath(src_rel)?;
-    let src_fs = pite_core::resolve_res(
-        root,
-        &format!("res://{}", src_norm.to_string_lossy().replace('\\', "/")),
-    )?;
+    let src_rel_clean = src_norm.to_string_lossy().replace('\\', "/");
+    if is_protected_project_file(&src_rel_clean) {
+        anyhow::bail!("Cannot move special project file: {src_rel_clean}");
+    }
+    let src_fs = pite_core::resolve_res(root, &format!("res://{src_rel_clean}"))?;
     if !src_fs.exists() {
         anyhow::bail!("Source path does not exist: {src_rel}");
     }
@@ -240,7 +249,6 @@ pub fn move_asset_rel(
             .to_string_lossy()
             .replace('\\', "/")
     };
-    let src_rel_clean = src_norm.to_string_lossy().replace('\\', "/");
 
     // Cycle check: cannot move a folder into itself or a descendant
     if src_fs.is_dir() {
