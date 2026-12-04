@@ -1024,6 +1024,38 @@ impl eframe::App for EditorApp {
                         ui.close();
                     }
                 });
+                // Centered Godot-style workspace switcher (Viewport / Code).
+                let row_id = ui.scope_id().with("top_center_tabs_w");
+                let last_w = ui.data(|d| d.get_temp::<f32>(row_id)).unwrap_or(160.0);
+                let target_left = ui.max_rect().center().x - last_w * 0.5;
+                let pad = (target_left - ui.cursor().left()).max(8.0);
+                ui.add_space(pad);
+                let start_x = ui.cursor().left();
+                let tabs = [
+                    (Tab::Viewport, Icon::Node2D.as_str(), "Viewport"),
+                    (Tab::Code, Icon::Script.as_str(), "Code"),
+                ];
+                for (idx, (target, icon, label)) in tabs.into_iter().enumerate() {
+                    if idx > 0 {
+                        ui.add_space(14.0);
+                    }
+                    let active = self.tab == target;
+                    let color = if active {
+                        crate::theme::ACCENT
+                    } else {
+                        crate::theme::FAINT
+                    };
+                    let mut text = egui::RichText::new(format!("{icon} {label}")).color(color);
+                    if active {
+                        text = text.strong();
+                    }
+                    if ui.add(egui::Button::new(text).frame(false)).clicked() {
+                        self.tab = target;
+                    }
+                }
+                let tabs_w = (ui.cursor().left() - start_x - ui.spacing().item_spacing.x).max(0.0);
+                ui.data_mut(|d| d.insert_temp(row_id, tabs_w));
+
                 // Transport controls pinned to the right end, Godot-style:
                 // the same actions as the Run menu, always visible.
                 // Right-to-left places the first widget rightmost, so Stop
@@ -1363,16 +1395,6 @@ impl eframe::App for EditorApp {
             });
 
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.tab, Tab::Viewport, "Viewport");
-                let code_tab = if self.code_is_dirty() {
-                    "Code*"
-                } else {
-                    "Code"
-                };
-                ui.selectable_value(&mut self.tab, Tab::Code, code_tab);
-            });
-            ui.separator();
             ui.horizontal(|ui| match self.tab {
                 Tab::Viewport => {
                     ui.label(self.scene_path.to_string_lossy().as_ref());
