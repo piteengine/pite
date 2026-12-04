@@ -93,14 +93,15 @@ fn dogfood_player_hit_reaches_enemy() {
     // Every node gets a slot, scripted or not. The dogfood scene has 5
     // nodes in main.ptscn + 2 from the instanced enemy.ptscn = 7.
     assert_eq!(session.instance_count(), 7);
+    let before = node_x(&session, "e1_enemy");
     input_begin_frame();
     input_set_key("Space", true);
     session.update(0.016);
     input_set_key("Space", false);
     let after = node_x(&session, "e1_enemy");
     assert!(
-        (after + 5.0).abs() < 1e-6,
-        "enemy should recoil to x=-5, got {after}"
+        (after - (before - 5.0)).abs() < 1e-6,
+        "enemy should recoil by -5 from {before}, got {after}"
     );
 }
 
