@@ -368,9 +368,8 @@ impl DockLayout {
                     let clamped = ti.min(len.saturating_sub(1));
                     if idx != clamped {
                         let item = self.slots[target.index()].remove(idx);
-                        let dest_idx = if idx < clamped { clamped } else { clamped };
-                        self.slots[target.index()].insert(dest_idx, item);
-                        self.active[target.index()] = dest_idx;
+                        self.slots[target.index()].insert(clamped, item);
+                        self.active[target.index()] = clamped;
                     } else {
                         self.active[target.index()] = idx;
                     }
@@ -444,7 +443,7 @@ impl DockLayout {
         for (id, _) in plugin_tabs {
             let tab = DockTab::PluginBottom(id.clone());
             let exists =
-                self.find_tab(&tab).is_some() || self.floating.iter().any(|f| &f.tab == &tab);
+                self.find_tab(&tab).is_some() || self.floating.iter().any(|f| f.tab == tab);
             if !exists {
                 self.slots[DockSlot::Bottom.index()].push(tab);
             }
