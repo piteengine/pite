@@ -588,8 +588,12 @@ impl EditorPluginHost {
     ) -> (Vec<String>, Vec<EditorAction>) {
         let mut errors = Vec::new();
         let mut actions = Vec::new();
+        if !self.plugins.iter().any(|p| !p.errored && p.has_inspector) {
+            return (errors, actions);
+        }
         let (ctx, queue) = PyEditorContext::new(snapshot);
         let (_scope, ui_py) = EditorUiScope::enter(ui);
+        pite_script::ensure_python_init();
         Python::attach(|py| {
             for plugin in &mut self.plugins {
                 if plugin.errored || !plugin.has_inspector {
@@ -661,8 +665,16 @@ impl EditorPluginHost {
     ) -> (Vec<String>, Vec<EditorAction>) {
         let mut errors = Vec::new();
         let mut actions = Vec::new();
+        if !self
+            .plugins
+            .iter()
+            .any(|p| !p.errored && p.has_viewport_overlay)
+        {
+            return (errors, actions);
+        }
         let (ctx, queue) = PyEditorContext::new(snapshot);
         let (_scope, ui_py) = EditorUiScope::enter(ui);
+        pite_script::ensure_python_init();
         Python::attach(|py| {
             for plugin in &mut self.plugins {
                 if plugin.errored || !plugin.has_viewport_overlay {
@@ -697,6 +709,13 @@ impl EditorPluginHost {
         let mut consumed = false;
         let mut errors = Vec::new();
         let mut actions = Vec::new();
+        if !self
+            .plugins
+            .iter()
+            .any(|p| !p.errored && p.has_viewport_pointer)
+        {
+            return (consumed, errors, actions);
+        }
         let (ctx, queue) = PyEditorContext::new(snapshot);
         pite_script::ensure_python_init();
         Python::attach(|py| {

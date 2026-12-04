@@ -622,8 +622,11 @@ static INIT: Once = Once::new();
 
 pub(crate) fn ensure_init() {
     INIT.call_once(|| {
-        pyo3::append_to_inittab!(pite);
-        Python::initialize();
+        let already_running = unsafe { pyo3::ffi::Py_IsInitialized() != 0 };
+        if !already_running {
+            pyo3::append_to_inittab!(pite);
+            Python::initialize();
+        }
     });
 }
 

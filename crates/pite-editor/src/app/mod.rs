@@ -303,6 +303,7 @@ impl EditorApp {
         for err in plugin_errs {
             app.log(err);
         }
+        pite_script::ensure_python_init();
         app.reload_editor_plugins();
         Ok(app)
     }
