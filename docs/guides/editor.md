@@ -41,7 +41,11 @@ The **Viewport** renders your game using the same camera and rendering pipeline 
 
 - **Resolution Scaling**: The viewport automatically contain-fits your game's design resolution (configured in `pite.toml`) into the available panel space, preserving your aspect ratio with clean letterboxing.
 - **Pan & Zoom**: While editing, pan with **middle-mouse drag** or **`Space` + left-drag**, zoom around the cursor (`0.25x`–`8.0x`) with the **scroll wheel** or trackpad pinch, and press ++ctrl+0++ (or click **Reset** in the top-right zoom HUD) to return to `100%`. Play mode resets framing to 1:1.
-- **Transform Gizmo**: Selecting a `Node2D` displays a 2D move gizmo (center handle for free drag, red/green handles for X/Y axis lock). Use the top-left **Snap** toggle (`16px` grid) or hold ++ctrl++ while dragging to snap positions, with each drag recorded as a single undoable step.
+- **Viewport Edit Modes**: The top-left viewport toolbar provides four Godot-style edit modes alongside the **Snap** (`16px` grid) toggle, with each drag recorded as a single undoable step:
+    - **Select (`Q`)**: Shows a bounding box around the selected node (with 8 resize handles for `Control` nodes outside `Container`s; hold ++shift++ to keep aspect ratio). Drag inside a bounding box to move (or click another node to select and drag it), right-click to pick from overlapping nodes under the cursor, or hold ++ctrl++ (Rotate), ++alt++ (Move), or ++ctrl+alt++ (Resize) for temporary mode overrides.
+    - **Move (`W`)**: Shows 2-axis X/Y move arrows and locks selection to the Scene Tree. Drag anywhere in the viewport to move the selected node, or hold ++shift++ to lock to a single axis.
+    - **Rotate (`E`)**: Shows the bounding box and rotates the selected node on drag. Hold ++shift++ to snap to 15° steps.
+    - **Resize (`S`)**: Shows 2-axis resize gizmos for `Control` nodes and resizes on drag. Hold ++shift++ to keep aspect ratio.
 - **Playtesting**: Press the **Play (`▶`)** icon or ++ctrl+r++ / ++f5++ to start gameplay simulation directly in the viewport; a fresh run saves the open scene and script first. Press ++ctrl+r++ / ++f5++ again to pause, and **Stop (`■`)** or ++shift+f5++ to reset playback. These shortcuts work with the pointer over the game viewport but are ignored while typing in a text field. Saving a scene during a playtest pauses simulation and shows a warning instead of writing playtest state to disk by default; the warning defaults to **Skip**, with **Save Anyway** available when the playtest state is intentional. Script saves still trigger live code reload.
 
 !!! Note "Input Forwarding"
@@ -271,6 +275,7 @@ Clicking **Save** validates the fields and rewrites `pite.toml` (and `input.pite
 | ++ctrl+z++                    | Undo scene, inspector, tilemap, or atlas edit | Non-Code panels           |
 | ++ctrl+y++ / ++ctrl+shift+z++ | Redo undone edit                              | Non-Code panels           |
 | ++ctrl+0++                    | Reset viewport pan & zoom                     | Viewport (editing)        |
+| ++q++ / ++w++ / ++e++ / ++s++ | Viewport mode: Select/Move/Rotate/Resize      | Viewport (hovered)        |
 | ++ctrl+o++                    | Open Scene file                               | Global                    |
 | ++ctrl+n++                    | New Scene                                     | Global                    |
 | ++ctrl+r++ / ++f5++           | Play / Pause simulation                       | Outside text fields       |
