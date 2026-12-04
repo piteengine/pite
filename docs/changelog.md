@@ -4,6 +4,19 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Viewport Edit Modes (`Q` / `W` / `E` / `S`)**:
+    - Replaced the single move gizmo with a Godot-style top-left viewport mode toolbar (**Select**, **Move**, **Rotate**, **Resize**) alongside the **Snap** toggle.
+    - **Select (`Q`)**: Draws bounding boxes for spatial nodes (and 8 resize handles for `Control` nodes outside `Container`s, keeping aspect ratio with `Shift`), supports drag-to-move, `Ctrl`/`Alt`/`Ctrl+Alt` temporary Rotate/Move/Resize overrides, and an `RMB` context menu to pick among overlapping nodes.
+    - **Move (`W`)**, **Rotate (`E`)**, and **Resize (`S`)**: Provide dedicated 2-axis Move/Resize gizmos and drag-anywhere transforms with `Shift` constraints (single-axis lock, 15° rotation snap, and aspect-ratio lock).
+- **Dockable Editor Panels & Top-Bar Switcher**:
+    - Added Godot-style dockable and floating tab containers across the editor workspace and moved the **Viewport** / **Code** mode switcher into the top bar with icons.
+- **Project Settings & Live Input Capture**:
+    - Redesigned the **Input Map** tab in **Project Settings** with live key/mouse binding capture and made the Project Settings window resizable, scrollable, and responsive.
+- **Sprite Shader sRGB Color Fix**:
+    - Decoded sRGB instance colors to linear in `pite-render`'s sprite vertex shader so `Button`, `ColorRect`, and tinted quads render with their authored sRGB colors in both `pite edit` and `pite run`.
+- **Editor UI/UX & Safety Polish**:
+    - Replaced `Sprite2D`/`AnimatedSprite2D` `atlas` rows with **Create Atlas…** / **Edit Atlas…** actions (keeping `texture` for plain sprites), unified Inspector input styling/alignment/typography, added Console panel padding, and right-aligned viewport zoom HUD and Safe Mode banner controls.
+    - Guarded against instantiating the current scene inside itself, blocked moving special project files in the Assets panel, and ensured `ensure_python_init()` runs before `Python::attach` on untrusted workspaces.
 - **Dedicated Atlas Editor Panel**:
     - Moved the `.ptatlas` editor out of the Inspector into a dedicated **Atlas Editor** tab in the bottom dock, opened by double-clicking an atlas, clicking **Edit Atlas…**, or creating an atlas.
     - Redesigned it for the wide dock layout: the sheet canvas and zoom controls fill the left side, while Frames, Animations, and the Grid Slicer live in a scrollable side column. The toolbar keeps Save, TOML, and unload actions.
