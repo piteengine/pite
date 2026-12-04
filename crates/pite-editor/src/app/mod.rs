@@ -44,6 +44,8 @@ pub(crate) struct MenuSeparatorTracker<'a> {
 
 pub(crate) fn apply_menu_text_style(ui: &mut egui::Ui) {
     let style = ui.style_mut();
+    style.spacing.button_padding = egui::vec2(8.0, 4.0);
+    style.spacing.item_spacing = egui::vec2(6.0, 4.0);
     style.text_styles.insert(
         egui::TextStyle::Button,
         egui::FontId::new(13.0, egui::FontFamily::Proportional),
@@ -896,6 +898,7 @@ impl eframe::App for EditorApp {
             // full row width, so siblings after it in an outer horizontal
             // row get zero space and vanish.
             egui::MenuBar::new().ui(ui, |ui| {
+                ui.style_mut().spacing.button_padding = egui::vec2(8.0, 4.0);
                 ui.menu_button("Scene", |ui| {
                     apply_menu_text_style(ui);
                     if ui.button("New Scene  Ctrl+N").clicked() {
