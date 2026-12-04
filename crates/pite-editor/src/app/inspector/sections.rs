@@ -337,6 +337,18 @@ impl EditorApp {
                 handled_keys.insert(def.key.to_string());
             }
 
+            let is_sprite_section =
+                section_name == "Sprite2D" || section_name == "AnimatedSprite2D";
+            let grid_props: Vec<PropDef> = if is_sprite_section {
+                filtered
+                    .iter()
+                    .filter(|d| !matches!(d.key.as_ref(), "texture" | "atlas"))
+                    .cloned()
+                    .collect()
+            } else {
+                filtered.clone()
+            };
+
             let section_id = ui.make_persistent_id(format!("sec_{}_{}", id, section_name));
             let sec_icon = icons::node_type_icon_in(&schemas, section_name);
             let sec_color = icons::node_type_color_in(&schemas, section_name);
@@ -345,127 +357,136 @@ impl EditorApp {
 
             if is_open {
                 ui.add_space(2.0);
+                if is_sprite_section {
+                    self.show_sprite_atlas_actions(ui, id, node_id, node, section_name);
+                    if !grid_props.is_empty() {
+                        ui.add_space(4.0);
+                    }
+                }
                 let label_w = (ui.available_width() * 0.42).clamp(110.0, 150.0);
                 let action_w = 20.0;
                 let row_h = 22.0;
                 let grid_spacing = egui::vec2(6.0, 4.0);
                 let col1_w = (ui.available_width() - label_w - grid_spacing.x - 2.0).max(80.0);
 
-                let grid_id = ui.make_persistent_id(format!("sec_grid_{}_{}", id, section_name));
-                egui::Grid::new(grid_id)
-                    .num_columns(2)
-                    .min_col_width(label_w)
-                    .max_col_width(col1_w)
-                    .min_row_height(row_h)
-                    .spacing(grid_spacing)
-                    .show(ui, |ui| {
-                        for def in &filtered {
-                            let key = def.key.as_ref();
-                            let is_present = node.props.0.contains_key(key);
-                            let live_val = node.props.get(key);
-                            let is_modified =
-                                is_present && live_val.is_some_and(|v| !def.matches_default(v));
+                if !grid_props.is_empty() {
+                    let grid_id =
+                        ui.make_persistent_id(format!("sec_grid_{}_{}", id, section_name));
+                    egui::Grid::new(grid_id)
+                        .num_columns(2)
+                        .min_col_width(label_w)
+                        .max_col_width(col1_w)
+                        .min_row_height(row_h)
+                        .spacing(grid_spacing)
+                        .show(ui, |ui| {
+                            for def in &grid_props {
+                                let key = def.key.as_ref();
+                                let is_present = node.props.0.contains_key(key);
+                                let live_val = node.props.get(key);
+                                let is_modified =
+                                    is_present && live_val.is_some_and(|v| !def.matches_default(v));
 
-                            let label_style = if is_modified {
-                                egui::RichText::new(def.label.as_ref())
-                                    .color(crate::theme::TEXT)
-                                    .strong()
-                            } else {
-                                egui::RichText::new(def.label.as_ref()).color(crate::theme::FAINT)
-                            };
+                                let label_style = if is_modified {
+                                    egui::RichText::new(def.label.as_ref())
+                                        .color(crate::theme::TEXT)
+                                        .strong()
+                                } else {
+                                    egui::RichText::new(def.label.as_ref())
+                                        .color(crate::theme::FAINT)
+                                };
 
-                            // Col 0: Label
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(label_w, row_h),
-                                egui::Layout::left_to_right(egui::Align::Center),
-                                |ui| {
-                                    let resp = ui.add(egui::Label::new(label_style).truncate());
-                                    if !def.doc.is_empty() {
-                                        resp.on_hover_text(def.doc.as_ref());
-                                    }
-                                },
-                            );
-
-                            // Col 1: Value Editor + Action Button
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(col1_w, row_h),
-                                egui::Layout::left_to_right(egui::Align::Center),
-                                |ui| {
-                                    ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
-                                    ui.spacing_mut().interact_size.y = row_h;
-
-                                    let (val_w, show_reset) = if is_modified {
-                                        ((col1_w - action_w - 4.0).max(30.0), true)
-                                    } else {
-                                        (col1_w, false)
-                                    };
-
-                                    let current_val = live_val
-                                        .cloned()
-                                        .unwrap_or_else(|| def.default_value.clone());
-
-                                    let atlas_ref = match node.props.get("atlas") {
-                                        Some(PropValue::Str(s)) if !s.is_empty() => {
-                                            Some(s.as_str())
+                                // Col 0: Label
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(label_w, row_h),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        let resp = ui.add(egui::Label::new(label_style).truncate());
+                                        if !def.doc.is_empty() {
+                                            resp.on_hover_text(def.doc.as_ref());
                                         }
-                                        _ => None,
-                                    };
-                                    let is_atlas_picker = (section_name == "Sprite2D"
-                                        && key == "frame")
-                                        || (section_name == "AnimatedSprite2D"
-                                            && key == "animation");
-                                    let handled_by_picker = if is_atlas_picker {
-                                        if let Some(a_ref) = atlas_ref {
-                                            self.render_atlas_member_picker(
-                                                ui,
-                                                node_id,
-                                                a_ref,
-                                                key,
-                                                &current_val,
-                                                val_w,
-                                            )
+                                    },
+                                );
+
+                                // Col 1: Value Editor + Action Button
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(col1_w, row_h),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
+                                        ui.spacing_mut().interact_size.y = row_h;
+
+                                        let (val_w, show_reset) = if is_modified {
+                                            ((col1_w - action_w - 4.0).max(30.0), true)
+                                        } else {
+                                            (col1_w, false)
+                                        };
+
+                                        let current_val = live_val
+                                            .cloned()
+                                            .unwrap_or_else(|| def.default_value.clone());
+
+                                        let atlas_ref = match node.props.get("atlas") {
+                                            Some(PropValue::Str(s)) if !s.is_empty() => {
+                                                Some(s.as_str())
+                                            }
+                                            _ => None,
+                                        };
+                                        let is_atlas_picker = (section_name == "Sprite2D"
+                                            && key == "frame")
+                                            || (section_name == "AnimatedSprite2D"
+                                                && key == "animation");
+                                        let handled_by_picker = if is_atlas_picker {
+                                            if let Some(a_ref) = atlas_ref {
+                                                self.render_atlas_member_picker(
+                                                    ui,
+                                                    node_id,
+                                                    a_ref,
+                                                    key,
+                                                    &current_val,
+                                                    val_w,
+                                                )
+                                            } else {
+                                                false
+                                            }
                                         } else {
                                             false
+                                        };
+                                        if !handled_by_picker {
+                                            if let Some(new_val) = self.render_prop_editor(
+                                                ui,
+                                                &current_val,
+                                                &def.hint,
+                                                val_w,
+                                            ) {
+                                                self.set_prop(node_id, key, new_val);
+                                            }
                                         }
-                                    } else {
-                                        false
-                                    };
-                                    if !handled_by_picker {
-                                        if let Some(new_val) = self.render_prop_editor(
-                                            ui,
-                                            &current_val,
-                                            &def.hint,
-                                            val_w,
-                                        ) {
-                                            self.set_prop(node_id, key, new_val);
-                                        }
-                                    }
 
-                                    if show_reset {
-                                        let rev_btn = egui::Button::new(
-                                            egui::RichText::new(regular::ARROW_COUNTER_CLOCKWISE)
+                                        if show_reset {
+                                            let rev_btn = egui::Button::new(
+                                                egui::RichText::new(
+                                                    regular::ARROW_COUNTER_CLOCKWISE,
+                                                )
                                                 .size(13.0)
                                                 .color(crate::theme::FAINT),
-                                        )
-                                        .frame(false);
-                                        if ui
-                                            .add_sized(egui::vec2(action_w, row_h), rev_btn)
-                                            .on_hover_text("Reset to default")
-                                            .clicked()
-                                        {
-                                            self.remove_prop(node_id, key);
+                                            )
+                                            .frame(false);
+                                            if ui
+                                                .add_sized(egui::vec2(action_w, row_h), rev_btn)
+                                                .on_hover_text("Reset to default")
+                                                .clicked()
+                                            {
+                                                self.remove_prop(node_id, key);
+                                            }
                                         }
-                                    }
-                                },
-                            );
+                                    },
+                                );
 
-                            ui.end_row();
-                        }
-                    });
-                ui.add_space(2.0);
-                if section_name == "Sprite2D" || section_name == "AnimatedSprite2D" {
-                    self.show_sprite_atlas_actions(ui, id, node_id, node);
+                                ui.end_row();
+                            }
+                        });
                 }
+                ui.add_space(2.0);
             }
         }
         handled_keys
@@ -543,7 +564,9 @@ impl EditorApp {
         id: &str,
         node_id: &NodeId,
         node: &Node,
+        section_name: &str,
     ) {
+        let is_animated = section_name == "AnimatedSprite2D";
         let atlas_ref = match node.props.get("atlas") {
             Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
             _ => None,
@@ -552,6 +575,10 @@ impl EditorApp {
             Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
             _ => None,
         };
+
+        let icon_btn_w = 24.0;
+        let row_h = 22.0;
+        let spacing = 4.0;
 
         if let Some(a_ref) = atlas_ref {
             let inline_id = ui.make_persistent_id(format!("inline_atlas_{id}"));
@@ -562,12 +589,18 @@ impl EditorApp {
                 .is_some_and(|e| e.res_path == a_ref);
 
             ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = spacing;
+                let main_w = (ui.available_width() - icon_btn_w * 2.0 - spacing * 2.0).max(60.0);
                 let btn_label = if inline_open && is_loaded_here {
                     "Hide Atlas Editor"
                 } else {
                     "Edit Atlas…"
                 };
-                if ui.small_button(btn_label).clicked() {
+                if ui
+                    .add_sized(egui::vec2(main_w, row_h), egui::Button::new(btn_label))
+                    .on_hover_text(&a_ref)
+                    .clicked()
+                {
                     if inline_open && is_loaded_here {
                         inline_open = false;
                     } else if let Some(abs) = self.resolve_res(&a_ref) {
@@ -575,6 +608,35 @@ impl EditorApp {
                         inline_open = true;
                     }
                     ui.data_mut(|d| d.insert_temp(inline_id, inline_open));
+                }
+                let filter: &[&str] = if is_animated {
+                    &["ptatlas"]
+                } else {
+                    &["ptatlas", "png"]
+                };
+                if ui
+                    .add_sized(
+                        egui::vec2(icon_btn_w, row_h),
+                        egui::Button::new(egui_phosphor::regular::FOLDER_OPEN),
+                    )
+                    .on_hover_text("Browse atlas or texture…")
+                    .clicked()
+                {
+                    if let Some(picked) = self.pick_asset_dialog(filter) {
+                        if picked.to_ascii_lowercase().ends_with(".ptatlas") {
+                            self.set_prop(node_id, "atlas", PropValue::Str(picked));
+                        } else {
+                            self.set_prop(node_id, "atlas", PropValue::Str(String::new()));
+                            self.set_prop(node_id, "texture", PropValue::Str(picked));
+                        }
+                    }
+                }
+                if ui
+                    .add_sized(egui::vec2(icon_btn_w, row_h), egui::Button::new("×"))
+                    .on_hover_text("Clear atlas")
+                    .clicked()
+                {
+                    self.set_prop(node_id, "atlas", PropValue::Str(String::new()));
                 }
             });
 
@@ -589,14 +651,71 @@ impl EditorApp {
                     self.show_atlas_editor(ui, false);
                 }
             }
-        } else if let Some(t_ref) = tex_ref {
-            if let Some(rel) = t_ref.strip_prefix("res://") {
-                if rel.to_ascii_lowercase().ends_with(".png")
-                    && ui.small_button("Create Atlas (.ptatlas)…").clicked()
+        } else {
+            let has_tex = !is_animated && tex_ref.is_some();
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = spacing;
+                let extra_btns = if has_tex { 2.0 } else { 1.0 };
+                let main_w =
+                    (ui.available_width() - icon_btn_w * extra_btns - spacing * extra_btns)
+                        .max(60.0);
+                let tip = tex_ref
+                    .as_deref()
+                    .unwrap_or("Create an atlas from a .png spritesheet");
+                if ui
+                    .add_sized(
+                        egui::vec2(main_w, row_h),
+                        egui::Button::new("Create Atlas…"),
+                    )
+                    .on_hover_text(tip)
+                    .clicked()
                 {
-                    self.open_new_atlas_modal(rel, Some(node_id.to_string()));
+                    if let Some(rel) = tex_ref
+                        .as_deref()
+                        .and_then(|t| t.strip_prefix("res://"))
+                        .filter(|r| r.to_ascii_lowercase().ends_with(".png"))
+                    {
+                        self.open_new_atlas_modal(rel, Some(node_id.to_string()));
+                    } else if let Some(picked) = self.pick_asset_dialog(&["png"]) {
+                        if let Some(rel) = picked.strip_prefix("res://") {
+                            self.open_new_atlas_modal(rel, Some(node_id.to_string()));
+                        }
+                    }
                 }
-            }
+                let filter: &[&str] = if is_animated {
+                    &["ptatlas"]
+                } else {
+                    &["png", "ptatlas"]
+                };
+                if ui
+                    .add_sized(
+                        egui::vec2(icon_btn_w, row_h),
+                        egui::Button::new(egui_phosphor::regular::FOLDER_OPEN),
+                    )
+                    .on_hover_text(if is_animated {
+                        "Browse atlas (.ptatlas)…"
+                    } else {
+                        "Browse texture (.png) or atlas (.ptatlas)…"
+                    })
+                    .clicked()
+                {
+                    if let Some(picked) = self.pick_asset_dialog(filter) {
+                        if picked.to_ascii_lowercase().ends_with(".ptatlas") {
+                            self.set_prop(node_id, "atlas", PropValue::Str(picked));
+                        } else {
+                            self.set_prop(node_id, "texture", PropValue::Str(picked));
+                        }
+                    }
+                }
+                if has_tex
+                    && ui
+                        .add_sized(egui::vec2(icon_btn_w, row_h), egui::Button::new("×"))
+                        .on_hover_text("Clear texture")
+                        .clicked()
+                {
+                    self.set_prop(node_id, "texture", PropValue::Str(String::new()));
+                }
+            });
         }
     }
 
