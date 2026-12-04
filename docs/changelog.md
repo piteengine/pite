@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Assets Panel Create New Menu**:
+    - Grouped the Assets panel's **New File…**, **New Script**, **New Scene**, **New Atlas…**, and **New Folder…** context-menu actions under a single **Create New…** submenu on the project root and folder rows.
 - **Add Node Dialog Abstract Hierarchy**:
     - Updated the editor's **Create New Node** tree to display abstract base node types (`Control`, `Container`, `CollisionObject2D`, `PhysicsBody2D`, etc.) in their inheritance positions for clearer organization, while pruning empty abstract branches.
     - Kept abstract entries non-instantiable (selectable to inspect their description, with **Create**, double-click, `Enter`, and `ops::add_node_with_schemas` guarded against instantiation), made branches collapsible (defaulting to collapsed under level 3), and updated search so matching an abstract parent reveals its concrete descendants.
@@ -67,7 +69,7 @@ All notable changes to the Pite game engine are documented here.
     - Trusted workspace paths are stored outside repositories in `<config_dir>/pite/trusted_workspaces.toml` (`PITE_CONFIG_DIR`, `$XDG_CONFIG_HOME/pite`, or `$HOME/.config/pite`).
     - `pite new` automatically trusts newly created project directories.
 - **Visual Atlas Creator & Inspector Editor**:
-    - Added an interactive `.ptatlas` editor inside the Inspector (via `Edit Atlas…`, `Create Atlas (.ptatlas)…` on PNGs, or double-clicking a `.ptatlas` file in Assets).
+    - Added an interactive `.ptatlas` editor inside the Inspector (via `Edit Atlas…`, `Create Atlas…` on PNGs, or double-clicking a `.ptatlas` file in Assets).
     - Supports interactive canvas zoom/pan, drag-to-create/move/resize frame boxes, frame filtering and renaming, and grid slicing by tile size or column/row counts with offset, spacing, and transparent-tile skipping.
     - Added animation sequence management with frame-range selection, FPS and loop controls, live playback preview, and automatic viewport atlas/texture invalidation on save.
 - **2D Rendering Layering, Tinting, and Batching**:

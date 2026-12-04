@@ -36,7 +36,7 @@ Get your sprite images and sound effects into your project:
         ```sh title="Terminal"
         pite
         ```
-    2. In the **Assets panel** (bottom-left), click the **:lucide-folder-plus: button** in the header (or right-click root folder and choose **New Folder…**), name it `sfx`, and confirm.
+    2. In the **Assets panel** (bottom-left), click the **:lucide-folder-plus: button** in the header (or right-click the root folder and choose **Create New…** > **New Folder…**), name it `sfx`, and confirm.
     3. Drag your `player.png` and `gem.png` image files from your operating system's file manager directly into the `assets` folder in the Assets panel.
     4. Drag your `coin.wav` audio file from your OS file manager directly into the `sfx` folder.
 
@@ -334,7 +334,7 @@ class Player(pite.CharacterBody2D):
 ### Attaching the Script to the player
 
 === "In Editor"
-    1. In the Assets panel, select the `scripts` folder and click **+ File** (or right-click `scripts` > **New File…**).
+    1. In the Assets panel, select the `scripts` folder and click **+ File** (or right-click `scripts` > **Create New…** > **New File…**).
     2. Select the **Script (.py)** template, name the file `player.py`, and click **Create**.
     3. Double-click `scripts/player.py` in the Assets panel to open it in the **Code** tab, and paste the code above. Save with ++ctrl+s++.
     4. Switch back to the **Viewport** tab, select the `Player` node in the Scene Tree, and drag `scripts/player.py` from the Assets panel onto the `Player` node to attach it.

@@ -154,11 +154,12 @@ The **Assets Panel** is a full-featured project file browser:
     - **Scene (`.ptscn`)**: Scaffolds a minimal valid scene with a root node.
     - **Empty File / Folder**: Creates a blank item.
 - **Context Menu & Shortcuts**:
+    - **Create New…**: Submenu with **New File…**, **New Script**, **New Scene**, **New Atlas…**, and **New Folder…**.
     - **Cut** (++ctrl+x++), **Copy** (++ctrl+c++), **Paste** (++ctrl+v++)
     - **Duplicate** (++ctrl+d++)
     - **Rename** (++f2++): Renames the asset on disk and automatically rewrites references across scenes and scripts via `pite_assets::apply_renames`.
     - **Delete** (++del++): Deletes the item with a confirmation modal.
-    - **Copy Relative Path (`res://…`)** and **Copy Absolute Path**
+    - **Copy Relative Path** and **Copy Absolute Path**
     - **Show in File Manager**: Reveals the item in your operating system's native file explorer.
 - **Drag-and-Drop Ingestion**: Drag files or folders directly from your operating system into the Assets panel. Pite copies them to the target directory, applies collision suffixes (`file (1).ext`) if needed, and triggers an asset reimport.
 - **Internal Moving**: Dragging files or folders onto other directories moves them on disk with cycle protection and automatic reference updates.
@@ -229,7 +230,7 @@ When a `TileMap2D` node is selected in the scene tree:
 
 Create and edit `.ptatlas` sprite sheets directly inside the editor without hand-editing TOML:
 
-- **Create an Atlas**: Right-click any `.png` in the Assets panel and choose **Create Atlas (.ptatlas)…**, or click **Create Atlas (.ptatlas)…** in the Inspector on a `Sprite2D` / `AnimatedSprite2D`.
+- **Create an Atlas**: Right-click any `.png` in the Assets panel and choose **Create Atlas…**, or click **Create Atlas…** in the Inspector on a `Sprite2D` / `AnimatedSprite2D`.
 - **Open the Editor**: Double-click any `.ptatlas` file in Assets or click **Edit Atlas…** in the Inspector.
 - **Frame Canvas & Slicing**: Zoom and pan the sheet, drag to create, move, or resize frames, rename frames, or run the **Grid Slicer** (by tile dimensions or column/row counts, with optional offsets, spacing, and transparent-tile skipping).
 - **Animation Builder**: Create named animations, append frame ranges, configure `fps` and `loop`, and preview playback live in the Inspector. Saving updates both the `.ptatlas` file and the active viewport immediately.

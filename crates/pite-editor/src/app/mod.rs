@@ -86,6 +86,17 @@ impl<'a> MenuSeparatorTracker<'a> {
         self.ui.button(text)
     }
 
+    /// Add a submenu button, keeping section separators consistent.
+    pub fn menu_button<R>(
+        &mut self,
+        text: &str,
+        add_contents: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> egui::Response {
+        self.ensure_separator();
+        self.has_previous_items = true;
+        self.ui.menu_button(text, add_contents).response
+    }
+
     pub fn add_enabled(&mut self, enabled: bool, widget: impl egui::Widget) -> egui::Response {
         self.ensure_separator();
         self.has_previous_items = true;

@@ -13,6 +13,30 @@ use super::{
 };
 
 impl EditorApp {
+    /// Items shown under the shared "Create New…" submenu.
+    fn show_create_new_items(&mut self, ui: &mut egui::Ui, parent_rel: &str) {
+        if ui.button("New File…").clicked() {
+            self.open_new_file_modal(parent_rel, NewFileKind::Empty);
+            ui.close();
+        }
+        if ui.button("New Script").clicked() {
+            self.open_new_file_modal(parent_rel, NewFileKind::Script);
+            ui.close();
+        }
+        if ui.button("New Scene").clicked() {
+            self.open_new_file_modal(parent_rel, NewFileKind::Scene);
+            ui.close();
+        }
+        if ui.button("New Atlas…").clicked() {
+            self.open_new_atlas_in_dir_modal(parent_rel);
+            ui.close();
+        }
+        if ui.button("New Folder…").clicked() {
+            self.open_new_folder_modal(parent_rel);
+            ui.close();
+        }
+    }
+
     pub(in crate::app) fn show_asset_dir(&mut self, ui: &mut egui::Ui, root: &Path, dir: &str) {
         ui.spacing_mut().item_spacing = egui::vec2(4.0, 1.0);
         ui.spacing_mut().button_padding = egui::vec2(4.0, 1.0);
@@ -110,26 +134,9 @@ impl EditorApp {
 
             root_resp.context_menu(|ui| {
                 let mut menu = MenuSeparatorTracker::new(ui);
-                if menu.button("New File…").clicked() {
-                    self.open_new_file_modal("", NewFileKind::Empty);
-                    menu.close();
-                }
-                if menu.button("New Script (.py)").clicked() {
-                    self.open_new_file_modal("", NewFileKind::Script);
-                    menu.close();
-                }
-                if menu.button("New Scene (.ptscn)").clicked() {
-                    self.open_new_file_modal("", NewFileKind::Scene);
-                    menu.close();
-                }
-                if menu.button("New Atlas (.ptatlas)…").clicked() {
-                    self.open_new_atlas_in_dir_modal("");
-                    menu.close();
-                }
-                if menu.button("New Folder…").clicked() {
-                    self.open_new_folder_modal("");
-                    menu.close();
-                }
+                menu.menu_button("Create New…", |ui| {
+                    self.show_create_new_items(ui, "");
+                });
                 menu.start_section();
                 let can_paste = self.asset_clipboard.is_some();
                 if menu
@@ -310,26 +317,9 @@ impl EditorApp {
             let folder_rel = full.clone();
             row_resp.context_menu(|ui| {
                 let mut menu = MenuSeparatorTracker::new(ui);
-                if menu.button("New File…").clicked() {
-                    self.open_new_file_modal(&folder_rel, NewFileKind::Empty);
-                    menu.close();
-                }
-                if menu.button("New Script (.py)").clicked() {
-                    self.open_new_file_modal(&folder_rel, NewFileKind::Script);
-                    menu.close();
-                }
-                if menu.button("New Scene (.ptscn)").clicked() {
-                    self.open_new_file_modal(&folder_rel, NewFileKind::Scene);
-                    menu.close();
-                }
-                if menu.button("New Atlas (.ptatlas)…").clicked() {
-                    self.open_new_atlas_in_dir_modal(&folder_rel);
-                    menu.close();
-                }
-                if menu.button("New Folder…").clicked() {
-                    self.open_new_folder_modal(&folder_rel);
-                    menu.close();
-                }
+                menu.menu_button("Create New…", |ui| {
+                    self.show_create_new_items(ui, &folder_rel);
+                });
 
                 menu.start_section();
                 if menu.button("Cut").clicked() {
@@ -364,7 +354,7 @@ impl EditorApp {
                 }
 
                 menu.start_section();
-                if menu.button("Copy Relative Path (res://…)").clicked() {
+                if menu.button("Copy Relative Path").clicked() {
                     menu.ctx().copy_text(format!("res://{folder_rel}"));
                     self.log(format!("Copied res://{folder_rel}"));
                     menu.close();
@@ -559,8 +549,7 @@ impl EditorApp {
                     self.open_text_file(&abs);
                     menu.close();
                 }
-                if file_lower.ends_with(".png") && menu.button("Create Atlas (.ptatlas)…").clicked()
-                {
+                if file_lower.ends_with(".png") && menu.button("Create Atlas…").clicked() {
                     self.open_new_atlas_modal(&file_rel, None);
                     menu.close();
                 }
@@ -594,7 +583,7 @@ impl EditorApp {
                 }
 
                 menu.start_section();
-                if menu.button("Copy Relative Path (res://…)").clicked() {
+                if menu.button("Copy Relative Path").clicked() {
                     menu.ctx().copy_text(format!("res://{file_rel}"));
                     self.log(format!("Copied res://{file_rel}"));
                     menu.close();
