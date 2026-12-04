@@ -345,9 +345,9 @@ impl EditorApp {
 
             if is_open {
                 ui.add_space(2.0);
-                let label_w = 80.0;
+                let label_w = (ui.available_width() * 0.42).clamp(110.0, 150.0);
                 let action_w = 20.0;
-                let row_h = 28.0;
+                let row_h = 22.0;
                 let grid_spacing = egui::vec2(6.0, 4.0);
                 let col1_w = (ui.available_width() - label_w - grid_spacing.x - 2.0).max(80.0);
 
@@ -629,9 +629,9 @@ impl EditorApp {
 
         if custom_is_open {
             ui.add_space(2.0);
-            let label_w = 80.0;
+            let label_w = (ui.available_width() * 0.42).clamp(110.0, 150.0);
             let action_w = 20.0;
-            let row_h = 28.0;
+            let row_h = 22.0;
             let grid_spacing = egui::vec2(6.0, 4.0);
             let col1_w = (ui.available_width() - label_w - grid_spacing.x - 2.0).max(80.0);
 

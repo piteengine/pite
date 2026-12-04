@@ -1088,13 +1088,16 @@ impl EditorApp {
                 egui::ScrollArea::vertical()
                     .id_salt(("inspector_scroll", slot))
                     .auto_shrink([false, false])
-                    .show(ui, |ui| match self.selected.clone() {
-                        Some(id) => self.show_inspector(ui, &id),
-                        None if self.atlas_editor.is_some() => {
-                            self.show_atlas_editor(ui, true);
-                        }
-                        None => {
-                            ui.label("Select a node or double-click a .ptatlas file.");
+                    .show(ui, |ui| {
+                        apply_inspector_style(ui);
+                        match self.selected.clone() {
+                            Some(id) => self.show_inspector(ui, &id),
+                            None if self.atlas_editor.is_some() => {
+                                self.show_atlas_editor(ui, true);
+                            }
+                            None => {
+                                ui.label("Select a node or double-click a .ptatlas file.");
+                            }
                         }
                     });
             }
@@ -1341,6 +1344,28 @@ impl EditorApp {
         ui.separator();
         self.show_tab_body(ui, tab, return_slot);
     }
+}
+
+fn apply_inspector_style(ui: &mut egui::Ui) {
+    let style = ui.style_mut();
+    style.spacing.item_spacing = egui::vec2(6.0, 4.0);
+    style.spacing.button_padding = egui::vec2(6.0, 3.0);
+    style.text_styles.insert(
+        egui::TextStyle::Body,
+        egui::FontId::new(12.5, egui::FontFamily::Proportional),
+    );
+    style.text_styles.insert(
+        egui::TextStyle::Button,
+        egui::FontId::new(12.5, egui::FontFamily::Proportional),
+    );
+    style.text_styles.insert(
+        egui::TextStyle::Monospace,
+        egui::FontId::new(12.0, egui::FontFamily::Monospace),
+    );
+    style.text_styles.insert(
+        egui::TextStyle::Heading,
+        egui::FontId::new(15.0, egui::FontFamily::Proportional),
+    );
 }
 
 /// Godot-style mini 2D dock-slot picker:
