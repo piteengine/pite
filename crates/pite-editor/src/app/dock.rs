@@ -1102,14 +1102,24 @@ impl EditorApp {
                     });
             }
             DockTab::Console => {
-                egui::ScrollArea::vertical()
-                    .id_salt(("console_scroll", slot))
-                    .auto_shrink([false, false])
-                    .stick_to_bottom(true)
+                egui::Frame::NONE
+                    .inner_margin(egui::Margin {
+                        left: 4,
+                        right: 4,
+                        top: 4,
+                        bottom: 8,
+                    })
                     .show(ui, |ui| {
-                        for line in &self.console {
-                            ui.monospace(line);
-                        }
+                        egui::ScrollArea::vertical()
+                            .id_salt(("console_scroll", slot))
+                            .auto_shrink([false, false])
+                            .stick_to_bottom(true)
+                            .show(ui, |ui| {
+                                for line in &self.console {
+                                    ui.monospace(line);
+                                }
+                                ui.add_space(4.0);
+                            });
                     });
             }
             DockTab::Viewport => {
