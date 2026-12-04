@@ -8,6 +8,22 @@ use pite_core::{PropHintSpec, PropValue};
 use super::super::assets;
 use super::super::EditorApp;
 
+const ROW_H: f32 = 22.0;
+
+fn format_enum_label(raw: &str) -> String {
+    raw.split('_')
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut chars = w.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn parse_hex_color(hex: &str) -> Option<egui::Color32> {
     let s = hex.trim().strip_prefix('#').unwrap_or(hex.trim());
     let r = u8::from_str_radix(s.get(0..2)?, 16).ok()?;
@@ -55,7 +71,7 @@ impl EditorApp {
                 };
                 let mut deg = rad * 180.0 / PI;
                 let drag = ui.add_sized(
-                    egui::vec2(available_w, 28.0),
+                    egui::vec2(available_w, ROW_H),
                     egui::DragValue::new(&mut deg).speed(1.0).suffix("°"),
                 );
                 if drag.changed() {
@@ -71,7 +87,7 @@ impl EditorApp {
                     _ => 0.0,
                 };
                 let drag = ui.add_sized(
-                    egui::vec2(available_w, 28.0),
+                    egui::vec2(available_w, ROW_H),
                     egui::DragValue::new(&mut f)
                         .speed(*speed)
                         .range(*min..=*max),
@@ -89,7 +105,7 @@ impl EditorApp {
                     _ => 0,
                 };
                 let drag = ui.add_sized(
-                    egui::vec2(available_w, 28.0),
+                    egui::vec2(available_w, ROW_H),
                     egui::DragValue::new(&mut i)
                         .speed(*speed)
                         .range(*min..=*max),
@@ -131,7 +147,7 @@ impl EditorApp {
                 .fill(bg_color)
                 .stroke(stroke_color);
 
-                if ui.add_sized(egui::vec2(available_w, 28.0), btn).clicked() {
+                if ui.add_sized(egui::vec2(available_w, ROW_H), btn).clicked() {
                     Some(PropValue::Bool(!b))
                 } else {
                     None
@@ -143,8 +159,10 @@ impl EditorApp {
                     _ => String::new(),
                 };
                 let text_edit = ui.add_sized(
-                    egui::vec2(available_w, 28.0),
-                    egui::TextEdit::singleline(&mut s).desired_width(available_w),
+                    egui::vec2(available_w, ROW_H),
+                    egui::TextEdit::singleline(&mut s)
+                        .desired_width(available_w)
+                        .align(egui::Align2::LEFT_CENTER),
                 );
                 if text_edit.changed() {
                     Some(PropValue::Str(s))
@@ -159,20 +177,28 @@ impl EditorApp {
                 };
                 let mut selected = current_str.to_string();
                 let mut changed = false;
-                let combo_w = (available_w - 18.0).max(30.0);
-                egui::ComboBox::from_id_salt(ui.next_auto_id().with("enum_combo"))
-                    .width(combo_w)
-                    .selected_text(&selected)
-                    .show_ui(ui, |ui| {
-                        for opt in options {
-                            if ui
-                                .selectable_value(&mut selected, opt.to_string(), opt.as_ref())
-                                .changed()
-                            {
-                                changed = true;
-                            }
-                        }
-                    });
+                ui.allocate_ui_with_layout(
+                    egui::vec2(available_w, ROW_H),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.spacing_mut().interact_size.y = ROW_H;
+                        ui.spacing_mut().button_padding = egui::vec2(6.0, 2.0);
+                        egui::ComboBox::from_id_salt(ui.next_auto_id().with("enum_combo"))
+                            .width(available_w)
+                            .selected_text(format_enum_label(&selected))
+                            .show_ui(ui, |ui| {
+                                for opt in options {
+                                    let display = format_enum_label(opt.as_ref());
+                                    if ui
+                                        .selectable_value(&mut selected, opt.to_string(), display)
+                                        .changed()
+                                    {
+                                        changed = true;
+                                    }
+                                }
+                            });
+                    },
+                );
                 if changed {
                     Some(PropValue::Str(selected))
                 } else {
@@ -188,7 +214,7 @@ impl EditorApp {
                 let mut changed = false;
 
                 let (btn_rect, btn_resp) =
-                    ui.allocate_exact_size(egui::vec2(available_w, 28.0), egui::Sense::click());
+                    ui.allocate_exact_size(egui::vec2(available_w, ROW_H), egui::Sense::click());
                 if ui.is_rect_visible(btn_rect) {
                     ui.painter().rect_filled(btn_rect, 3.0, c);
                     let border_stroke = if btn_resp.hovered() {
@@ -244,10 +270,11 @@ impl EditorApp {
                 let text_w = (available_w - btn_w - 4.0).max(20.0);
 
                 let text_resp = ui.add_sized(
-                    egui::vec2(text_w, 28.0),
+                    egui::vec2(text_w, ROW_H),
                     egui::TextEdit::singleline(&mut current_str)
                         .desired_width(text_w)
-                        .hint_text("(None)"),
+                        .hint_text("(None)")
+                        .align(egui::Align2::LEFT_CENTER),
                 );
                 if text_resp.changed() {
                     changed_val = Some(PropValue::Str(current_str.clone()));
@@ -258,7 +285,7 @@ impl EditorApp {
                 }
 
                 let (browse_rect, browse_resp) =
-                    ui.allocate_exact_size(egui::vec2(btn_w, 28.0), egui::Sense::click());
+                    ui.allocate_exact_size(egui::vec2(btn_w, ROW_H), egui::Sense::click());
                 let browse_hovered = browse_resp.hovered();
                 let browse_bg = if browse_hovered {
                     ui.visuals().widgets.hovered.bg_fill
@@ -319,7 +346,7 @@ pub(super) fn render_custom_value_editor(
             let mut v = *f;
             if ui
                 .add_sized(
-                    egui::vec2(available_w, 28.0),
+                    egui::vec2(available_w, ROW_H),
                     egui::DragValue::new(&mut v).speed(0.1),
                 )
                 .changed()
@@ -333,7 +360,7 @@ pub(super) fn render_custom_value_editor(
             let mut v = *i;
             if ui
                 .add_sized(
-                    egui::vec2(available_w, 28.0),
+                    egui::vec2(available_w, ROW_H),
                     egui::DragValue::new(&mut v).speed(1.0),
                 )
                 .changed()
@@ -347,8 +374,10 @@ pub(super) fn render_custom_value_editor(
             let mut v = s.clone();
             if ui
                 .add_sized(
-                    egui::vec2(available_w, 28.0),
-                    egui::TextEdit::singleline(&mut v).desired_width(available_w),
+                    egui::vec2(available_w, ROW_H),
+                    egui::TextEdit::singleline(&mut v)
+                        .desired_width(available_w)
+                        .align(egui::Align2::LEFT_CENTER),
                 )
                 .changed()
             {
@@ -383,7 +412,7 @@ pub(super) fn render_custom_value_editor(
             )
             .fill(bg_color)
             .stroke(stroke_color);
-            if ui.add_sized(egui::vec2(available_w, 28.0), btn).clicked() {
+            if ui.add_sized(egui::vec2(available_w, ROW_H), btn).clicked() {
                 Some(PropValue::Bool(!v))
             } else {
                 None
@@ -403,7 +432,7 @@ pub(super) fn render_custom_value_editor(
             let mut c = egui::Color32::from_rgba_unmultiplied(*r, *g, *b, *a);
             let mut changed = false;
             let (btn_rect, btn_resp) =
-                ui.allocate_exact_size(egui::vec2(available_w, 28.0), egui::Sense::click());
+                ui.allocate_exact_size(egui::vec2(available_w, ROW_H), egui::Sense::click());
             if ui.is_rect_visible(btn_rect) {
                 ui.painter().rect_filled(btn_rect, 3.0, c);
                 ui.painter().rect_stroke(
@@ -463,7 +492,7 @@ fn render_vec2_editor(ui: &mut egui::Ui, v: &mut (f64, f64), speed: f64, availab
     ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
     if ui
         .add_sized(
-            egui::vec2(half_w, 28.0),
+            egui::vec2(half_w, ROW_H),
             egui::DragValue::new(&mut v.0).prefix("X: ").speed(speed),
         )
         .changed()
@@ -472,7 +501,7 @@ fn render_vec2_editor(ui: &mut egui::Ui, v: &mut (f64, f64), speed: f64, availab
     }
     if ui
         .add_sized(
-            egui::vec2(half_w, 28.0),
+            egui::vec2(half_w, ROW_H),
             egui::DragValue::new(&mut v.1).prefix("Y: ").speed(speed),
         )
         .changed()
