@@ -518,12 +518,12 @@ impl EditorApp {
         let has_script = script.is_some();
         row_resp.context_menu(|ui| {
             let mut menu = super::MenuSeparatorTracker::new(ui);
-            if menu.button("Add Child Node…  Ctrl+A").clicked() {
+            if menu.shortcut_button("Add Child Node…", "Ctrl+A").clicked() {
                 self.open_add_node_modal(Some(menu_id.clone()));
                 menu.close();
             }
             if menu
-                .button("Instantiate Child Scene…  Ctrl+Shift+A")
+                .shortcut_button("Instantiate Child Scene…", "Ctrl+Shift+A")
                 .clicked()
             {
                 self.open_instance_modal(Some(menu_id.clone()));
@@ -531,7 +531,7 @@ impl EditorApp {
             }
 
             menu.start_section();
-            if !is_root && menu.button("Duplicate  Ctrl+D").clicked() {
+            if !is_root && menu.shortcut_button("Duplicate", "Ctrl+D").clicked() {
                 match self
                     .session
                     .host()
@@ -547,22 +547,22 @@ impl EditorApp {
                 }
                 menu.close();
             }
-            if menu.button("Rename…  F2").clicked() {
+            if menu.shortcut_button("Rename…", "F2").clicked() {
                 self.open_rename_node_modal(menu_id.clone());
                 menu.close();
             }
-            if !is_root && menu.button("Delete  Delete").clicked() {
+            if !is_root && menu.shortcut_button("Delete", "Delete").clicked() {
                 self.delete_node(&menu_id);
                 menu.close();
             }
 
             if !is_root {
                 menu.start_section();
-                if menu.button("Move Up  Ctrl+Up").clicked() {
+                if menu.shortcut_button("Move Up", "Ctrl+Up").clicked() {
                     self.move_sibling(&menu_id, -1);
                     menu.close();
                 }
-                if menu.button("Move Down  Ctrl+Down").clicked() {
+                if menu.shortcut_button("Move Down", "Ctrl+Down").clicked() {
                     self.move_sibling(&menu_id, 1);
                     menu.close();
                 }

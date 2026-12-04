@@ -86,6 +86,18 @@ impl<'a> MenuSeparatorTracker<'a> {
         self.ui.button(text)
     }
 
+    /// Add a menu item whose keyboard shortcut is shown greyed out and
+    /// right-aligned.
+    pub fn shortcut_button(
+        &mut self,
+        text: impl Into<egui::WidgetText>,
+        shortcut: &str,
+    ) -> egui::Response {
+        self.ensure_separator();
+        self.has_previous_items = true;
+        self.ui.add(egui::Button::new(text).shortcut_text(shortcut))
+    }
+
     /// Add a submenu button, keeping section separators consistent.
     pub fn menu_button<R>(
         &mut self,
@@ -913,11 +925,17 @@ impl eframe::App for EditorApp {
                 ui.style_mut().spacing.button_padding = egui::vec2(8.0, 4.0);
                 ui.menu_button("Scene", |ui| {
                     apply_menu_text_style(ui);
-                    if ui.button("New Scene  Ctrl+N").clicked() {
+                    if ui
+                        .add(egui::Button::new("New Scene").shortcut_text("Ctrl+N"))
+                        .clicked()
+                    {
                         self.new_scene_via_dialog();
                         ui.close();
                     }
-                    if ui.button("Open Scene…  Ctrl+O").clicked() {
+                    if ui
+                        .add(egui::Button::new("Open Scene…").shortcut_text("Ctrl+O"))
+                        .clicked()
+                    {
                         self.open_scene_via_dialog();
                         ui.close();
                     }
@@ -937,52 +955,69 @@ impl eframe::App for EditorApp {
                         });
                     }
                     ui.separator();
-                    if ui.button("Save  Ctrl+S").clicked() {
+                    if ui
+                        .add(egui::Button::new("Save").shortcut_text("Ctrl+S"))
+                        .clicked()
+                    {
                         self.save_all();
                         ui.close();
                     }
-                    if ui.button("Save Scene As…  Ctrl+Shift+S").clicked() {
+                    if ui
+                        .add(egui::Button::new("Save Scene As…").shortcut_text("Ctrl+Shift+S"))
+                        .clicked()
+                    {
                         self.save_scene_as_via_dialog();
                         ui.close();
                     }
                     ui.separator();
-                    let play_menu_label = if self.playing {
-                        "Pause  F5 / Ctrl+R"
-                    } else {
-                        "Play  F5 / Ctrl+R"
-                    };
-                    if ui.button(play_menu_label).clicked() {
+                    let play_menu_label = if self.playing { "Pause" } else { "Play" };
+                    if ui
+                        .add(egui::Button::new(play_menu_label).shortcut_text("F5 / Ctrl+R"))
+                        .clicked()
+                    {
                         self.toggle_play();
                         ui.close();
                     }
-                    if ui.button("Stop  Shift+F5").clicked() {
+                    if ui
+                        .add(egui::Button::new("Stop").shortcut_text("Shift+F5"))
+                        .clicked()
+                    {
                         self.stop();
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("Quit  Ctrl+Q").clicked() {
+                    if ui
+                        .add(egui::Button::new("Quit").shortcut_text("Ctrl+Q"))
+                        .clicked()
+                    {
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 });
                 ui.menu_button("Edit", |ui| {
                     apply_menu_text_style(ui);
                     let undo_label = match self.undo_history.undo_label() {
-                        Some(l) => format!("Undo {l}  Ctrl+Z"),
-                        None => "Undo  Ctrl+Z".to_string(),
+                        Some(l) => format!("Undo {l}"),
+                        None => "Undo".to_string(),
                     };
                     if ui
-                        .add_enabled(self.undo_history.can_undo(), egui::Button::new(undo_label))
+                        .add_enabled(
+                            self.undo_history.can_undo(),
+                            egui::Button::new(undo_label).shortcut_text("Ctrl+Z"),
+                        )
                         .clicked()
                     {
                         self.undo();
                         ui.close();
                     }
                     let redo_label = match self.undo_history.redo_label() {
-                        Some(l) => format!("Redo {l}  Ctrl+Y"),
-                        None => "Redo  Ctrl+Y".to_string(),
+                        Some(l) => format!("Redo {l}"),
+                        None => "Redo".to_string(),
                     };
                     if ui
-                        .add_enabled(self.undo_history.can_redo(), egui::Button::new(redo_label))
+                        .add_enabled(
+                            self.undo_history.can_redo(),
+                            egui::Button::new(redo_label).shortcut_text("Ctrl+Y"),
+                        )
                         .clicked()
                     {
                         self.redo();

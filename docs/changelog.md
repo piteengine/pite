@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Editor Menu Shortcuts**:
+    - Keyboard shortcuts in the top menu bar and scene-tree context menu now render as greyed, right-aligned hints instead of being appended to the item label.
 - **Assets Panel Create New Menu**:
     - Grouped the Assets panel's **New File…**, **New Script**, **New Scene**, **New Atlas…**, and **New Folder…** context-menu actions under a single **Create New…** submenu on the project root and folder rows.
 - **Add Node Dialog Abstract Hierarchy**:
