@@ -192,7 +192,7 @@ impl EditorApp {
         }
         self.playing = !self.playing;
         if self.playing {
-            self.tab = super::Tab::Viewport;
+            self.switch_workspace_tab(super::Tab::Viewport);
         }
         self.last_frame = Instant::now();
         pite_script::input_clear();

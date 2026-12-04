@@ -2,6 +2,7 @@
 mod assets;
 mod assets_fs;
 mod code;
+mod dock;
 mod inspector;
 mod scene;
 mod settings;
@@ -188,7 +189,7 @@ pub struct EditorApp {
     pub(super) workspace_trusted: bool,
     pub(super) trust_modal_open: bool,
     pub(super) editor_plugins: crate::plugins::EditorPluginHost,
-    pub(super) active_bottom_tab: Option<String>,
+    pub(super) dock_layout: dock::DockLayout,
     pub(in crate::app) undo_history: undo::UndoHistory,
     pub(super) pointer_down: bool,
     pub(super) gizmo_snap_enabled: bool,
@@ -291,7 +292,7 @@ impl EditorApp {
             workspace_trusted,
             trust_modal_open: false,
             editor_plugins: crate::plugins::EditorPluginHost::default(),
-            active_bottom_tab: None,
+            dock_layout: dock::DockLayout::load(),
             undo_history: undo::UndoHistory::default(),
             pointer_down: false,
             gizmo_snap_enabled: false,
@@ -321,7 +322,6 @@ impl EditorApp {
 
     pub(super) fn reload_editor_plugins(&mut self) {
         self.editor_plugins.clear();
-        self.active_bottom_tab = None;
         if !self.workspace_trusted {
             return;
         }
@@ -983,6 +983,12 @@ impl eframe::App for EditorApp {
                         self.open_settings();
                         ui.close();
                     }
+                    ui.separator();
+                    if ui.button("Reset Layout").clicked() {
+                        self.dock_layout = dock::DockLayout::default();
+                        self.dock_layout.save();
+                        ui.close();
+                    }
                 });
                 let menu_actions = self.editor_plugins.menu_actions();
                 if !menu_actions.is_empty() {
@@ -1024,37 +1030,8 @@ impl eframe::App for EditorApp {
                         ui.close();
                     }
                 });
-                // Centered Godot-style workspace switcher (Viewport / Code).
-                let row_id = ui.scope_id().with("top_center_tabs_w");
-                let last_w = ui.data(|d| d.get_temp::<f32>(row_id)).unwrap_or(160.0);
-                let target_left = ui.max_rect().center().x - last_w * 0.5;
-                let pad = (target_left - ui.cursor().left()).max(8.0);
-                ui.add_space(pad);
-                let start_x = ui.cursor().left();
-                let tabs = [
-                    (Tab::Viewport, Icon::Node2D.as_str(), "Viewport"),
-                    (Tab::Code, Icon::Script.as_str(), "Code"),
-                ];
-                for (idx, (target, icon, label)) in tabs.into_iter().enumerate() {
-                    if idx > 0 {
-                        ui.add_space(14.0);
-                    }
-                    let active = self.tab == target;
-                    let color = if active {
-                        crate::theme::ACCENT
-                    } else {
-                        crate::theme::FAINT
-                    };
-                    let mut text = egui::RichText::new(format!("{icon} {label}")).color(color);
-                    if active {
-                        text = text.strong();
-                    }
-                    if ui.add(egui::Button::new(text).frame(false)).clicked() {
-                        self.tab = target;
-                    }
-                }
-                let tabs_w = (ui.cursor().left() - start_x - ui.spacing().item_spacing.x).max(0.0);
-                ui.data_mut(|d| d.insert_temp(row_id, tabs_w));
+                // Centered Godot-style workspace switcher (Viewport / Code + any Center-docked tabs).
+                self.show_top_center_tabs(ui);
 
                 // Transport controls pinned to the right end, Godot-style:
                 // the same actions as the Run menu, always visible.
@@ -1101,329 +1078,7 @@ impl eframe::App for EditorApp {
                 });
         }
 
-        egui::Panel::left("left")
-            .default_size(240.0)
-            .min_size(240.0)
-            .max_size(360.0)
-            .resizable(true)
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.heading("Scene");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if icons::icon_button(
-                            ui,
-                            Icon::Scene,
-                            "Instantiate Child Scene… (Ctrl+Shift+A)",
-                        )
-                        .clicked()
-                        {
-                            let parent = self.selected.clone().map(NodeId::from);
-                            self.open_instance_modal(parent);
-                        }
-                        if icons::icon_button(ui, Icon::Add, "Add Child Node… (Ctrl+A)").clicked()
-                        {
-                            let parent = self.selected.clone().map(NodeId::from);
-                            self.open_add_node_modal(parent);
-                        }
-                    });
-                });
-                let tree_h = (ui.available_height() * 0.52).max(120.0);
-                egui::ScrollArea::vertical()
-                    .id_salt("tree")
-                    .max_height(tree_h)
-                    .show(ui, |ui| {
-                        let root = self.session.host().with_tree(|t| t.root().cloned());
-                        if let Some(root) = root {
-                            self.show_node(ui, &root);
-                        }
-                        let avail = ui.available_size();
-                        if avail.y > 8.0 {
-                            let (rect, resp) = ui.allocate_exact_size(
-                                egui::vec2(avail.x.max(1.0), avail.y),
-                                egui::Sense::hover(),
-                            );
-                            let has_node_dnd = egui::DragAndDrop::has_payload_of_type::<
-                                tree::NodeDndPayload,
-                            >(ui.ctx());
-                            if has_node_dnd && resp.contains_pointer() {
-                                self.hovered_node_target =
-                                    Some(("Root".to_string(), tree::DropZone::Under));
-                                ui.painter().rect_filled(
-                                    rect,
-                                    2.0,
-                                    egui::Color32::from_rgba_unmultiplied(11, 147, 135, 40),
-                                );
-                                ui.painter().rect_stroke(
-                                    rect,
-                                    2.0,
-                                    egui::Stroke::new(
-                                        1.5_f32,
-                                        egui::Color32::from_rgb(11, 147, 135),
-                                    ),
-                                    egui::StrokeKind::Middle,
-                                );
-                            }
-                            if let Some(dragged) =
-                                resp.dnd_release_payload::<tree::NodeDndPayload>()
-                            {
-                                if let Some(root) =
-                                    self.session.host().with_tree(|t| t.root().cloned())
-                                {
-                                    let dragged_id = NodeId::from(dragged.id.as_str());
-                                    let result = self.session.host().with_tree_mut(|t| {
-                                        let len = t.children_of(&root).len();
-                                        ops::place_node(t, &dragged_id, &root, len)
-                                    });
-                                    match result {
-                                        Ok(()) => {
-                                            self.viewport_dirty = true;
-                                            self.log(format!("moved {dragged_id}."));
-                                        }
-                                        Err(e) => self.log(format!("move failed: {e:#}")),
-                                    }
-                                }
-                            }
-                        }
-                    });
-                ui.separator();
-                let root = self
-                    .project_dir
-                    .clone()
-                    .unwrap_or_else(|| PathBuf::from("."));
-                ui.horizontal(|ui| {
-                    ui.heading("Assets");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if icons::icon_button(ui, icons::Icon::FolderPlus, "New Folder…").clicked()
-                        {
-                            let parent_rel = match &self.selected_asset {
-                                Some(sel) => {
-                                    let fs =
-                                        root.join(sel.replace('/', std::path::MAIN_SEPARATOR_STR));
-                                    if fs.is_dir() {
-                                        sel.clone()
-                                    } else {
-                                        Path::new(sel)
-                                            .parent()
-                                            .and_then(|p| p.to_str())
-                                            .unwrap_or("")
-                                            .to_string()
-                                    }
-                                }
-                                None => String::new(),
-                            };
-                            self.open_new_folder_modal(&parent_rel);
-                        }
-                        if icons::icon_button(ui, icons::Icon::FilePlus, "New File…").clicked() {
-                            let parent_rel = match &self.selected_asset {
-                                Some(sel) => {
-                                    let fs =
-                                        root.join(sel.replace('/', std::path::MAIN_SEPARATOR_STR));
-                                    if fs.is_dir() {
-                                        sel.clone()
-                                    } else {
-                                        Path::new(sel)
-                                            .parent()
-                                            .and_then(|p| p.to_str())
-                                            .unwrap_or("")
-                                            .to_string()
-                                    }
-                                }
-                                None => String::new(),
-                            };
-                            self.open_new_file_modal(&parent_rel, assets::NewFileKind::Empty);
-                        }
-                    });
-                });
-                egui::ScrollArea::new([true, true])
-                    .id_salt("assets")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        self.show_asset_dir(ui, &root, "");
-                        let avail = ui.available_size();
-                        if avail.y > 8.0 {
-                            let (rect, resp) = ui.allocate_exact_size(
-                                egui::vec2(avail.x.max(1.0), avail.y),
-                                egui::Sense::hover(),
-                            );
-                            let is_drop_target_root = if let Some(dragged) =
-                                egui::DragAndDrop::payload::<assets::AssetDndPayload>(ui.ctx())
-                            {
-                                let parent = Path::new(&dragged.rel_path)
-                                    .parent()
-                                    .unwrap_or(Path::new(""));
-                                !parent.as_os_str().is_empty()
-                            } else {
-                                false
-                            };
-                            if egui::DragAndDrop::has_any_payload(ui.ctx())
-                                && resp.contains_pointer()
-                            {
-                                if is_drop_target_root {
-                                    self.hovered_asset_folder = Some(String::new());
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        2.0,
-                                        egui::Color32::from_rgba_unmultiplied(11, 147, 135, 45),
-                                    );
-                                    ui.painter().rect_stroke(
-                                        rect,
-                                        2.0,
-                                        egui::Stroke::new(
-                                            1.5_f32,
-                                            egui::Color32::from_rgb(11, 147, 135),
-                                        ),
-                                        egui::StrokeKind::Middle,
-                                    );
-                                } else {
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        2.0,
-                                        egui::Color32::from_rgba_unmultiplied(220, 80, 80, 30),
-                                    );
-                                    ui.painter().rect_stroke(
-                                        rect,
-                                        2.0,
-                                        egui::Stroke::new(
-                                            1.5_f32,
-                                            egui::Color32::from_rgb(220, 80, 80),
-                                        ),
-                                        egui::StrokeKind::Middle,
-                                    );
-                                }
-                            }
-                            if let Some(dragged) =
-                                resp.dnd_release_payload::<assets::AssetDndPayload>()
-                            {
-                                let parent = Path::new(&dragged.rel_path)
-                                    .parent()
-                                    .unwrap_or(Path::new(""));
-                                if !parent.as_os_str().is_empty() {
-                                    self.execute_asset_move(&dragged.rel_path, "");
-                                }
-                            }
-                        }
-                    });
-            });
-
-        let panel_id = ui.scope_id().with("inspector");
-        let resize_id = panel_id.with("__resize");
-        let user_width_id = ui.make_persistent_id("inspector_user_width");
-        let mut user_width = ui
-            .data_mut(|d| d.get_temp::<f32>(user_width_id))
-            .unwrap_or(320.0);
-
-        if let Some(resize_resp) = ui.read_response(resize_id) {
-            if resize_resp.dragged() || resize_resp.drag_stopped() {
-                if let Some(pointer) = resize_resp.interact_pointer_pos() {
-                    user_width = (ui.max_rect().right() - pointer.x).clamp(260.0, 560.0);
-                    ui.data_mut(|d| d.insert_temp(user_width_id, user_width));
-                }
-            }
-        }
-
-        egui::Panel::right("inspector")
-            .exact_size(user_width)
-            .resizable(true)
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt("inspector")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.heading("Inspector");
-                        match self.selected.clone() {
-                            Some(id) => self.show_inspector(ui, &id),
-                            None if self.atlas_editor.is_some() => {
-                                self.show_atlas_editor(ui, true);
-                            }
-                            None => {
-                                ui.label("Select a node or double-click a .ptatlas file.");
-                            }
-                        }
-                    })
-            });
-
-        egui::Panel::bottom("console")
-            .default_size(120.0)
-            .min_size(120.0)
-            .max_size(240.0)
-            .resizable(true)
-            .show(ui, |ui| {
-                let plugin_tabs = self.editor_plugins.bottom_panel_tabs();
-                ui.horizontal(|ui| {
-                    if plugin_tabs.is_empty() {
-                        ui.heading("Console");
-                    } else {
-                        if ui
-                            .selectable_label(self.active_bottom_tab.is_none(), "Console")
-                            .clicked()
-                        {
-                            self.active_bottom_tab = None;
-                        }
-                        for (id, title) in &plugin_tabs {
-                            let active = self.active_bottom_tab.as_deref() == Some(id.as_str());
-                            if ui.selectable_label(active, title).clicked() {
-                                self.active_bottom_tab = Some(id.clone());
-                            }
-                        }
-                    }
-                    if self.active_bottom_tab.is_none() {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if icons::icon_button(ui, Icon::Trash, "Clear console output").clicked()
-                            {
-                                self.clear_console();
-                            }
-                        });
-                    }
-                });
-                if let Some(plugin_id) = self.active_bottom_tab.clone() {
-                    let snapshot = self.editor_snapshot();
-                    let (errors, actions) = self
-                        .editor_plugins
-                        .draw_bottom_panel(&plugin_id, ui, snapshot);
-                    self.apply_plugin_feedback(errors, actions);
-                } else {
-                    egui::ScrollArea::vertical()
-                        .id_salt("console")
-                        .auto_shrink([false, false])
-                        .stick_to_bottom(true)
-                        .show(ui, |ui| {
-                            for line in &self.console {
-                                ui.monospace(line);
-                            }
-                        });
-                }
-            });
-
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.horizontal(|ui| match self.tab {
-                Tab::Viewport => {
-                    ui.label(self.scene_path.to_string_lossy().as_ref());
-                    if icons::icon_button(ui, Icon::Save, "Save (Ctrl+S)").clicked() {
-                        self.save_all();
-                    }
-                }
-                Tab::Code => {
-                    if let Some(file) = self.code_file.clone() {
-                        let label = if self.code_is_dirty() {
-                            format!("{}*", file.to_string_lossy())
-                        } else {
-                            file.to_string_lossy().to_string()
-                        };
-                        ui.label(label);
-                        if icons::icon_button(ui, Icon::Save, "Save (Ctrl+S)").clicked() {
-                            self.save_all();
-                        }
-                    } else {
-                        ui.label("Open a .py file from Assets.");
-                    }
-                }
-            });
-            ui.separator();
-            match self.tab {
-                Tab::Viewport => self.show_viewport(ui),
-                Tab::Code => self.show_code(ui),
-            }
-        });
+        self.show_dock_workspace(ui);
 
         self.show_settings(&ctx);
         self.show_asset_drag_preview(&ctx);

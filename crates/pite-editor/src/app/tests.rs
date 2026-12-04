@@ -1041,3 +1041,43 @@ fn undo_redo_coalesces_tilemap_strokes() {
         other => panic!("unexpected command: {other:?}"),
     }
 }
+
+#[test]
+fn dock_layout_move_float_and_round_trip() {
+    use super::dock::{DockLayout, DockSlot, DockTab};
+
+    let mut layout = DockLayout::default();
+    assert_eq!(layout.slot_tabs(DockSlot::LeftTop), &[DockTab::Scene]);
+    assert_eq!(layout.slot_tabs(DockSlot::LeftBottom), &[DockTab::Assets]);
+    assert_eq!(layout.slot_tabs(DockSlot::RightTop), &[DockTab::Inspector]);
+    assert!(layout.slot_tabs(DockSlot::RightBottom).is_empty());
+    assert_eq!(layout.slot_tabs(DockSlot::Bottom), &[DockTab::Console]);
+    assert_eq!(
+        layout.slot_tabs(DockSlot::Center),
+        &[DockTab::Viewport, DockTab::Code]
+    );
+
+    // Move Assets to RightBottom and make it active there.
+    layout.move_tab(&DockTab::Assets, DockSlot::RightBottom);
+    assert!(layout.slot_tabs(DockSlot::LeftBottom).is_empty());
+    assert_eq!(layout.slot_tabs(DockSlot::RightBottom), &[DockTab::Assets]);
+
+    // Float Console and verify it leaves Bottom, then dock back to Bottom.
+    layout.float_tab(&DockTab::Console);
+    assert!(layout.slot_tabs(DockSlot::Bottom).is_empty());
+    assert_eq!(layout.floating.len(), 1);
+    assert_eq!(layout.floating[0].tab, DockTab::Console);
+    assert_eq!(layout.floating[0].return_slot, DockSlot::Bottom);
+
+    // JSON round-trip preserves slots, floating panels, and bottom_collapsed.
+    layout.bottom_collapsed = true;
+    let json = layout.to_json_value();
+    let restored = DockLayout::from_json_value(&json).expect("valid dock JSON");
+    assert_eq!(restored, layout);
+
+    // Docking floating panel without explicit target returns it to Bottom.
+    layout.dock_floating(&DockTab::Console, None);
+    assert!(layout.floating.is_empty());
+    assert_eq!(layout.slot_tabs(DockSlot::Bottom), &[DockTab::Console]);
+    assert!(!layout.bottom_collapsed);
+}

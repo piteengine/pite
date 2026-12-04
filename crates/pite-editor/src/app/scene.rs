@@ -268,7 +268,7 @@ impl EditorApp {
                 self.selected = None;
                 self.undo_history.clear();
                 self.viewport_dirty = true;
-                self.tab = Tab::Viewport;
+                self.switch_workspace_tab(Tab::Viewport);
                 self.push_recent(file);
                 if workspace_trusted {
                     self.log(format!("opened {}", file.display()));

@@ -361,7 +361,7 @@ impl EditorApp {
 
     pub(in crate::app) fn open_text_file(&mut self, file: &Path) {
         if self.code_file.as_deref() == Some(file) {
-            self.tab = Tab::Code;
+            self.switch_workspace_tab(Tab::Code);
             return;
         }
         if self.code_is_dirty() {
@@ -371,7 +371,7 @@ impl EditorApp {
             Ok(text) => {
                 self.code_file = Some(file.to_path_buf());
                 self.code_text = text;
-                self.tab = Tab::Code;
+                self.switch_workspace_tab(Tab::Code);
                 self.close_completion();
                 self.lsp_hint.clear();
                 if self.code_is_python() {
