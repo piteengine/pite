@@ -714,6 +714,16 @@ fn atlas_editor_create_slice_rename_delete_and_open_asset() {
     let mut app = EditorApp::new(&scene_path).expect("failed to open EditorApp");
     app.open_asset(&ptatlas_path);
     assert!(app.atlas_editor.is_some());
+    let bottom = app.dock_layout.slot_tabs(super::dock::DockSlot::Bottom);
+    assert!(
+        bottom.contains(&super::dock::DockTab::AtlasEditor),
+        "opening an atlas should add the Atlas Editor tab to the bottom dock"
+    );
+    assert_eq!(
+        app.dock_layout.active_tab(super::dock::DockSlot::Bottom),
+        Some(&super::dock::DockTab::AtlasEditor),
+        "opening an atlas should focus the Atlas Editor tab"
+    );
 
     // 4. Delete frame prunes animation references
     let ed = app.atlas_editor.as_mut().unwrap();
@@ -1189,7 +1199,10 @@ fn dock_layout_move_float_and_round_trip() {
     assert_eq!(layout.slot_tabs(DockSlot::LeftBottom), &[DockTab::Assets]);
     assert_eq!(layout.slot_tabs(DockSlot::RightTop), &[DockTab::Inspector]);
     assert!(layout.slot_tabs(DockSlot::RightBottom).is_empty());
-    assert_eq!(layout.slot_tabs(DockSlot::Bottom), &[DockTab::Console]);
+    assert_eq!(
+        layout.slot_tabs(DockSlot::Bottom),
+        &[DockTab::Console, DockTab::AtlasEditor]
+    );
     assert_eq!(
         layout.slot_tabs(DockSlot::Center),
         &[DockTab::Viewport, DockTab::Code]
@@ -1202,7 +1215,7 @@ fn dock_layout_move_float_and_round_trip() {
 
     // Float Console and verify it leaves Bottom, then dock back to Bottom.
     layout.float_tab(&DockTab::Console);
-    assert!(layout.slot_tabs(DockSlot::Bottom).is_empty());
+    assert_eq!(layout.slot_tabs(DockSlot::Bottom), &[DockTab::AtlasEditor]);
     assert_eq!(layout.floating.len(), 1);
     assert_eq!(layout.floating[0].tab, DockTab::Console);
     assert_eq!(layout.floating[0].return_slot, DockSlot::Bottom);
@@ -1216,6 +1229,9 @@ fn dock_layout_move_float_and_round_trip() {
     // Docking floating panel without explicit target returns it to Bottom.
     layout.dock_floating(&DockTab::Console, None);
     assert!(layout.floating.is_empty());
-    assert_eq!(layout.slot_tabs(DockSlot::Bottom), &[DockTab::Console]);
+    assert_eq!(
+        layout.slot_tabs(DockSlot::Bottom),
+        &[DockTab::AtlasEditor, DockTab::Console]
+    );
     assert!(!layout.bottom_collapsed);
 }

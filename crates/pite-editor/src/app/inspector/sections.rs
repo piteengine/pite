@@ -369,7 +369,7 @@ impl EditorApp {
             if is_open {
                 ui.add_space(2.0);
                 if is_sprite_section {
-                    self.show_sprite_atlas_actions(ui, id, node_id, node, section_name);
+                    self.show_sprite_atlas_actions(ui, node_id, node, section_name);
                     if !grid_props.is_empty() {
                         ui.add_space(4.0);
                     }
@@ -572,7 +572,6 @@ impl EditorApp {
     fn show_sprite_atlas_actions(
         &mut self,
         ui: &mut egui::Ui,
-        id: &str,
         node_id: &NodeId,
         node: &Node,
         section_name: &str,
@@ -592,33 +591,17 @@ impl EditorApp {
         let spacing = 4.0;
 
         if let Some(a_ref) = atlas_ref {
-            let inline_id = ui.make_persistent_id(format!("inline_atlas_{id}"));
-            let mut inline_open = ui.data_mut(|d| d.get_temp::<bool>(inline_id).unwrap_or(false));
-            let is_loaded_here = self
-                .atlas_editor
-                .as_ref()
-                .is_some_and(|e| e.res_path == a_ref);
-
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = spacing;
                 let main_w = (ui.available_width() - icon_btn_w * 2.0 - spacing * 2.0).max(60.0);
-                let btn_label = if inline_open && is_loaded_here {
-                    "Hide Atlas Editor"
-                } else {
-                    "Edit Atlas…"
-                };
                 if ui
-                    .add_sized(egui::vec2(main_w, row_h), egui::Button::new(btn_label))
+                    .add_sized(egui::vec2(main_w, row_h), egui::Button::new("Edit Atlas…"))
                     .on_hover_text(&a_ref)
                     .clicked()
                 {
-                    if inline_open && is_loaded_here {
-                        inline_open = false;
-                    } else if let Some(abs) = self.resolve_res(&a_ref) {
-                        self.open_atlas_in_inspector(abs, a_ref.clone());
-                        inline_open = true;
+                    if let Some(abs) = self.resolve_res(&a_ref) {
+                        self.open_atlas_editor(abs, a_ref.clone());
                     }
-                    ui.data_mut(|d| d.insert_temp(inline_id, inline_open));
                 }
                 let filter: &[&str] = if is_animated {
                     &["ptatlas"]
@@ -652,18 +635,6 @@ impl EditorApp {
                     self.set_prop(node_id, "atlas", PropValue::Str(String::new()));
                 }
             });
-
-            if inline_open {
-                if !is_loaded_here {
-                    if let Some(abs) = self.resolve_res(&a_ref) {
-                        self.open_atlas_in_inspector(abs, a_ref);
-                    }
-                }
-                if self.atlas_editor.is_some() {
-                    ui.separator();
-                    self.show_atlas_editor(ui, false);
-                }
-            }
         } else {
             let has_tex = !is_animated && tex_ref.is_some();
             ui.horizontal(|ui| {
@@ -1039,30 +1010,11 @@ impl EditorApp {
 
         // Palette
         ui.add_space(4.0);
-        let tilemap_atlas_id = ui.make_persistent_id(format!("inline_tilemap_atlas_{node_id}"));
-        let mut tilemap_atlas_open =
-            ui.data_mut(|d| d.get_temp::<bool>(tilemap_atlas_id).unwrap_or(false));
-        let is_tilemap_atlas_loaded = self
-            .atlas_editor
-            .as_ref()
-            .is_some_and(|e| e.res_path == doc.atlas);
-
         ui.horizontal(|ui| {
             ui.label("Tile Palette:");
-            if self.resolve_res(&doc.atlas).is_some() {
-                let lbl = if tilemap_atlas_open && is_tilemap_atlas_loaded {
-                    "Hide Atlas"
-                } else {
-                    "Edit Atlas"
-                };
-                if ui.small_button(lbl).clicked() {
-                    if tilemap_atlas_open && is_tilemap_atlas_loaded {
-                        tilemap_atlas_open = false;
-                    } else if let Some(abs) = self.resolve_res(&doc.atlas) {
-                        self.open_atlas_in_inspector(abs, doc.atlas.clone());
-                        tilemap_atlas_open = true;
-                    }
-                    ui.data_mut(|d| d.insert_temp(tilemap_atlas_id, tilemap_atlas_open));
+            if self.resolve_res(&doc.atlas).is_some() && ui.small_button("Edit Atlas").clicked() {
+                if let Some(abs) = self.resolve_res(&doc.atlas) {
+                    self.open_atlas_editor(abs, doc.atlas.clone());
                 }
             }
         });
@@ -1109,18 +1061,6 @@ impl EditorApp {
                 });
         } else {
             ui.label(format!("Cannot load atlas: {}", doc.atlas));
-        }
-
-        if tilemap_atlas_open {
-            if !is_tilemap_atlas_loaded {
-                if let Some(abs) = self.resolve_res(&doc.atlas) {
-                    self.open_atlas_in_inspector(abs, doc.atlas.clone());
-                }
-            }
-            if self.atlas_editor.is_some() {
-                ui.separator();
-                self.show_atlas_editor(ui, false);
-            }
         }
 
         if changed {

@@ -622,6 +622,7 @@ impl EditorApp {
                                 }
                             }
                             self.atlas_editor = Some(state);
+                            self.focus_atlas_editor_tab();
                             self.asset_modal = None;
                             self.session.dirty_assets.insert(target_fs);
                             self.viewport_dirty = true;

@@ -231,9 +231,9 @@ When a `TileMap2D` node is selected in the scene tree:
 Create and edit `.ptatlas` sprite sheets directly inside the editor without hand-editing TOML:
 
 - **Create an Atlas**: Right-click any `.png` in the Assets panel and choose **Create Atlas…**, or click **Create Atlas…** in the Inspector on a `Sprite2D` / `AnimatedSprite2D`.
-- **Open the Editor**: Double-click any `.ptatlas` file in Assets or click **Edit Atlas…** in the Inspector.
+- **Open the Editor**: Double-click any `.ptatlas` file in Assets, click **Edit Atlas…** in the Inspector, or create an atlas. The dedicated **Atlas Editor** tab opens in the bottom dock and can be moved or floated like any other panel.
 - **Frame Canvas & Slicing**: Zoom and pan the sheet, drag to create, move, or resize frames, rename frames, or run the **Grid Slicer** (by tile dimensions or column/row counts, with optional offsets, spacing, and transparent-tile skipping).
-- **Animation Builder**: Create named animations, append frame ranges, configure `fps` and `loop`, and preview playback live in the Inspector. Saving updates both the `.ptatlas` file and the active viewport immediately.
+- **Animation Builder**: Create named animations, append frame ranges, configure `fps` and `loop`, and preview playback live in the Atlas Editor. Saving updates both the `.ptatlas` file and the active viewport immediately.
 
 ---
 

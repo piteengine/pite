@@ -76,6 +76,7 @@ pub(crate) enum DockTab {
     Assets,
     Inspector,
     Console,
+    AtlasEditor,
     Viewport,
     Code,
     PluginBottom(String),
@@ -88,6 +89,7 @@ impl DockTab {
             Self::Assets => "assets".to_string(),
             Self::Inspector => "inspector".to_string(),
             Self::Console => "console".to_string(),
+            Self::AtlasEditor => "atlas_editor".to_string(),
             Self::Viewport => "viewport".to_string(),
             Self::Code => "code".to_string(),
             Self::PluginBottom(id) => format!("plugin:{id}"),
@@ -100,6 +102,7 @@ impl DockTab {
             "assets" => Some(Self::Assets),
             "inspector" => Some(Self::Inspector),
             "console" => Some(Self::Console),
+            "atlas_editor" => Some(Self::AtlasEditor),
             "viewport" => Some(Self::Viewport),
             "code" => Some(Self::Code),
             _ => key
@@ -114,6 +117,7 @@ impl DockTab {
             Self::Assets => "Assets",
             Self::Inspector => "Inspector",
             Self::Console => "Console",
+            Self::AtlasEditor => "Atlas Editor",
             Self::Viewport => "Viewport",
             Self::Code => "Code",
             Self::PluginBottom(id) => plugin_titles
@@ -129,6 +133,7 @@ impl DockTab {
             Self::Assets => Icon::Folder.as_str(),
             Self::Inspector => regular::SLIDERS_HORIZONTAL,
             Self::Console => regular::TERMINAL,
+            Self::AtlasEditor => Icon::Image.as_str(),
             Self::Viewport => Icon::Node2D.as_str(),
             Self::Code => Icon::Script.as_str(),
             Self::PluginBottom(_) => regular::PUZZLE_PIECE,
@@ -163,7 +168,7 @@ impl Default for DockLayout {
         slots[DockSlot::LeftBottom.index()] = vec![DockTab::Assets];
         slots[DockSlot::RightTop.index()] = vec![DockTab::Inspector];
         slots[DockSlot::RightBottom.index()] = Vec::new();
-        slots[DockSlot::Bottom.index()] = vec![DockTab::Console];
+        slots[DockSlot::Bottom.index()] = vec![DockTab::Console, DockTab::AtlasEditor];
         slots[DockSlot::Center.index()] = vec![DockTab::Viewport, DockTab::Code];
         Self {
             slots,
@@ -301,6 +306,7 @@ impl DockLayout {
             (DockTab::Assets, DockSlot::LeftBottom),
             (DockTab::Inspector, DockSlot::RightTop),
             (DockTab::Console, DockSlot::Bottom),
+            (DockTab::AtlasEditor, DockSlot::Bottom),
             (DockTab::Viewport, DockSlot::Center),
             (DockTab::Code, DockSlot::Center),
         ] {
@@ -406,7 +412,7 @@ impl DockLayout {
             DockSlot::Center
         };
         let size = match tab {
-            DockTab::Viewport | DockTab::Code => [760.0, 520.0],
+            DockTab::Viewport | DockTab::Code | DockTab::AtlasEditor => [760.0, 460.0],
             _ => [360.0, 460.0],
         };
         self.floating.push(FloatingPanel {
@@ -468,6 +474,16 @@ impl EditorApp {
             Tab::Code => DockTab::Code,
         };
         self.dock_layout.activate_tab(&dock_tab);
+    }
+
+    /// Reveal and focus the Atlas Editor, restoring its tab to the bottom dock
+    /// if a saved layout no longer contains it.
+    pub(super) fn focus_atlas_editor_tab(&mut self) {
+        let tab = DockTab::AtlasEditor;
+        if self.dock_layout.find_tab(&tab).is_none() {
+            self.dock_layout.slots[DockSlot::Bottom.index()].push(tab.clone());
+        }
+        self.dock_layout.activate_tab(&tab);
     }
 
     pub(super) fn show_top_center_tabs(&mut self, ui: &mut egui::Ui) {
@@ -1075,6 +1091,13 @@ impl EditorApp {
                     self.save_all();
                 }
             }
+            DockTab::AtlasEditor => {
+                if self.atlas_editor.is_some()
+                    && icons::icon_button(ui, Icon::Save, "Save atlas").clicked()
+                {
+                    self.save_atlas_editor();
+                }
+            }
             DockTab::Inspector | DockTab::PluginBottom(_) => {}
         }
     }
@@ -1091,12 +1114,30 @@ impl EditorApp {
                         apply_inspector_style(ui);
                         match self.selected.clone() {
                             Some(id) => self.show_inspector(ui, &id),
-                            None if self.atlas_editor.is_some() => {
-                                self.show_atlas_editor(ui, true);
-                            }
                             None => {
-                                ui.label("Select a node or double-click a .ptatlas file.");
+                                ui.label("Select a node to inspect.");
                             }
+                        }
+                    });
+            }
+            DockTab::AtlasEditor => {
+                egui::Frame::NONE
+                    .inner_margin(egui::Margin {
+                        left: 6,
+                        right: 6,
+                        top: 4,
+                        bottom: 4,
+                    })
+                    .show(ui, |ui| {
+                        if self.atlas_editor.is_some() {
+                            self.show_atlas_editor(ui);
+                        } else {
+                            ui.horizontal(|ui| {
+                                ui.label("Double-click a .ptatlas in Assets, or");
+                                if ui.button("Open Atlas…").clicked() {
+                                    self.open_atlas_picker();
+                                }
+                            });
                         }
                     });
             }

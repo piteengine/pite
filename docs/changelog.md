@@ -4,6 +4,9 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Dedicated Atlas Editor Panel**:
+    - Moved the `.ptatlas` editor out of the Inspector into a dedicated **Atlas Editor** tab in the bottom dock, opened by double-clicking an atlas, clicking **Edit Atlas…**, or creating an atlas.
+    - Redesigned it for the wide dock layout: the sheet canvas and zoom controls fill the left side, while Frames, Animations, and the Grid Slicer live in a scrollable side column. The toolbar keeps Save, TOML, and unload actions.
 - **Playtest Shortcut Scope**:
     - `F5` / `Ctrl+R` (Play/Pause) and `Shift+F5` (Stop) now ignore key presses while an editor text field has focus, so typing in the Inspector, Code editor, or a rename field keeps priority. They still work while the pointer is over the game viewport.
 - **Playtest Save Guard**:

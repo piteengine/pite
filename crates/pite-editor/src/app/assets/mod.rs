@@ -403,8 +403,7 @@ impl EditorApp {
                 .strip_prefix(&root)
                 .map(|r| format!("res://{}", r.to_string_lossy().replace('\\', "/")))
                 .unwrap_or_else(|_| file.display().to_string());
-            self.selected = None;
-            self.open_atlas_in_inspector(file.to_path_buf(), res_path);
+            self.open_atlas_editor(file.to_path_buf(), res_path);
         } else {
             self.log(format!("no opener for {}", file.display()));
         }
