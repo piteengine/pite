@@ -434,6 +434,23 @@ mod tests {
     }
 
     #[test]
+    fn offscreen_rect_keeps_authored_srgb_colors() {
+        let Ok(mut r) = OffscreenRenderer::new_offscreen(16, 16) else {
+            eprintln!("SKIP: no GPU adapter on this machine");
+            return;
+        };
+        r.draw_rect((0.0, 0.0), (16.0, 16.0), [74, 222, 128, 255])
+            .expect("queue rect");
+        let rgba = r.render_to_rgba().expect("offscreen readback");
+        let center = &rgba[((8 * 16 + 8) * 4)..((8 * 16 + 8) * 4 + 4)];
+        assert_eq!(
+            center,
+            &[74, 222, 128, 255],
+            "sRGB rect color must survive linear render target round-trip"
+        );
+    }
+
+    #[test]
     fn offscreen_sprite_covers_its_whole_texture_rect() {
         let Ok(mut r) = OffscreenRenderer::new_offscreen(200, 200) else {
             eprintln!("SKIP: no GPU adapter on this machine");

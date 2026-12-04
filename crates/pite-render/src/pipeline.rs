@@ -74,6 +74,12 @@ struct VertexOut {
 @group(0) @binding(0) var sprite_tex: texture_2d<f32>;
 @group(0) @binding(1) var sprite_smp: sampler;
 
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    let lo = c / 12.92;
+    let hi = pow((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4));
+    return select(hi, lo, c <= vec3<f32>(0.04045));
+}
+
 @vertex
 fn vs(vert: VertexInput, inst: InstanceInput) -> VertexOut {
     var out: VertexOut;
@@ -86,7 +92,7 @@ fn vs(vert: VertexInput, inst: InstanceInput) -> VertexOut {
     let ndc_y = inst.center_ndc.y - rot_y * inst.inv_viewport.y;
     out.pos = vec4<f32>(ndc_x, ndc_y, 0.0, 1.0);
     out.uv = inst.uv_rect.xy + vert.unit_uv * (inst.uv_rect.zw - inst.uv_rect.xy);
-    out.color = inst.color;
+    out.color = vec4<f32>(srgb_to_linear(inst.color.rgb), inst.color.a);
     return out;
 }
 
