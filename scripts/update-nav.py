@@ -34,23 +34,31 @@ def find_repo_root() -> Path:
     raise FileNotFoundError("Could not find repository root containing zensical.toml and Cargo.toml")
 
 
-def scan_node_hierarchy(nodes_dir: Path) -> tuple[list[str], dict[str, list[str]]]:
-    """Scan docs/reference/nodes/*.md and return (roots, children_by_parent)."""
+def scan_node_hierarchy(
+    nodes_dir: Path,
+) -> tuple[list[str], dict[str, list[str]], dict[str, str]]:
+    """Scan docs/reference/nodes/ and return (roots, children_by_parent, rel_paths)."""
     if not nodes_dir.is_dir():
         raise FileNotFoundError(f"Nodes directory not found: {nodes_dir}")
 
-    stems: list[str] = []
-    parents: dict[str, str | None] = {}
+    doc_files: list[tuple[str, Path, str]] = []
     for p in nodes_dir.glob("*.md"):
         if p.name == "index.md":
             continue
-        stem = p.stem
-        stems.append(stem)
-        text = p.read_text(encoding="utf-8")
+        doc_files.append((p.stem, p, f"reference/nodes/{p.name}"))
+    for p in nodes_dir.glob("*/index.md"):
+        stem = p.parent.name
+        doc_files.append((stem, p, f"reference/nodes/{stem}/index.md"))
+
+    parents: dict[str, str | None] = {}
+    rel_paths: dict[str, str] = {}
+    for stem, path, rel in doc_files:
+        text = path.read_text(encoding="utf-8")
         m = INHERITS_PATTERN.search(text)
         parents[stem] = m.group(1) if m else None
+        rel_paths[stem] = rel
 
-    stems.sort(key=str.lower)
+    stems = sorted(rel_paths.keys(), key=str.lower)
     stem_set = set(stems)
 
     roots: list[str] = []
@@ -62,37 +70,40 @@ def scan_node_hierarchy(nodes_dir: Path) -> tuple[list[str], dict[str, list[str]
         else:
             roots.append(stem)
 
-    return roots, children
+    return roots, children, rel_paths
 
 
 def _append_node_entries(
     lines: list[str],
     name: str,
     children: dict[str, list[str]],
+    rel_paths: dict[str, str],
     indent: str,
 ) -> None:
     kids = children.get(name, [])
+    rel = rel_paths[name]
     if not kids:
-        lines.append(f'{indent}"reference/nodes/{name}.md",')
+        lines.append(f'{indent}"{rel}",')
         return
     lines.append(f'{indent}{{ "{name}" = [')
     child_indent = indent + "    "
-    lines.append(f'{child_indent}"reference/nodes/{name}.md",')
+    lines.append(f'{child_indent}"{rel}",')
     for kid in kids:
-        _append_node_entries(lines, kid, children, child_indent)
+        _append_node_entries(lines, kid, children, rel_paths, child_indent)
     lines.append(f"{indent}]}},")
 
 
 def build_nodes_toml_block(
     roots: list[str],
     children: dict[str, list[str]],
+    rel_paths: dict[str, str],
     indent: str = "      ",
 ) -> str:
     lines = [f'{indent}{{ "Nodes" = [']
     inner_indent = indent + "    "
     lines.append(f'{inner_indent}"reference/nodes/index.md",')
     for root in roots:
-        _append_node_entries(lines, root, children, inner_indent)
+        _append_node_entries(lines, root, children, rel_paths, inner_indent)
     lines.append(f"{indent}]}},")
     return "\n".join(lines)
 
@@ -138,8 +149,9 @@ def update_zensical_content(
     content: str,
     roots: list[str],
     children: dict[str, list[str]],
+    rel_paths: dict[str, str],
 ) -> str:
-    nodes_block = build_nodes_toml_block(roots, children)
+    nodes_block = build_nodes_toml_block(roots, children, rel_paths)
 
     span = _find_nodes_section_span(content)
     if span is not None:
@@ -169,10 +181,10 @@ def main() -> int:
     zensical_path = root / "zensical.toml"
     nodes_dir = root / "docs" / "reference" / "nodes"
 
-    roots, children = scan_node_hierarchy(nodes_dir)
-    node_count = sum(1 for _ in children)
+    roots, children, rel_paths = scan_node_hierarchy(nodes_dir)
+    node_count = len(rel_paths)
     original_text = zensical_path.read_text(encoding="utf-8")
-    updated_text = update_zensical_content(original_text, roots, children)
+    updated_text = update_zensical_content(original_text, roots, children, rel_paths)
 
     if args.check:
         if original_text != updated_text:

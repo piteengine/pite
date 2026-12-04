@@ -422,6 +422,18 @@ come from `pite.pyi`. Never imported at runtime; never put on `sys.path`.
 // unchanged so `git status` stays quiet unless the schema actually moved).
 // ---------------------------------------------------------------------------
 
+fn node_has_children(type_name: &str) -> bool {
+    NODE_SCHEMAS.iter().any(|s| s.inherits == Some(type_name))
+}
+
+fn node_doc_rel_path(type_name: &str) -> String {
+    if node_has_children(type_name) {
+        format!("{type_name}/index.md")
+    } else {
+        format!("{type_name}.md")
+    }
+}
+
 fn generate_docs() {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
     let root = std::path::Path::new(&manifest)
@@ -432,10 +444,23 @@ fn generate_docs() {
     std::fs::create_dir_all(&dir).expect("create docs dir");
 
     for schema in NODE_SCHEMAS {
-        write_if_changed(
-            &dir.join(format!("{}.md", schema.type_name)),
-            &render_node_doc(schema),
-        );
+        let rel = node_doc_rel_path(schema.type_name);
+        let dest = dir.join(&rel);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).expect("create node docs subdir");
+        }
+        write_if_changed(&dest, &render_node_doc(schema));
+
+        // Remove stale flat/nested counterpart if a node gained or lost children.
+        let flat = dir.join(format!("{}.md", schema.type_name));
+        let nested_dir = dir.join(schema.type_name);
+        if node_has_children(schema.type_name) {
+            if flat.is_file() {
+                let _ = std::fs::remove_file(&flat);
+            }
+        } else if nested_dir.is_dir() {
+            let _ = std::fs::remove_dir_all(&nested_dir);
+        }
     }
 
     let mut index = String::from(
@@ -468,8 +493,9 @@ fn render_node_tree(parent: Option<&str>, depth: usize, out: &mut String) {
         } else {
             ""
         };
+        let link = node_doc_rel_path(name);
         out.push_str(&format!(
-            "{indent}- [`{name}`]({name}.md){abstract_tag} — {desc}\n"
+            "{indent}- [`{name}`]({link}){abstract_tag} — {desc}\n"
         ));
         render_node_tree(Some(name), depth + 1, out);
     }

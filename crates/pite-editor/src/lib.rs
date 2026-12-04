@@ -69,7 +69,14 @@ mod docs_tests {
             dir.display()
         );
         for schema in NODE_SCHEMAS {
-            let path = dir.join(format!("{}.md", schema.type_name));
+            let has_children = NODE_SCHEMAS
+                .iter()
+                .any(|s| s.inherits == Some(schema.type_name));
+            let path = if has_children {
+                dir.join(schema.type_name).join("index.md")
+            } else {
+                dir.join(format!("{}.md", schema.type_name))
+            };
             assert!(
                 path.is_file(),
                 "missing doc for {}: {}",
