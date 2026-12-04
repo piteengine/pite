@@ -171,67 +171,85 @@ impl EditorApp {
         let mut open = self.settings.is_some();
         egui::Window::new("Project Settings")
             .open(&mut open)
+            .default_size(egui::vec2(520.0, 540.0))
+            .min_size(egui::vec2(380.0, 380.0))
+            .collapsible(false)
+            .resizable(true)
             .show(ctx, |ui| {
                 let Some(draft) = self.settings.as_mut() else {
                     return;
                 };
-                ui.label(format!(
-                    "engine version: {}",
-                    draft.base.project.pite_version
-                ));
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut draft.tab, SettingsTab::General, "General");
                     ui.selectable_value(&mut draft.tab, SettingsTab::InputMap, "Input Map");
                 });
                 ui.separator();
+                let footer_h = if draft.error.is_empty() { 40.0 } else { 64.0 };
+                let body_h = (ui.available_height() - footer_h).max(120.0);
                 match draft.tab {
                     SettingsTab::General => {
-                        egui::Grid::new("settings-grid")
-                            .num_columns(2)
+                        egui::ScrollArea::vertical()
+                            .id_salt("settings_general_scroll")
+                            .max_height(body_h)
                             .show(ui, |ui| {
-                                ui.label("Name");
-                                ui.text_edit_singleline(&mut draft.name);
-                                ui.end_row();
-                                ui.label("Author");
-                                ui.text_edit_singleline(&mut draft.author);
-                                ui.end_row();
-                                ui.label("Main scene");
-                                ui.text_edit_singleline(&mut draft.main_scene);
-                                ui.end_row();
-                                ui.label("Python");
-                                ui.text_edit_singleline(&mut draft.python);
-                                ui.end_row();
-                                ui.label("Icon");
-                                ui.text_edit_singleline(&mut draft.icon);
-                                ui.end_row();
-                                ui.label("Default font");
-                                ui.text_edit_singleline(&mut draft.default_font);
-                                ui.end_row();
-                                ui.label("Window width");
-                                ui.text_edit_singleline(&mut draft.width);
-                                ui.end_row();
-                                ui.label("Window height");
-                                ui.text_edit_singleline(&mut draft.height);
-                                ui.end_row();
+                                let label_w = 110.0;
+                                let grid_spacing = egui::vec2(8.0, 6.0);
+                                let col1_w =
+                                    (ui.available_width() - label_w - grid_spacing.x - 4.0)
+                                        .max(120.0);
+                                let field_row =
+                                    |ui: &mut egui::Ui, label: &str, val: &mut String| {
+                                        ui.label(label);
+                                        ui.add(
+                                            egui::TextEdit::singleline(val).desired_width(col1_w),
+                                        );
+                                        ui.end_row();
+                                    };
+                                egui::Grid::new("settings-grid")
+                                    .num_columns(2)
+                                    .min_col_width(label_w)
+                                    .max_col_width(col1_w)
+                                    .spacing(grid_spacing)
+                                    .show(ui, |ui| {
+                                        field_row(ui, "Name", &mut draft.name);
+                                        field_row(ui, "Author", &mut draft.author);
+                                        field_row(ui, "Main scene", &mut draft.main_scene);
+                                        field_row(ui, "Python", &mut draft.python);
+                                        field_row(ui, "Icon", &mut draft.icon);
+                                        field_row(ui, "Default font", &mut draft.default_font);
+                                        field_row(ui, "Window width", &mut draft.width);
+                                        field_row(ui, "Window height", &mut draft.height);
+                                    });
+                                ui.add_space(6.0);
+                                ui.separator();
+                                ui.heading("Export");
+                                egui::Grid::new("settings-export-grid")
+                                    .num_columns(2)
+                                    .min_col_width(label_w)
+                                    .max_col_width(col1_w)
+                                    .spacing(grid_spacing)
+                                    .show(ui, |ui| {
+                                        field_row(ui, "Binary name", &mut draft.binary_name);
+                                    });
+                                ui.add_space(4.0);
+                                ui.label("Extra staged files, one per line:");
+                                ui.add(
+                                    egui::TextEdit::multiline(&mut draft.include)
+                                        .desired_width(f32::INFINITY)
+                                        .desired_rows(4),
+                                );
                             });
-                        ui.separator();
-                        ui.heading("Export");
-                        egui::Grid::new("settings-export-grid")
-                            .num_columns(2)
-                            .show(ui, |ui| {
-                                ui.label("Binary name");
-                                ui.text_edit_singleline(&mut draft.binary_name);
-                                ui.end_row();
-                            });
-                        ui.label("Extra staged files, one per line:");
-                        ui.text_edit_multiline(&mut draft.include);
                     }
                     SettingsTab::InputMap => {
                         show_input_map_tab(ui, draft);
                     }
                 }
+                ui.separator();
                 if !draft.error.is_empty() {
-                    ui.label(format!("error: {}", draft.error));
+                    ui.label(
+                        egui::RichText::new(format!("error: {}", draft.error))
+                            .color(egui::Color32::from_rgb(240, 100, 100)),
+                    );
                 }
                 if ui.button("Save").clicked() {
                     self.save_settings();
