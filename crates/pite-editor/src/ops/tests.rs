@@ -265,7 +265,7 @@ fn dogfood_scene_save_keeps_its_instance() {
     assert_eq!(doc.instance.len(), 1);
     assert_eq!(doc.instance[0].prefix, "e1_");
     assert!(
-        doc.instance[0].overrides.contains_key("sprite.position"),
+        doc.instance[0].overrides.contains_key("enemy.position"),
         "dogfood override must survive"
     );
     assert!(
