@@ -125,7 +125,7 @@ impl EditorApp {
                     .inner_margin(egui::Margin::symmetric(12, 6)),
             )
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_centered(|ui| {
                     ui.label(
                         egui::RichText::new(regular::SHIELD)
                             .color(crate::theme::TEXT)
