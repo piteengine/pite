@@ -53,7 +53,10 @@ impl EditorApp {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(6.0, 0.0);
             ui.spacing_mut().interact_size.y = 28.0;
-            ui.label(egui::RichText::new(icon.as_str()).color(color).size(16.0));
+            ui.add_sized(
+                egui::vec2(20.0, 28.0),
+                egui::Label::new(egui::RichText::new(icon.as_str()).color(color).size(16.0)),
+            );
 
             let rename_id = ui.make_persistent_id(format!("rename_{}", id));
             let mut current_text = ui.data_mut(|d| {
@@ -74,7 +77,8 @@ impl EditorApp {
                 egui::TextEdit::singleline(&mut current_text)
                     .desired_width(name_w)
                     .min_size(egui::vec2(name_w, 28.0))
-                    .font(egui::FontId::new(13.0, egui::FontFamily::Proportional)),
+                    .font(egui::FontId::new(13.0, egui::FontFamily::Proportional))
+                    .align(egui::Align2::LEFT_CENTER),
             );
 
             if name_resp.changed() {
