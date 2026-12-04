@@ -503,6 +503,87 @@ fn toggle_play_saves_scene_and_script_on_fresh_run_only() {
 }
 
 #[test]
+fn save_scene_is_blocked_during_playtest() {
+    let dir = std::env::temp_dir().join(format!("pite-playtest-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let scene_path = dir.join("main.ptscn");
+    std::fs::write(&scene_path, EditorApp::blank_scene_text()).unwrap();
+    let store = dir.join("config").join(pite_project::TRUST_STORE_FILE);
+    pite_project::trust_workspace_in(&store, &dir).unwrap();
+
+    let mut app = EditorApp::new_with_trust_store(&scene_path, Some(store))
+        .expect("failed to open EditorApp");
+    app.toggle_play();
+    assert!(app.play_session_active);
+
+    app.session.host().with_tree_mut(|tree| {
+        let root = tree.root().unwrap().clone();
+        ops::add_node(tree, Some(root), "Node2D", "playtest_only").unwrap();
+    });
+    app.save_all();
+
+    assert!(app.playtest_save_modal_open);
+    assert!(!app.playing, "the warning modal should pause playtesting");
+    assert!(app.play_session_active, "pause keeps the playtest session");
+    assert_eq!(app.playtest_save_action, Some(PlaytestSaveAction::Save));
+    assert!(app.playtest_save_focus_default);
+    let saved_scene = std::fs::read_to_string(&scene_path).unwrap();
+    assert!(
+        !saved_scene.contains("playtest_only"),
+        "playtest state was written to disk: {saved_scene}"
+    );
+
+    // Stopping reloads the scene from disk, after which saving works again.
+    app.stop();
+    assert!(!app.play_session_active);
+    app.session.host().with_tree_mut(|tree| {
+        let root = tree.root().unwrap().clone();
+        ops::add_node(tree, Some(root), "Node2D", "after_reset").unwrap();
+    });
+    app.save_scene();
+    let saved_scene = std::fs::read_to_string(&scene_path).unwrap();
+    assert!(saved_scene.contains("after_reset"));
+    assert!(!saved_scene.contains("playtest_only"));
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn save_anyway_writes_playtest_state() {
+    let dir =
+        std::env::temp_dir().join(format!("pite-playtest-save-anyway-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let scene_path = dir.join("main.ptscn");
+    std::fs::write(&scene_path, EditorApp::blank_scene_text()).unwrap();
+    let store = dir.join("config").join(pite_project::TRUST_STORE_FILE);
+    pite_project::trust_workspace_in(&store, &dir).unwrap();
+
+    let mut app = EditorApp::new_with_trust_store(&scene_path, Some(store))
+        .expect("failed to open EditorApp");
+    app.toggle_play();
+    assert!(app.play_session_active);
+
+    app.session.host().with_tree_mut(|tree| {
+        let root = tree.root().unwrap().clone();
+        ops::add_node(tree, Some(root), "Node2D", "playtest_only").unwrap();
+    });
+    app.save_all();
+    assert!(app.playtest_save_modal_open);
+
+    // The modal's explicit Save Anyway action bypasses the guard.
+    app.save_scene_unchecked();
+    let saved_scene = std::fs::read_to_string(&scene_path).unwrap();
+    assert!(
+        saved_scene.contains("playtest_only"),
+        "Save Anyway did not write playtest state: {saved_scene}"
+    );
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn clear_console_clears_log_buffer() {
     let dir = std::env::temp_dir().join(format!("pite-clear-console-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

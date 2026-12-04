@@ -204,13 +204,28 @@ impl EditorApp {
         pite_script::input_clear();
     }
 
+    /// Pause without starting or saving a session. The playtest state stays in
+    /// memory so a warning modal can be answered without losing progress.
+    pub(super) fn pause_playtest(&mut self) {
+        if !self.playing {
+            return;
+        }
+        self.playing = false;
+        self.last_frame = Instant::now();
+        pite_script::input_clear();
+    }
+
     /// Forward viewport input to the running scene's script input state.
     /// Reads level state (`key_down`) and lets `input_set_key` derive edges;
     /// runs before `session.frame()` so scripts consume this frame's state.
     pub(super) fn pump_game_input(&mut self, ctx: &egui::Context) {
         let (view_w, view_h) = self.view_size;
         self.session.set_viewport(view_w, view_h);
-        if !(self.playing && self.viewport_hovered) {
+        if !(self.playing && self.viewport_hovered) || self.playtest_save_modal_open {
+            // Input is not being forwarded this frame (pointer left the viewport
+            // or a modal took focus). Release held keys instead of leaving the
+            // last forwarded state stuck in the running scene.
+            pite_script::input_release_all();
             return;
         }
         let rect = self.viewport_rect;
@@ -256,8 +271,10 @@ impl EditorApp {
                 self.session = session;
                 self.playing = false;
                 self.play_session_active = false;
+                self.playtest_save_modal_open = false;
+                self.playtest_save_action = None;
+                self.playtest_save_focus_default = false;
                 self.viewport_dirty = true;
-                self.log("stopped, scene reset.");
             }
             Err(e) => self.log(format!("stop failed: {e:#}")),
         }

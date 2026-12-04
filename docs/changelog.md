@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Playtest Save Guard**:
+    - Saving a scene during a playtest now pauses simulation and shows a warning instead of writing playtest state to disk by default. The warning defaults to **Skip**; **Save Anyway** writes the playtest state explicitly. **Stop** resets the scene to the saved file and re-enables saving; the redundant `stopped, scene reset.` console line was removed. Held gameplay keys are released when a modal takes focus, so the player no longer keeps moving while a popup is open.
 - **Editor Auto-Save on Run**:
     - Starting a fresh Play now saves the open scene and script (plus any dirty atlas) before gameplay begins. Resuming from Pause continues the same playtest session without writing playtest mutations back to disk.
 - **Editor Menu Shortcuts**:

@@ -49,6 +49,16 @@ pub fn input_clear() {
     state.released.clear();
 }
 
+/// Release every held key and record release edges. The editor uses this when
+/// it stops forwarding input (pointer left the viewport, a modal took focus) so
+/// a key released outside the viewport cannot stay stuck in the running scene.
+pub fn input_release_all() {
+    let mut state = write_or_recover(&INPUT);
+    for key in std::mem::take(&mut state.held) {
+        state.released.insert(key);
+    }
+}
+
 pub fn input_set_key(name: &str, held: bool) {
     let mut state = write_or_recover(&INPUT);
     if held && state.held.insert(name.to_string()) {
@@ -283,6 +293,20 @@ mod tests {
         input_set_key("T-ClearDropsState", false);
         assert!(!input_released("T-ClearDropsState"));
         input_begin_frame();
+    }
+
+    #[test]
+    fn release_all_records_release_edges() {
+        let _guard = crate::host::HOST_SERIAL.lock().unwrap();
+        input_begin_frame();
+        input_set_key("T-ReleaseAllHeld", true);
+        input_begin_frame();
+        input_release_all();
+        assert!(!input_held("T-ReleaseAllHeld"));
+        assert!(input_released("T-ReleaseAllHeld"));
+        input_release_all();
+        input_begin_frame();
+        assert!(!input_released("T-ReleaseAllHeld"));
     }
 
     #[test]

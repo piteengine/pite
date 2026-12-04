@@ -7,7 +7,7 @@ use pite_runtime::{GameSession, SessionOptions};
 
 use crate::ops;
 
-use super::{EditorApp, Tab};
+use super::{EditorApp, PlaytestSaveAction, Tab};
 
 impl EditorApp {
     pub(super) fn save_all(&mut self) {
@@ -20,7 +20,31 @@ impl EditorApp {
         }
     }
 
+    /// Scene data must not capture playtest mutations by default. Drop the save,
+    /// remember what was requested, and let the warning offer a deliberate
+    /// save-anyway or point the user at Stop (which reloads from disk).
+    fn block_scene_save_during_playtest(&mut self, action: PlaytestSaveAction) -> bool {
+        if !self.play_session_active {
+            return false;
+        }
+        self.playtest_save_modal_open = true;
+        self.playtest_save_action = Some(action);
+        self.playtest_save_focus_default = true;
+        self.pause_playtest();
+        self.log("scene not saved during playtest; simulation paused.");
+        true
+    }
+
     pub(super) fn save_scene(&mut self) {
+        if self.block_scene_save_during_playtest(PlaytestSaveAction::Save) {
+            return;
+        }
+        self.save_scene_unchecked();
+    }
+
+    /// Write the scene without the playtest guard. Only the warning modal's
+    /// explicit Save Anyway action should call this.
+    pub(super) fn save_scene_unchecked(&mut self) {
         let source = match std::fs::metadata(&self.scene_path) {
             Ok(_) => match pite_scene::load_scene(&self.scene_path) {
                 Ok(doc) => Some(doc),
@@ -190,6 +214,60 @@ impl EditorApp {
         }
     }
 
+    pub(super) fn show_playtest_save_modal(&mut self, ctx: &egui::Context) {
+        if !self.playtest_save_modal_open {
+            return;
+        }
+        let mut close = false;
+        let mut retry = None;
+        let action = self.playtest_save_action;
+        let request_default_focus = std::mem::take(&mut self.playtest_save_focus_default);
+
+        let res = egui::Window::new("Scene Not Saved")
+            .id(egui::Id::unique("playtest_save_modal"))
+            .default_width(440.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(
+                    "Playtesting is paused, and the scene contains playtest state. Saving now \
+                     would write that state into the scene on disk.",
+                );
+                ui.add_space(4.0);
+                ui.label(
+                    "Stop the simulation (Shift+F5) to reset to the saved scene, or save anyway.",
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Save Anyway").clicked() {
+                        retry = action;
+                        close = true;
+                    }
+                    let skip = ui.button("Skip");
+                    if request_default_focus {
+                        skip.request_focus();
+                    }
+                    if skip.clicked() {
+                        close = true;
+                    }
+                });
+            });
+
+        if res.is_none() || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            close = true;
+        }
+        if close {
+            self.playtest_save_modal_open = false;
+            self.playtest_save_action = None;
+        }
+        match retry {
+            Some(PlaytestSaveAction::Save) => self.save_scene_unchecked(),
+            Some(PlaytestSaveAction::SaveAs) => self.save_scene_as_unchecked(),
+            None => {}
+        }
+    }
+
     pub(super) fn read_recent_file(path: &Path) -> Vec<PathBuf> {
         let text = std::fs::read_to_string(path).unwrap_or_default();
         let files: Vec<String> = serde_json::from_str(&text).unwrap_or_default();
@@ -264,6 +342,9 @@ impl EditorApp {
                 self.trust_modal_open = false;
                 self.playing = false;
                 self.play_session_active = false;
+                self.playtest_save_modal_open = false;
+                self.playtest_save_action = None;
+                self.playtest_save_focus_default = false;
                 self.custom_props = Self::load_custom_props(self.project_dir.as_deref());
                 self.view_size = Self::view_size_for(self.project_dir.as_deref());
                 self.selected = None;
@@ -319,6 +400,15 @@ impl EditorApp {
     }
 
     pub(super) fn save_scene_as_via_dialog(&mut self) {
+        if self.block_scene_save_during_playtest(PlaytestSaveAction::SaveAs) {
+            return;
+        }
+        self.save_scene_as_unchecked();
+    }
+
+    /// Save As without the playtest guard. Only the warning modal's explicit
+    /// Save Anyway action should call this.
+    pub(super) fn save_scene_as_unchecked(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("Pite scene", &["ptscn"])
             .set_file_name(
@@ -332,7 +422,7 @@ impl EditorApp {
             return;
         };
         self.scene_path = Self::with_scene_extension(path);
-        self.save_scene();
+        self.save_scene_unchecked();
         let path = self.scene_path.clone();
         self.push_recent(&path);
     }

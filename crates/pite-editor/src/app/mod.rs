@@ -35,6 +35,14 @@ pub(crate) enum Tab {
     Code,
 }
 
+/// Which save action was blocked by the playtest state guard, so the warning
+/// modal can retry it when the user chooses to save anyway.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum PlaytestSaveAction {
+    Save,
+    SaveAs,
+}
+
 /// Helper for menus to ensure separators appear only between non-empty sections,
 /// avoiding double separators or trailing separators.
 pub(crate) struct MenuSeparatorTracker<'a> {
@@ -177,6 +185,10 @@ pub struct EditorApp {
     /// True from the first Play until Stop. The session may be paused, but it
     /// still holds playtest state and must not be written back as scene data.
     pub(super) play_session_active: bool,
+    pub(super) playtest_save_modal_open: bool,
+    pub(super) playtest_save_action: Option<PlaytestSaveAction>,
+    /// Focus the non-destructive Skip button when the warning first appears.
+    pub(super) playtest_save_focus_default: bool,
     pub(super) last_frame: Instant,
     pub(super) add_node_modal: Option<tree::AddNodeModal>,
     pub(super) rename_node_modal: Option<tree::RenameNodeModal>,
@@ -285,6 +297,9 @@ impl EditorApp {
             code_galley_dy: 0.0,
             playing: false,
             play_session_active: false,
+            playtest_save_modal_open: false,
+            playtest_save_action: None,
+            playtest_save_focus_default: false,
             last_frame: Instant::now(),
             add_node_modal: None,
             rename_node_modal: None,
@@ -812,6 +827,7 @@ impl eframe::App for EditorApp {
         self.show_asset_modals(ctx, &root);
         self.show_node_modals(ctx);
         self.show_trust_modal(ctx);
+        self.show_playtest_save_modal(ctx);
         self.handle_os_drop(ctx, &root);
 
         self.pointer_down = ctx.input(|i| i.pointer.any_down());
