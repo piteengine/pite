@@ -190,6 +190,12 @@ impl EditorApp {
             self.trust_modal_open = true;
             return;
         }
+        // A fresh run starts from what is on disk: persist the open scene and
+        // script first. Resuming from Pause must not save playtest mutations.
+        if !self.playing && !self.play_session_active {
+            self.save_all();
+            self.play_session_active = true;
+        }
         self.playing = !self.playing;
         if self.playing {
             self.switch_workspace_tab(super::Tab::Viewport);
@@ -249,6 +255,7 @@ impl EditorApp {
                 session.set_pause_on_error(true);
                 self.session = session;
                 self.playing = false;
+                self.play_session_active = false;
                 self.viewport_dirty = true;
                 self.log("stopped, scene reset.");
             }

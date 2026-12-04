@@ -446,6 +446,63 @@ fn toggle_play_activates_viewport_tab() {
 }
 
 #[test]
+fn toggle_play_saves_scene_and_script_on_fresh_run_only() {
+    let dir = std::env::temp_dir().join(format!("pite-toggle-play-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let scene_path = dir.join("main.ptscn");
+    let script_path = dir.join("player.py");
+    std::fs::write(&scene_path, EditorApp::blank_scene_text()).unwrap();
+    std::fs::write(&script_path, "# initial script").unwrap();
+    let store = dir.join("config").join(pite_project::TRUST_STORE_FILE);
+    pite_project::trust_workspace_in(&store, &dir).unwrap();
+
+    let mut app = EditorApp::new_with_trust_store(&scene_path, Some(store))
+        .expect("failed to open EditorApp");
+    app.session.host().with_tree_mut(|tree| {
+        let root = tree.root().unwrap().clone();
+        ops::add_node(tree, Some(root), "Node2D", "saved_before_play").unwrap();
+    });
+    app.code_file = Some(script_path.clone());
+    app.code_text = "print('saved before play')\n".to_string();
+
+    app.toggle_play();
+    assert!(app.playing);
+    assert!(app.play_session_active);
+    let saved_scene = std::fs::read_to_string(&scene_path).unwrap();
+    assert!(
+        saved_scene.contains("saved_before_play"),
+        "fresh run did not save the scene: {saved_scene}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&script_path).unwrap(),
+        "print('saved before play')\n"
+    );
+
+    // Pausing and resuming continues the same playtest session: mutations
+    // made after the first Play must not be written back to disk.
+    app.toggle_play();
+    assert!(!app.playing);
+    app.session.host().with_tree_mut(|tree| {
+        let root = tree.root().unwrap().clone();
+        ops::add_node(tree, Some(root), "Node2D", "playtest_only").unwrap();
+    });
+    app.toggle_play();
+    assert!(app.playing);
+    let saved_scene = std::fs::read_to_string(&scene_path).unwrap();
+    assert!(
+        !saved_scene.contains("playtest_only"),
+        "resuming a paused session saved playtest state: {saved_scene}"
+    );
+
+    app.stop();
+    assert!(!app.play_session_active);
+    assert!(!app.playing);
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn clear_console_clears_log_buffer() {
     let dir = std::env::temp_dir().join(format!("pite-clear-console-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

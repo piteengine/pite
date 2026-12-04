@@ -174,6 +174,9 @@ pub struct EditorApp {
     /// galley origin, paired with `code_row_tops`.
     pub(super) code_galley_dy: f32,
     pub(super) playing: bool,
+    /// True from the first Play until Stop. The session may be paused, but it
+    /// still holds playtest state and must not be written back as scene data.
+    pub(super) play_session_active: bool,
     pub(super) last_frame: Instant,
     pub(super) add_node_modal: Option<tree::AddNodeModal>,
     pub(super) rename_node_modal: Option<tree::RenameNodeModal>,
@@ -281,6 +284,7 @@ impl EditorApp {
             code_row_tops: Vec::new(),
             code_galley_dy: 0.0,
             playing: false,
+            play_session_active: false,
             last_frame: Instant::now(),
             add_node_modal: None,
             rename_node_modal: None,

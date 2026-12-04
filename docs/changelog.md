@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Editor Auto-Save on Run**:
+    - Starting a fresh Play now saves the open scene and script (plus any dirty atlas) before gameplay begins. Resuming from Pause continues the same playtest session without writing playtest mutations back to disk.
 - **Editor Menu Shortcuts**:
     - Keyboard shortcuts in the top menu bar and scene-tree context menu now render as greyed, right-aligned hints instead of being appended to the item label.
 - **Assets Panel Create New Menu**:

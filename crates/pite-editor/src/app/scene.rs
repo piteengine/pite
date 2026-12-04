@@ -263,6 +263,7 @@ impl EditorApp {
                 self.workspace_trusted = workspace_trusted;
                 self.trust_modal_open = false;
                 self.playing = false;
+                self.play_session_active = false;
                 self.custom_props = Self::load_custom_props(self.project_dir.as_deref());
                 self.view_size = Self::view_size_for(self.project_dir.as_deref());
                 self.selected = None;
