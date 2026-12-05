@@ -48,12 +48,12 @@ More installation methods and details are available in [installation page](getti
 Once Pite is installed, run these three commands in terminal to create a new project and open the editor:
 
 ```sh
-pite new hello-pite --template minimal-2d
-cd hello-pite
+pite new gem-collector --template gem-collector
+cd gem-collector
 pite
 ```
 
-Press the `▶` play button in the top-right corner of the editor to test the template game! Also `pite run` inside the project folder starts the game directly.
+Press the `▶` play button in the top-right corner of the editor to test the Gem Collector game! Also `pite run` inside the project folder starts the game directly.
 
 ## Why Pite?
 
