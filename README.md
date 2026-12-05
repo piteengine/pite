@@ -6,7 +6,7 @@
 # Pite
 
 [![GitHub Release](https://img.shields.io/github/v/release/piteengine/pite?style=flat-square&color=0b9387)](https://github.com/piteengine/pite/releases/latest)
-[![Docs](https://img.shields.io/badge/docs-piteengine.github.io-0b9387?style=flat-square)](https://piteengine.github.io/pite)
+[![Docs](https://img.shields.io/badge/docs-piteengine.github.io-0b9387?style=flat-square)](https://piteengine.github.io/docs)
 [![crates.io](https://img.shields.io/crates/v/pite?style=flat-square&color=0b9387)](https://crates.io/crates/pite)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0b9387?style=flat-square)](LICENSE-MIT)
 
@@ -88,7 +88,7 @@ pite run
 pite check
 ```
 
-Install once, then use `pite` command. Run `pite help` to see full command list. Use `pite new` to scaffold a project (blank or templated with `--template <name>`). See [Installation](https://piteengine.github.io/pite/getting-started/install/) for the complete guide.
+Install once, then use `pite` command. Run `pite help` to see full command list. Use `pite new` to scaffold a project (blank or templated with `--template <name>`). See [Installation](https://piteengine.github.io/docs/getting-started/install/) for the complete guide.
 
 ### Export & Toolchains
 
@@ -119,7 +119,7 @@ Pite is dedicated to **2D desktop games** (Linux, Windows, macOS) and is in the 
 
 ## Workspace
 
-Pite is structured as a modular Rust workspace consisting of 13 crates, all located in [`crates/`](crates). For crate roles, crate dependencies, and architecture documentation, see the [Rust Architecture Reference](https://piteengine.github.io/pite/developer/rust-docs/).
+Pite is structured as a modular Rust workspace consisting of 13 crates, all located in [`crates/`](crates). For crate roles, crate dependencies, and architecture documentation, see the [Rust Architecture Reference](https://piteengine.github.io/docs/developer/rust-docs/).
 
 ```mermaid
 flowchart LR
@@ -144,7 +144,7 @@ Autonomous coding assistants operating in this repository follow [`AGENTS.md`](A
 
 ## Docs
 
-Documentation is available online at **[piteengine.github.io/pite](https://piteengine.github.io/pite)**.
+Documentation is available online at **[piteengine.github.io/docs](https://piteengine.github.io/docs)**.
 
 All documentation source files are located in the [`docs/`](docs) folder. Node class reference documentation is automatically generated from the engine schema defined in [`crates/pite-core/src/schema.rs`](crates/pite-core/src/schema.rs) and [`crates/pite-core/src/nodes/`](crates/pite-core/src/nodes) (with Python bindings in [`crates/pite-script/src/python/nodes/`](crates/pite-script/src/python/nodes)).
 

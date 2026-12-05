@@ -1,6 +1,6 @@
 # pite-runtime
 
-Game loop and runtime host for the [Pite](https://piteengine.github.io/pite) game engine.
+Game loop and runtime host for the [Pite](https://piteengine.github.io/docs) game engine.
 
 Orchestrates window creation (`winit`), fixed 60 Hz physics ticks, variable rendering updates, hot reloading of scenes and scripts, input dispatching, and subsystem lifecycle management.
 
@@ -11,9 +11,9 @@ Lockstep with the engine: `pite-runtime 0.x.y` matches engine `0.x.y`.
 ## Documentation
 
 Full engine documentation and architecture references:
-<https://piteengine.github.io/pite>
+<https://piteengine.github.io/docs>
 
-- Architecture Guide: <https://piteengine.github.io/pite/developer/architecture/>
+- Architecture Guide: <https://piteengine.github.io/docs/developer/architecture/>
 - API reference: <https://docs.rs/pite-runtime>
 
 ## License

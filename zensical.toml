@@ -2,7 +2,7 @@
 site_name = "Pite"
 site_description = "Documentation and guides about Pite Game Engine."
 site_author = "Pite Contributors"
-site_url = "https://piteengine.github.io/pite"
+site_url = "https://piteengine.github.io/docs"
 copyright = "<a href=\"https://github.com/piteengine/pite\">Pite Docs</a> © 2026 by <a href=\"https://github.com/piteengine\">Pite Contributors</a><br><a href=\"https://github.com/piteengine/pite/raw/refs/heads/main/LICENSE-MIT\">MIT</a> OR <a href=\"https://github.com/piteengine/pite/raw/refs/heads/main/LICENSE-APACHE\">Apache-2.0</a>"
 repo_url = "https://github.com/piteengine/pite"
 repo_name = "piteengine/pite"

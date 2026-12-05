@@ -1,6 +1,6 @@
 # pite-editor
 
-Visual editor application for the [Pite](https://piteengine.github.io/pite) game engine.
+Visual editor application for the [Pite](https://piteengine.github.io/docs) game engine.
 
 Built with `egui` and `eframe`: interactive 2D scene viewport with collision wireframe rendering, scene tree hierarchy, inspector panel with byte-stable property editing, project settings, console log viewer, and integrated LSP code editor with pyright completion, hover, and diagnostics.
 
@@ -11,9 +11,9 @@ Lockstep with the engine: `pite-editor 0.x.y` matches engine `0.x.y`.
 ## Documentation
 
 Full engine documentation, guides, and editor manuals:
-<https://piteengine.github.io/pite>
+<https://piteengine.github.io/docs>
 
-- Visual Editor Guide: <https://piteengine.github.io/pite/guides/editor/>
+- Visual Editor Guide: <https://piteengine.github.io/docs/guides/editor/>
 - API reference: <https://docs.rs/pite-editor>
 
 ## License

@@ -3,7 +3,8 @@ name: Documentation
 # Documentation build and deployment:
 # - Generate node references
 # - Build docs
-# - Deploy to GitHub pages
+# - Publish the built site to piteengine/docs (GitHub Pages: /docs)
+# - Deploy a redirect from the old /pite Pages site to /docs
 
 on:
   push:
@@ -19,6 +20,8 @@ on:
       - "Cargo.lock"
       - ".github/workflows/docs.yml"
       - ".github/actions/**"
+      - ".github/pages-redirect/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,12 +29,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "docs"
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build
+  publish:
+    name: Build and publish docs
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repo
@@ -48,21 +51,31 @@ jobs:
         run: pip install zensical
       - name: Build documentation
         run: zensical build --clean
+      - name: Publish to piteengine/docs
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.DOCS_DEPLOY_TOKEN }}
+          external_repository: piteengine/docs
+          publish_branch: gh-pages
+          publish_dir: ./site
+          force_orphan: true
+          commit_message: "docs: publish ${{ github.sha }}"
+          user_name: "github-actions[bot]"
+          user_email: "41898282+github-actions[bot]@users.noreply.github.com"
+
+  redirect:
+    name: Deploy redirect
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Configure pages
         uses: actions/configure-pages@v6
       - name: Upload artifacts
         uses: actions/upload-pages-artifact@v5
         with:
-          path: site
-
-  deploy:
-    name: Deploy
-    needs: build
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
+          path: .github/pages-redirect
       - name: Deploy to GitHub pages
         uses: actions/deploy-pages@v5
         id: deployment

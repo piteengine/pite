@@ -10,7 +10,7 @@ Published in lockstep with the engine: `pite-physics 0.x.y` corresponds to engin
 
 ## Documentation
 
-- Documentation & Guides: <https://piteengine.github.io/pite>
+- Documentation & Guides: <https://piteengine.github.io/docs>
 - API Docs: <https://docs.rs/pite-physics>
 - Engine Repository: <https://github.com/piteengine/pite>
 

@@ -10,8 +10,8 @@ Published in lockstep with the engine: `pite-script 0.x.y` corresponds to engine
 
 ## Documentation
 
-- Documentation & Guides: <https://piteengine.github.io/pite>
-- Scripting API Reference: <https://piteengine.github.io/pite/reference/scripting-api>
+- Documentation & Guides: <https://piteengine.github.io/docs>
+- Scripting API Reference: <https://piteengine.github.io/docs/reference/scripting-api>
 - API Docs: <https://docs.rs/pite-script>
 - Engine Repository: <https://github.com/piteengine/pite>
 

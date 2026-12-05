@@ -1,6 +1,6 @@
 # pite-export
 
-Export pipeline and platform packaging engine for the [Pite](https://piteengine.github.io/pite) game engine: desktop bundle generation (Linux, Windows, macOS), launcher scripts, player binary selection, and automatic prebuilt player download fallback.
+Export pipeline and platform packaging engine for the [Pite](https://piteengine.github.io/docs) game engine: desktop bundle generation (Linux, Windows, macOS), launcher scripts, player binary selection, and automatic prebuilt player download fallback.
 
 ## Versioning
 
@@ -9,9 +9,9 @@ Lockstep with the engine: `pite-export 0.x.y` matches engine `0.x.y`.
 ## Documentation
 
 Full engine documentation and guides:
-<https://piteengine.github.io/pite>
+<https://piteengine.github.io/docs>
 
-- Export and Distribution Guide: <https://piteengine.github.io/pite/guides/export/>
+- Export and Distribution Guide: <https://piteengine.github.io/docs/guides/export/>
 - API reference: <https://docs.rs/pite-export>
 
 ## License

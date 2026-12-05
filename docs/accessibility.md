@@ -43,7 +43,7 @@ The `pite` CLI tool is designed for clarity and predictable text stream output:
 
 ### Documentation Site
 
-The official Pite documentation hosted at [piteengine.github.io/pite](https://piteengine.github.io/pite) aims for full conformance with WCAG 2.1 Level AA:
+The official Pite documentation hosted at [piteengine.github.io/docs](https://piteengine.github.io/docs) aims for full conformance with WCAG 2.1 Level AA:
 
 - Semantic Document Structure: Pages use logical heading hierarchies without skipping levels.
 - Alternative Text: Architectural diagrams and interface screenshots provide informative descriptive alt text.

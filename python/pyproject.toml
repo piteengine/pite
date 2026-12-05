@@ -23,7 +23,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/piteengine/pite"
-Documentation = "https://piteengine.github.io/pite/"
+Documentation = "https://piteengine.github.io/docs/"
 Repository = "https://github.com/piteengine/pite"
 Issues = "https://github.com/piteengine/pite/issues"
 

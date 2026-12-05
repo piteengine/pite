@@ -10,7 +10,7 @@ Published in lockstep with the engine: `pite-audio 0.x.y` corresponds to engine 
 
 ## Documentation
 
-- Documentation & Guides: <https://piteengine.github.io/pite>
+- Documentation & Guides: <https://piteengine.github.io/docs>
 - API Docs: <https://docs.rs/pite-audio>
 - Engine Repository: <https://github.com/piteengine/pite>
 

@@ -10,8 +10,8 @@ Published in lockstep with the engine: `pite-scene 0.x.y` corresponds to engine 
 
 ## Documentation
 
-- Documentation & Guides: <https://piteengine.github.io/pite>
-- Scene Format Reference: <https://piteengine.github.io/pite/reference/scene-format>
+- Documentation & Guides: <https://piteengine.github.io/docs>
+- Scene Format Reference: <https://piteengine.github.io/docs/reference/scene-format>
 - API Docs: <https://docs.rs/pite-scene>
 - Engine Repository: <https://github.com/piteengine/pite>
 

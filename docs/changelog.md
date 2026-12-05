@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Documentation Site Move**:
+    - The documentation site now publishes to `https://piteengine.github.io/docs` from the dedicated [`piteengine/docs`](https://github.com/piteengine/docs) repository, and the old `/pite` URL redirects there. Documentation sources remain in `docs/` in this repository.
 - **Viewport Edit Modes (`Q` / `W` / `E` / `S`)**:
     - Replaced the single move gizmo with a Godot-style top-left viewport mode toolbar (**Select**, **Move**, **Rotate**, **Resize**) alongside the **Snap** toggle.
     - **Select (`Q`)**: Draws bounding boxes for spatial nodes (and 8 resize handles for `Control` nodes outside `Container`s, keeping aspect ratio with `Shift`), supports drag-to-move, `Ctrl`/`Alt`/`Ctrl+Alt` temporary Rotate/Move/Resize overrides, and an `RMB` context menu to pick among overlapping nodes.

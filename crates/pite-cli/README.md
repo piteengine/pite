@@ -1,6 +1,6 @@
 # pite
 
-The primary command-line tool and visual editor launcher for the [Pite](https://piteengine.github.io/pite) 2D scene-tree game engine.
+The primary command-line tool and visual editor launcher for the [Pite](https://piteengine.github.io/docs) 2D scene-tree game engine.
 
 ## Installation
 
@@ -26,10 +26,10 @@ cargo install pite
 ## Documentation
 
 Full documentation, quickstart tutorials, and API references:
-<https://piteengine.github.io/pite>
+<https://piteengine.github.io/docs>
 
-- Quickstart: <https://piteengine.github.io/pite/getting-started/quickstart/>
-- CLI and Project Workflow: <https://piteengine.github.io/pite/guides/editor/>
+- Quickstart: <https://piteengine.github.io/docs/getting-started/quickstart/>
+- CLI and Project Workflow: <https://piteengine.github.io/docs/guides/editor/>
 
 ## License
 

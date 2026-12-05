@@ -8,8 +8,8 @@ Published in lockstep with the engine: `pite-assets 0.x.y` corresponds to engine
 
 ## Documentation
 
-- Documentation & Guides: <https://piteengine.github.io/pite>
-- Assets Guide: <https://piteengine.github.io/pite/guides/assets>
+- Documentation & Guides: <https://piteengine.github.io/docs>
+- Assets Guide: <https://piteengine.github.io/docs/guides/assets>
 - API Docs: <https://docs.rs/pite-assets>
 - Engine Repository: <https://github.com/piteengine/pite>
 

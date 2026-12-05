@@ -10,8 +10,8 @@ Published in lockstep with the engine: `pite-project 0.x.y` corresponds to engin
 
 ## Documentation
 
-- Documentation & Guides: <https://piteengine.github.io/pite>
-- Manifest Reference: <https://piteengine.github.io/pite/reference/manifest>
+- Documentation & Guides: <https://piteengine.github.io/docs>
+- Manifest Reference: <https://piteengine.github.io/docs/reference/manifest>
 - API Docs: <https://docs.rs/pite-project>
 - Engine Repository: <https://github.com/piteengine/pite>
 

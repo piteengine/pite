@@ -10,7 +10,7 @@ Published in lockstep with the engine: `pite-core 0.x.y` corresponds to engine v
 
 ## Documentation
 
-- Documentation & Guides: <https://piteengine.github.io/pite>
+- Documentation & Guides: <https://piteengine.github.io/docs>
 - API Docs: <https://docs.rs/pite-core>
 - Engine Repository: <https://github.com/piteengine/pite>
 
