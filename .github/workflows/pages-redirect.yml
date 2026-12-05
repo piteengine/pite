@@ -1,0 +1,42 @@
+name: Pages Redirect
+
+# Deploys the /pite -> /docs redirect to this repository's GitHub Pages site.
+# Runs only when the redirect files (or this workflow) change.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/pages-redirect/**"
+      - ".github/workflows/pages-redirect.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-redirect"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy redirect
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+      - name: Configure pages
+        uses: actions/configure-pages@v6
+      - name: Upload artifacts
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .github/pages-redirect
+      - name: Deploy to GitHub pages
+        uses: actions/deploy-pages@v5
+        id: deployment
