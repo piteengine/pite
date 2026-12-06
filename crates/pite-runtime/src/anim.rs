@@ -42,36 +42,46 @@ impl AnimationManager {
         self.players.clear();
         host.clear_anim_snapshots();
 
-        let nodes: Vec<(String, String, String, String, f64, bool, String, f64)> =
-            host.with_tree(|tree| {
-                tree.iter()
-                    .filter(|n| n.type_name == "AnimationPlayer")
-                    .map(|n| {
-                        let library = prop_str(n.props.get("library"));
-                        let autoplay = prop_str(n.props.get("autoplay"));
-                        let current_animation = prop_str(n.props.get("current_animation"));
-                        let speed_scale = prop_f64(n.props.get("speed_scale"), 1.0);
-                        let playing = matches!(n.props.get("playing"), Some(PropValue::Bool(true)));
-                        let process_mode = match prop_str(n.props.get("process_mode")).as_str() {
-                            "physics" => "physics".to_string(),
-                            _ => "process".to_string(),
-                        };
-                        let blend_time = prop_f64(n.props.get("blend_time"), 0.0);
-                        (
-                            n.id.to_string(),
-                            library,
-                            autoplay,
-                            current_animation,
-                            speed_scale,
-                            playing,
-                            process_mode,
-                            blend_time,
-                        )
-                    })
-                    .collect()
-            });
+        struct CollectedAnimNode {
+            id: String,
+            library_path: String,
+            autoplay: String,
+            current_animation: String,
+            speed_scale: f64,
+            playing: bool,
+            process_mode: String,
+            blend_time: f64,
+        }
 
-        for (
+        let nodes: Vec<CollectedAnimNode> = host.with_tree(|tree| {
+            tree.iter()
+                .filter(|n| n.type_name == "AnimationPlayer")
+                .map(|n| {
+                    let library_path = prop_str(n.props.get("library"));
+                    let autoplay = prop_str(n.props.get("autoplay"));
+                    let current_animation = prop_str(n.props.get("current_animation"));
+                    let speed_scale = prop_f64(n.props.get("speed_scale"), 1.0);
+                    let playing = matches!(n.props.get("playing"), Some(PropValue::Bool(true)));
+                    let process_mode = match prop_str(n.props.get("process_mode")).as_str() {
+                        "physics" => "physics".to_string(),
+                        _ => "process".to_string(),
+                    };
+                    let blend_time = prop_f64(n.props.get("blend_time"), 0.0);
+                    CollectedAnimNode {
+                        id: n.id.to_string(),
+                        library_path,
+                        autoplay,
+                        current_animation,
+                        speed_scale,
+                        playing,
+                        process_mode,
+                        blend_time,
+                    }
+                })
+                .collect()
+        });
+
+        for CollectedAnimNode {
             id,
             library_path,
             autoplay,
@@ -80,7 +90,7 @@ impl AnimationManager {
             playing,
             process_mode,
             blend_time,
-        ) in nodes
+        } in nodes
         {
             let resolved_library = if library_path.is_empty() {
                 PathBuf::new()
