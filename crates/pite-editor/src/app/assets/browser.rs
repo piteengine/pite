@@ -400,6 +400,7 @@ impl EditorApp {
             {
                 "py" => icons::Icon::Script,
                 "ptscn" => icons::Icon::Scene,
+                "ptanim" => icons::Icon::AnimationPlayer,
                 "toml" | "cfg" | "ini" | "json" | "yaml" | "yml" => icons::Icon::Gear,
                 "ptatlas" | "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "svg" => {
                     icons::Icon::Image

@@ -462,14 +462,44 @@ impl EditorApp {
                                         } else {
                                             false
                                         };
+                                        let key_w = if self.anim_editor.library.is_some()
+                                            && !self.anim_editor.selected_clip.is_empty()
+                                        {
+                                            22.0
+                                        } else {
+                                            0.0
+                                        };
+                                        let effective_val_w = (val_w - key_w).max(40.0);
                                         if !handled_by_picker {
                                             if let Some(new_val) = self.render_prop_editor(
                                                 ui,
                                                 &current_val,
                                                 &def.hint,
-                                                val_w,
+                                                effective_val_w,
                                             ) {
                                                 self.set_prop(node_id, key, new_val);
+                                            }
+                                        }
+
+                                        if self.anim_editor.library.is_some()
+                                            && !self.anim_editor.selected_clip.is_empty()
+                                        {
+                                            let kf_btn = egui::Button::new(
+                                                egui::RichText::new("◆")
+                                                    .size(12.0)
+                                                    .color(crate::theme::ACCENT),
+                                            )
+                                            .frame(false);
+                                            if ui
+                                                .add(kf_btn)
+                                                .on_hover_text("Insert animation keyframe")
+                                                .clicked()
+                                            {
+                                                self.insert_keyframe_from_inspector(
+                                                    node_id.as_str(),
+                                                    key,
+                                                    current_val.clone(),
+                                                );
                                             }
                                         }
 

@@ -76,6 +76,7 @@ pub(crate) enum DockTab {
     Assets,
     Inspector,
     Console,
+    Animation,
     AtlasEditor,
     Viewport,
     Code,
@@ -89,6 +90,7 @@ impl DockTab {
             Self::Assets => "assets".to_string(),
             Self::Inspector => "inspector".to_string(),
             Self::Console => "console".to_string(),
+            Self::Animation => "animation".to_string(),
             Self::AtlasEditor => "atlas_editor".to_string(),
             Self::Viewport => "viewport".to_string(),
             Self::Code => "code".to_string(),
@@ -102,6 +104,7 @@ impl DockTab {
             "assets" => Some(Self::Assets),
             "inspector" => Some(Self::Inspector),
             "console" => Some(Self::Console),
+            "animation" => Some(Self::Animation),
             "atlas_editor" => Some(Self::AtlasEditor),
             "viewport" => Some(Self::Viewport),
             "code" => Some(Self::Code),
@@ -117,6 +120,7 @@ impl DockTab {
             Self::Assets => "Assets",
             Self::Inspector => "Inspector",
             Self::Console => "Console",
+            Self::Animation => "Animation",
             Self::AtlasEditor => "Atlas Editor",
             Self::Viewport => "Viewport",
             Self::Code => "Code",
@@ -133,6 +137,7 @@ impl DockTab {
             Self::Assets => Icon::Folder.as_str(),
             Self::Inspector => regular::SLIDERS_HORIZONTAL,
             Self::Console => regular::TERMINAL,
+            Self::Animation => regular::FILM_STRIP,
             Self::AtlasEditor => Icon::Image.as_str(),
             Self::Viewport => Icon::Node2D.as_str(),
             Self::Code => Icon::Script.as_str(),
@@ -168,7 +173,8 @@ impl Default for DockLayout {
         slots[DockSlot::LeftBottom.index()] = vec![DockTab::Assets];
         slots[DockSlot::RightTop.index()] = vec![DockTab::Inspector];
         slots[DockSlot::RightBottom.index()] = Vec::new();
-        slots[DockSlot::Bottom.index()] = vec![DockTab::Console, DockTab::AtlasEditor];
+        slots[DockSlot::Bottom.index()] =
+            vec![DockTab::Console, DockTab::Animation, DockTab::AtlasEditor];
         slots[DockSlot::Center.index()] = vec![DockTab::Viewport, DockTab::Code];
         Self {
             slots,
@@ -185,9 +191,19 @@ impl DockLayout {
     }
 
     pub(crate) fn load() -> Self {
-        Self::layout_file()
+        let mut layout = Self::layout_file()
             .and_then(|p| Self::read_file(&p))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let has_anim = layout
+            .slots
+            .iter()
+            .flatten()
+            .any(|t| *t == DockTab::Animation)
+            || layout.floating.iter().any(|f| f.tab == DockTab::Animation);
+        if !has_anim {
+            layout.slots[DockSlot::Bottom.index()].push(DockTab::Animation);
+        }
+        layout
     }
 
     pub(crate) fn save(&self) {
@@ -630,11 +646,11 @@ impl EditorApp {
             let user_width_id = ui.make_persistent_id("inspector_user_width");
             let mut user_width = ui
                 .data_mut(|d| d.get_temp::<f32>(user_width_id))
-                .unwrap_or(320.0);
+                .unwrap_or(350.0);
             if let Some(resize_resp) = ui.read_response(resize_id) {
                 if resize_resp.dragged() || resize_resp.drag_stopped() {
                     if let Some(pointer) = resize_resp.interact_pointer_pos() {
-                        user_width = (ui.max_rect().right() - pointer.x).clamp(260.0, 560.0);
+                        user_width = (ui.max_rect().right() - pointer.x).clamp(310.0, 610.0);
                         ui.data_mut(|d| d.insert_temp(user_width_id, user_width));
                     }
                 }
@@ -1098,6 +1114,13 @@ impl EditorApp {
                     self.save_atlas_editor();
                 }
             }
+            DockTab::Animation => {
+                if self.anim_editor.library.is_some()
+                    && icons::icon_button(ui, Icon::Save, "Save animation library").clicked()
+                {
+                    self.save_anim_library();
+                }
+            }
             DockTab::Inspector | DockTab::PluginBottom(_) => {}
         }
     }
@@ -1140,6 +1163,9 @@ impl EditorApp {
                             });
                         }
                     });
+            }
+            DockTab::Animation => {
+                self.show_animation_panel(ui);
             }
             DockTab::Console => {
                 egui::Frame::NONE

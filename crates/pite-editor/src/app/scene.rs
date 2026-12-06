@@ -18,6 +18,9 @@ impl EditorApp {
         if self.atlas_editor.as_ref().is_some_and(|ed| ed.dirty) {
             self.save_atlas_editor();
         }
+        if self.anim_editor.dirty {
+            self.save_anim_library();
+        }
     }
 
     /// Scene data must not capture playtest mutations by default. Drop the save,
@@ -45,6 +48,7 @@ impl EditorApp {
     /// Write the scene without the playtest guard. Only the warning modal's
     /// explicit Save Anyway action should call this.
     pub(super) fn save_scene_unchecked(&mut self) {
+        self.restore_anim_preview();
         let source = match std::fs::metadata(&self.scene_path) {
             Ok(_) => match pite_scene::load_scene(&self.scene_path) {
                 Ok(doc) => Some(doc),

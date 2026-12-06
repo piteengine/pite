@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+mod animation;
+mod animation_curve;
 mod assets;
 mod assets_fs;
 mod code;
@@ -222,6 +224,7 @@ pub struct EditorApp {
     pub(super) tilemap_selected_frame: Option<String>,
     pub(super) tilemap_eraser: bool,
     pub(super) atlas_editor: Option<inspector::AtlasEditorState>,
+    pub(super) anim_editor: animation::AnimEditorState,
     pub(super) trust_store: Option<PathBuf>,
     pub(super) workspace_root: PathBuf,
     pub(super) workspace_trusted: bool,
@@ -331,6 +334,7 @@ impl EditorApp {
             tilemap_selected_frame: None,
             tilemap_eraser: false,
             atlas_editor: None,
+            anim_editor: animation::AnimEditorState::default(),
             trust_store,
             workspace_root,
             workspace_trusted,
@@ -633,6 +637,20 @@ impl EditorApp {
                 self.session.host().set_tilemap_doc(node_id, doc);
                 self.session.rebuild_physics();
             }
+            undo::UndoCommand::AnimLibrary {
+                res_path,
+                before,
+                after,
+            } => {
+                let target = if is_undo { before } else { after };
+                if self.anim_editor.library_res_path.as_deref() == Some(res_path.as_str()) {
+                    self.anim_editor.library = Some(target.clone());
+                    self.anim_editor.dirty = true;
+                    if !self.anim_editor.preview_snapshot.is_empty() {
+                        self.apply_anim_preview();
+                    }
+                }
+            }
             undo::UndoCommand::AtlasEdit { path, old, new, .. } => {
                 let target = if is_undo { old } else { new };
                 pite_render::atlas::save_atlas(path, target)?;
@@ -797,6 +815,7 @@ impl EditorApp {
 
 impl eframe::App for EditorApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.sync_anim_editor_for_selection();
         let cmd = |key: egui::Key| {
             ctx.input(|i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(key))
         };
