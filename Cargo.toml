@@ -14,6 +14,7 @@ homepage = "https://piteengine.github.io/docs"
 [workspace.dependencies]
 # internal
 pite-assets = { path = "crates/pite-assets", version = "0.5.0" }
+pite-anim = { path = "crates/pite-anim", version = "0.5.0" }
 pite-core = { path = "crates/pite-core", version = "0.5.0" }
 pite-editor = { path = "crates/pite-editor", version = "0.5.0" }
 pite-project = { path = "crates/pite-project", version = "0.5.0" }
