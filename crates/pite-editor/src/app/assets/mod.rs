@@ -404,6 +404,16 @@ impl EditorApp {
                 .map(|r| format!("res://{}", r.to_string_lossy().replace('\\', "/")))
                 .unwrap_or_else(|_| file.display().to_string());
             self.open_atlas_editor(file.to_path_buf(), res_path);
+        } else if file.extension().and_then(|e| e.to_str()) == Some("ptanim") {
+            let root = self
+                .project_dir
+                .clone()
+                .unwrap_or_else(|| PathBuf::from("."));
+            let res_path = file
+                .strip_prefix(&root)
+                .map(|r| format!("res://{}", r.to_string_lossy().replace('\\', "/")))
+                .unwrap_or_else(|_| file.display().to_string());
+            self.open_anim_library_file(file.to_path_buf(), res_path);
         } else {
             self.log(format!("no opener for {}", file.display()));
         }

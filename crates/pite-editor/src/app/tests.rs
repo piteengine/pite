@@ -1244,7 +1244,7 @@ fn dock_layout_move_float_and_round_trip() {
     assert!(layout.slot_tabs(DockSlot::RightBottom).is_empty());
     assert_eq!(
         layout.slot_tabs(DockSlot::Bottom),
-        &[DockTab::Console, DockTab::AtlasEditor]
+        &[DockTab::Console, DockTab::Animation, DockTab::AtlasEditor]
     );
     assert_eq!(
         layout.slot_tabs(DockSlot::Center),
@@ -1258,7 +1258,10 @@ fn dock_layout_move_float_and_round_trip() {
 
     // Float Console and verify it leaves Bottom, then dock back to Bottom.
     layout.float_tab(&DockTab::Console);
-    assert_eq!(layout.slot_tabs(DockSlot::Bottom), &[DockTab::AtlasEditor]);
+    assert_eq!(
+        layout.slot_tabs(DockSlot::Bottom),
+        &[DockTab::Animation, DockTab::AtlasEditor]
+    );
     assert_eq!(layout.floating.len(), 1);
     assert_eq!(layout.floating[0].tab, DockTab::Console);
     assert_eq!(layout.floating[0].return_slot, DockSlot::Bottom);
@@ -1274,7 +1277,7 @@ fn dock_layout_move_float_and_round_trip() {
     assert!(layout.floating.is_empty());
     assert_eq!(
         layout.slot_tabs(DockSlot::Bottom),
-        &[DockTab::AtlasEditor, DockTab::Console]
+        &[DockTab::Animation, DockTab::AtlasEditor, DockTab::Console]
     );
     assert!(!layout.bottom_collapsed);
 }

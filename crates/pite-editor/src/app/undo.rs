@@ -134,6 +134,11 @@ pub(super) enum UndoCommand {
         new: Atlas,
         coalesce_key: Option<String>,
     },
+    AnimLibrary {
+        res_path: String,
+        before: pite_anim::AnimationLibrary,
+        after: pite_anim::AnimationLibrary,
+    },
 }
 
 impl UndoCommand {
@@ -147,6 +152,7 @@ impl UndoCommand {
             Self::RemoveSubtree { snapshot } => format!("Delete {}", snapshot.root_id),
             Self::TileMapStroke { node_id, .. } => format!("Paint {node_id}"),
             Self::AtlasEdit { .. } => "Edit Atlas".to_string(),
+            Self::AnimLibrary { .. } => "Edit Animation".to_string(),
         }
     }
 
