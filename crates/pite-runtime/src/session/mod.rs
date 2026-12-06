@@ -68,6 +68,7 @@ pub struct GameSession {
     atlas_cache: HashMap<PathBuf, pite_render::atlas::Atlas>,
     tilemap_cache: HashMap<String, BakedTileMap>,
     has_animated_sprites: bool,
+    anim_manager: crate::anim::AnimationManager,
     camera_pos: Option<(f64, f64)>,
 }
 
@@ -121,6 +122,7 @@ impl GameSession {
             atlas_cache: HashMap::new(),
             tilemap_cache: HashMap::new(),
             has_animated_sprites: false,
+            anim_manager: crate::anim::AnimationManager::new(),
             camera_pos: None,
         };
         pite_script::set_current_host(session.host.clone());

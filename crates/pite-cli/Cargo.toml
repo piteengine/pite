@@ -39,6 +39,7 @@ pite-core.workspace = true
 pite-scene.workspace = true
 pite-project.workspace = true
 pite-script.workspace = true
+pite-anim.workspace = true
 pite-assets.workspace = true
 
 [dev-dependencies]

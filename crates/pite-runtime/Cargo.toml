@@ -28,6 +28,7 @@ tracing.workspace = true
 winit.workspace = true
 zip.workspace = true
 notify = { version = "9", optional = true }
+pite-anim.workspace = true
 pite-audio.workspace = true
 pite-core.workspace = true
 pite-physics.workspace = true

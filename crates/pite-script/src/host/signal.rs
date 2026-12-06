@@ -77,12 +77,32 @@ pub fn fire_area_exited(
     emit_single_arg_signal(host, area_id, "area_exited", other_area_id)
 }
 
+pub fn fire_animation_started(
+    host: &ScriptHost,
+    node_id: &str,
+    anim_name: &str,
+) -> anyhow::Result<()> {
+    emit_single_arg_signal(host, node_id, "animation_started", anim_name)
+}
+
 pub fn fire_animation_finished(
     host: &ScriptHost,
     node_id: &str,
     anim_name: &str,
 ) -> anyhow::Result<()> {
     emit_single_arg_signal(host, node_id, "animation_finished", anim_name)
+}
+
+pub fn fire_animation_changed(
+    host: &ScriptHost,
+    node_id: &str,
+    old_name: &str,
+    new_name: &str,
+) -> anyhow::Result<()> {
+    Python::attach(|py| {
+        let args = PyTuple::new(py, [old_name, new_name])?;
+        host.emit(py, node_id, "animation_changed", &args)
+    })
 }
 
 pub fn fire_animation_looped(

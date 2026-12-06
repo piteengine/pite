@@ -128,6 +128,21 @@ impl Finding {
 
     // ---- Project-level -------------------------------------------------
 
+    pub fn animation_library_issue(
+        file: impl Into<String>,
+        message: impl Into<String>,
+        why: impl Into<String>,
+        fix: impl Into<String>,
+    ) -> Self {
+        Self::error(
+            Kind::Asset,
+            Location::file(file),
+            Spans::text(message),
+            Spans::text(why),
+            Spans::text(fix),
+        )
+    }
+
     pub fn missing_project_root(start: &Path) -> Self {
         Self::error(
             Kind::Project,

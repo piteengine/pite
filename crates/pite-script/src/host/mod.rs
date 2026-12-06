@@ -6,8 +6,8 @@ mod signal;
 
 pub use proxy::{proxy_for, resolve_caller, resolve_caller_py, NodeProxy};
 pub use signal::{
-    fire_animation_finished, fire_animation_looped, fire_area_entered, fire_area_exited,
-    fire_body_entered, fire_body_exited, BoundSignal,
+    fire_animation_changed, fire_animation_finished, fire_animation_looped, fire_animation_started,
+    fire_area_entered, fire_area_exited, fire_body_entered, fire_body_exited, BoundSignal,
 };
 
 use std::collections::HashMap;
@@ -123,6 +123,59 @@ pub struct ScriptHost {
     /// Active runtime plugin & autoload host (`None` in safe mode or when no plugins exist).
     plugin_host: RwLock<Option<Arc<crate::PluginHost>>>,
     tilemaps: Mutex<TilemapStore>,
+    anim_commands: Mutex<Vec<AnimCommand>>,
+    anim_snapshots: Mutex<HashMap<String, AnimPlayerSnapshot>>,
+}
+
+/// Control command queued from Python `AnimationPlayer` bindings to the runtime.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AnimCommand {
+    Play {
+        node_id: String,
+        name: Option<String>,
+        custom_blend: f64,
+        custom_speed: f64,
+        from_end: bool,
+    },
+    PlayBackwards {
+        node_id: String,
+        name: Option<String>,
+        custom_blend: f64,
+    },
+    Pause {
+        node_id: String,
+    },
+    Stop {
+        node_id: String,
+        keep_state: bool,
+    },
+    Seek {
+        node_id: String,
+        seconds: f64,
+        update: bool,
+        fire_methods: bool,
+    },
+    Advance {
+        node_id: String,
+        delta: f64,
+    },
+    Queue {
+        node_id: String,
+        name: String,
+    },
+    ClearQueue {
+        node_id: String,
+    },
+}
+
+/// Read-only runtime state snapshot for an `AnimationPlayer`, synced from `pite-runtime`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AnimPlayerSnapshot {
+    pub is_playing: bool,
+    pub current_animation: String,
+    pub position: f64,
+    pub clip_lengths: HashMap<String, f64>,
+    pub animation_list: Vec<String>,
 }
 
 /// Permitted primitive types for signal argument payloads.
@@ -150,6 +203,8 @@ impl ScriptHost {
             schemas: RwLock::new(Arc::new(SchemaRegistry::new())),
             plugin_host: RwLock::new(None),
             tilemaps: Mutex::new(TilemapStore::default()),
+            anim_commands: Mutex::new(Vec::new()),
+            anim_snapshots: Mutex::new(HashMap::new()),
         }
     }
 
@@ -768,6 +823,67 @@ impl ScriptHost {
 
     pub fn invalidate_proxy_cache(&self, node: &str) {
         lock_or_recover(&self.proxy_cache).retain(|(src, _), _| src != node);
+    }
+
+    /// Invokes a named Python method on the script instance registered for `node_path`.
+    pub fn call_method(
+        &self,
+        node_path: &str,
+        method: &str,
+        args: &[pite_core::PropValue],
+    ) -> anyhow::Result<()> {
+        Python::attach(|py| {
+            let inst = self
+                .lookup_instance(py, node_path)
+                .ok_or_else(|| anyhow::anyhow!("{node_path}: no script instance registered"))?;
+            let callable = inst
+                .bind(py)
+                .getattr(method)
+                .map_err(|_| anyhow::anyhow!("{node_path}: method {method:?} not found"))?;
+            let mut py_args = Vec::with_capacity(args.len());
+            for arg in args {
+                py_args.push(crate::python::prop_value_to_py(py, arg)?);
+            }
+            let tuple = PyTuple::new(py, py_args).map_err(|e| anyhow::anyhow!("{e}"))?;
+            if let Err(e) = callable.call(tuple, None) {
+                e.print_and_set_sys_last_vars(py);
+                anyhow::bail!("{node_path}.{method} raised: {e}");
+            }
+            Ok(())
+        })
+    }
+
+    /// Enqueues an `AnimationPlayer` control command for the runtime to process.
+    pub fn push_anim_command(&self, cmd: AnimCommand) {
+        lock_or_recover(&self.anim_commands).push(cmd);
+    }
+
+    /// Drains all queued `AnimationPlayer` control commands.
+    pub fn drain_anim_commands(&self) -> Vec<AnimCommand> {
+        std::mem::take(&mut *lock_or_recover(&self.anim_commands))
+    }
+
+    /// Updates the synced runtime snapshot for an `AnimationPlayer` node.
+    pub fn set_anim_snapshot(&self, node_id: &str, snapshot: AnimPlayerSnapshot) {
+        lock_or_recover(&self.anim_snapshots).insert(node_id.to_string(), snapshot);
+    }
+
+    /// Returns the last synced runtime snapshot for an `AnimationPlayer` node.
+    pub fn anim_snapshot(&self, node_id: &str) -> AnimPlayerSnapshot {
+        lock_or_recover(&self.anim_snapshots)
+            .get(node_id)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Clears all queued `AnimationPlayer` control commands.
+    pub fn clear_anim_commands(&self) {
+        lock_or_recover(&self.anim_commands).clear();
+    }
+
+    /// Clears all synced `AnimationPlayer` snapshots.
+    pub fn clear_anim_snapshots(&self) {
+        lock_or_recover(&self.anim_snapshots).clear();
     }
 }
 

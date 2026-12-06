@@ -17,9 +17,9 @@ mod tests;
 pub(crate) mod props;
 
 use nodes::{
-    PyAnimatedSprite2D, PyArea2D, PyButton, PyCamera2D, PyCenterContainer, PyCharacterBody2D,
-    PyCollisionShape2D, PyGridContainer, PyHBoxContainer, PyHFlowContainer, PyLabel,
-    PyMarginContainer, PyNode, PyNode2D, PyRigidBody2D, PyScrollContainer, PySprite2D,
+    PyAnimatedSprite2D, PyAnimationPlayer, PyArea2D, PyButton, PyCamera2D, PyCenterContainer,
+    PyCharacterBody2D, PyCollisionShape2D, PyGridContainer, PyHBoxContainer, PyHFlowContainer,
+    PyLabel, PyMarginContainer, PyNode, PyNode2D, PyRigidBody2D, PyScrollContainer, PySprite2D,
     PyStaticBody2D, PyTileMap2D, PyTimer, PyVBoxContainer, PyVFlowContainer,
 };
 
@@ -304,6 +304,7 @@ fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyNode2D>()?;
     m.add_class::<PySprite2D>()?;
     m.add_class::<PyAnimatedSprite2D>()?;
+    m.add_class::<PyAnimationPlayer>()?;
     m.add_class::<PyCamera2D>()?;
     m.add_class::<PyTimer>()?;
     m.add_class::<PyLabel>()?;
@@ -1318,4 +1319,45 @@ pub(crate) fn host_and_path(
     let host = crate::host::current_host()
         .ok_or_else(|| pyo3::exceptions::PyRuntimeError::new_err("no script host"))?;
     Ok((host, node_path))
+}
+
+/// Converts a [`pite_core::PropValue`] into a Python object for method dispatch.
+pub(crate) fn prop_value_to_py(
+    py: Python<'_>,
+    value: &pite_core::PropValue,
+) -> anyhow::Result<Py<PyAny>> {
+    use pyo3::IntoPyObject as _;
+    let obj = match value {
+        pite_core::PropValue::Str(s) => s
+            .as_str()
+            .into_pyobject(py)
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .into_any()
+            .unbind(),
+        pite_core::PropValue::Num(n) => n
+            .into_pyobject(py)
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .into_any()
+            .unbind(),
+        pite_core::PropValue::Int(i) => i
+            .into_pyobject(py)
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .into_any()
+            .unbind(),
+        pite_core::PropValue::Bool(b) => (*b)
+            .into_pyobject(py)
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .to_owned()
+            .into_any()
+            .unbind(),
+        pite_core::PropValue::Vec2(x, y) => Py::new(py, crate::vec2::Vec2::new(*x, *y))
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .into_any(),
+        pite_core::PropValue::Color(r, g, b, a) => (*r, *g, *b, *a)
+            .into_pyobject(py)
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .into_any()
+            .unbind(),
+    };
+    Ok(obj)
 }
