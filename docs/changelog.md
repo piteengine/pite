@@ -4,6 +4,12 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **AnimationPlayer & Keyframe Timeline**:
+    - Added the `pite-anim` crate and `.ptanim` TOML animation library format supporting **Property** (`Nearest` / `Linear` / `Cubic` interpolation, `Continuous` / `Discrete` update modes), **Bezier** (per-channel 2D cubic Bezier curves with `Free` / `Aligned` / `Auto` handles on scalar properties and sub-channels like `position.y` or `modulate.a`), and **Method** (edge-triggered Python/node method calls with typed arguments) tracks.
+    - Registered the `AnimationPlayer` node (`library`, `autoplay`, `current_animation`, `speed_scale`, `playing`, `process_mode`, `blend_time`) with `animation_started`, `animation_finished`, and `animation_changed` signals, `.ptanim` asset tracking in `pite-assets`, runtime playback + crossfade blending in `pite-runtime`, and full `pite.AnimationPlayer` Python bindings in `pite-script`.
+    - Added the **Animation** bottom dock tab in `pite-editor` with library management, interactive Dope Sheet (click/drag keyframes, double-click insert, `Delete`, `Ctrl+C`/`Ctrl+V`, `Ctrl+Scroll` zoom, unified vertical scroll with resizable collapsible node/property tree), auto-collapsible Keyframe & Track Inspector with inline Bezier Curve Editor (`Fit`, wheel Y-zoom, middle-drag Y-pan), non-destructive viewport preview snapshotting, and unified Undo/Redo.
+    - Added `.ptanim` library validation in `pite check`, narrowed `pite.play()` audio scanning so `anim.play()` calls are not flagged as missing audio assets, and added the `examples/animation-demo` example project.
+
 - **Documentation Site Move**:
     - The documentation site now publishes to `https://piteengine.github.io/docs` from the dedicated [`piteengine/docs`](https://github.com/piteengine/docs) repository, and the old `/pite` URL redirects there. Documentation sources remain in `docs/` in this repository.
 - **Viewport Edit Modes (`Q` / `W` / `E` / `S`)**:

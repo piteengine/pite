@@ -60,6 +60,12 @@ All 2D spatial objects inherit from `pite.Node2D`:
 
 - **`Timer`**: Standalone timing node providing `wait_time: float` and `current_elapsed: float`. Fires the engine-owned `timeout` signal each time `wait_time` seconds elapse (looping automatically). Non-positive `wait_time` values pause the timer.
 
+### Animation Player
+
+- **`AnimationPlayer`**: Inherits `Node`. Plays keyframe animations from a `.ptanim` library (`library: str`) with Property, Bezier curve, and Method tracks. Properties: `library: str`, `autoplay: str`, `current_animation: str`, `speed_scale: float`, `playing: bool`, `process_mode: str` (`"process"` or `"physics"`), and `blend_time: float`.
+    - Methods: `play(name=None, custom_blend=-1.0, custom_speed=1.0, from_end=False)`, `play_backwards(name=None, custom_blend=-1.0)`, `pause()`, `stop(keep_state=False)`, `seek(seconds, update=True, fire_methods=False)`, `advance(delta)`, `queue(name)`, `clear_queue()`, `is_playing() -> bool`, `get_current_animation_position() -> float`, `get_current_animation_length() -> float`, `has_animation(name) -> bool`, `get_animation_list() -> list[str]`.
+    - Signals: `animation_started(name: str)`, `animation_finished(name: str)`, `animation_changed(old_name: str, new_name: str)`.
+
 ---
 
 ## Node References and Navigation

@@ -1,0 +1,55 @@
+format_version = 1
+root = "root"
+
+[[node]]
+id = "root"
+type = "Node2D"
+name = "Root"
+
+[node.script]
+path = "res://scripts/hero.py"
+class = "HeroController"
+
+[[node]]
+id = "hero_rect"
+type = "Sprite2D"
+name = "HeroSprite"
+parent = "root"
+
+[node.props]
+modulate = "[11, 147, 135, 255]"
+texture = "res://assets/character.png"
+
+[[node]]
+id = "status_label"
+type = "Label"
+name = "StatusLabel"
+parent = "root"
+
+[node.props]
+position = [-100.0, 200.0]
+size = [200.0, 40.0]
+text = "Press Space or click Jump!"
+
+[[node]]
+id = "jump_btn"
+type = "Button"
+name = "JumpButton"
+parent = "root"
+
+[node.props]
+position = [-60.0, 250.0]
+size = [120.0, 36.0]
+text = "Jump!"
+
+[[node]]
+id = "anim"
+type = "AnimationPlayer"
+name = "Anim"
+parent = "root"
+
+[node.props]
+autoplay = "idle"
+current_animation = "idle"
+library = "res://anims/hero.ptanim"
+playing = true
