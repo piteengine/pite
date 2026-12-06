@@ -272,6 +272,10 @@ mod tests {
             vec!["AnimatedSprite2D", "Node2D", "Node"]
         );
         assert_eq!(
+            inheritance_chain("AnimationPlayer"),
+            vec!["AnimationPlayer", "Node"]
+        );
+        assert_eq!(
             inheritance_chain("CharacterBody2D"),
             vec![
                 "CharacterBody2D",
@@ -315,6 +319,21 @@ mod tests {
         let rigid = type_props("RigidBody2D");
         let keys: Vec<&str> = rigid.iter().map(|p| p.key).collect();
         assert_eq!(keys, vec!["mass", "gravity_scale", "lock_rotation"]);
+
+        let player_props = type_props("AnimationPlayer");
+        let keys: Vec<&str> = player_props.iter().map(|p| p.key).collect();
+        assert_eq!(
+            keys,
+            vec![
+                "library",
+                "autoplay",
+                "current_animation",
+                "speed_scale",
+                "playing",
+                "process_mode",
+                "blend_time",
+            ]
+        );
     }
 
     #[test]

@@ -271,6 +271,7 @@ pub fn reimport_project(root: &Path) -> Result<(AssetRegistry, ReimportReport)> 
                 Ok(()) => reimported.push(res_path.clone()),
                 Err(_) => failed.push(res_path.clone()),
             },
+            None if ext == "ptanim" => continue,
             None => failed.push(res_path.clone()),
         }
     }
@@ -312,7 +313,7 @@ pub fn reimport_project(root: &Path) -> Result<(AssetRegistry, ReimportReport)> 
 /// noise, not a bug: both callers use this to verify that literal
 /// references exist, not to prove the set is complete.
 pub fn played_assets(text: &str) -> Vec<&str> {
-    call_string_literals(text, "play")
+    call_string_literals(text, "pite.play")
 }
 
 /// Extract literal `res://…` or relative scene arguments from `change_scene("…")` calls.

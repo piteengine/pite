@@ -147,9 +147,17 @@ pub(crate) fn res_path_for(root: &Path, fs_path: &Path) -> Result<String> {
     Ok(format!("res://{joined}"))
 }
 
+/// File extensions tracked in `assets.pite.toml` without a binary importer.
+const TRACKED_NON_IMPORTER_EXTS: &[&str] = &["ptanim"];
+
+pub(crate) fn is_tracked_extension(ext: &str, importers: &[Box<dyn Importer>]) -> bool {
+    TRACKED_NON_IMPORTER_EXTS.contains(&ext) || importers.iter().any(|i| i.match_ext(ext))
+}
+
 /// Recursive walk of `root`, skipping hidden files/dirs (any component
 /// starting with `.`), `target/`, `dist/`, `.git/`. Keeps only files
-/// whose lowercase extension matches a [`default_importers`] entry.
+/// whose lowercase extension matches a [`default_importers`] entry or a
+/// tracked asset extension (such as `.ptanim`).
 pub fn scan_files(root: &Path) -> Result<Vec<ScannedFile>> {
     let importers = default_importers();
     let mut out = Vec::new();
@@ -189,7 +197,7 @@ pub fn scan_files(root: &Path) -> Result<Vec<ScannedFile>> {
                 .and_then(|e| e.to_str())
                 .unwrap_or("")
                 .to_lowercase();
-            if !importers.iter().any(|i| i.match_ext(&ext)) {
+            if !is_tracked_extension(&ext, &importers) {
                 continue;
             }
             let bytes = std::fs::read(&fs_path).map_err(|source| AssetError::Io {

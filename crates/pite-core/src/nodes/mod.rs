@@ -7,6 +7,7 @@
 //! editor's add-node menu filters them out.
 
 pub mod animated_sprite2d;
+pub mod animation_player;
 pub mod area2d;
 pub mod button;
 pub mod camera2d;
@@ -69,4 +70,5 @@ pub static ALL_NODES: &[&NodeTypeSchema] = &[
     &scroll_container::SCHEMA,
     // Misc
     &timer::SCHEMA,
+    &animation_player::SCHEMA,
 ];

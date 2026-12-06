@@ -140,6 +140,20 @@ fn builtin_signals_for(type_name: &str) -> Vec<SignalSchema> {
                 payload: vec![Cow::Borrowed("str")],
             },
         ],
+        "AnimationPlayer" => vec![
+            SignalSchema {
+                name: Cow::Borrowed("animation_started"),
+                payload: vec![Cow::Borrowed("str")],
+            },
+            SignalSchema {
+                name: Cow::Borrowed("animation_finished"),
+                payload: vec![Cow::Borrowed("str")],
+            },
+            SignalSchema {
+                name: Cow::Borrowed("animation_changed"),
+                payload: vec![Cow::Borrowed("str"), Cow::Borrowed("str")],
+            },
+        ],
         "Area2D" => vec![
             SignalSchema {
                 name: Cow::Borrowed("body_entered"),
@@ -435,6 +449,21 @@ mod tests {
                 .map(|s| s.name.as_ref())
                 .collect::<Vec<_>>(),
             vec!["body_entered", "body_exited", "area_entered", "area_exited"]
+        );
+        let anim_player_signals = reg.signals_for("AnimationPlayer");
+        assert_eq!(
+            anim_player_signals
+                .iter()
+                .map(|s| (
+                    s.name.as_ref(),
+                    s.payload.iter().map(|p| p.as_ref()).collect::<Vec<_>>()
+                ))
+                .collect::<Vec<_>>(),
+            vec![
+                ("animation_started", vec!["str"]),
+                ("animation_finished", vec!["str"]),
+                ("animation_changed", vec!["str", "str"]),
+            ]
         );
     }
 
