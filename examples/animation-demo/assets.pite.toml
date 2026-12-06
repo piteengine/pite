@@ -1,0 +1,9 @@
+[[asset]]
+path = "res://anims/hero.ptanim"
+hash = "a9f07633921da354"
+size = 1880
+
+[[asset]]
+path = "res://assets/character.png"
+hash = "ea5bcfee9636c8d5"
+size = 6115

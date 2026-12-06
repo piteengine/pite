@@ -1,0 +1,148 @@
+format_version = 1
+
+[clips.idle]
+length = 1.2
+loop_mode = "loop"
+fps = 30.0
+
+[[clips.idle.tracks]]
+kind = "bezier"
+node = "hero_rect"
+property = "position.y"
+
+[[clips.idle.tracks.keyframes]]
+time = 0.0
+value = 0.0
+in_handle = [
+    -0.1,
+    0.0,
+]
+out_handle = [
+    0.1998,
+    0.0,
+]
+mode = "auto"
+
+[[clips.idle.tracks.keyframes]]
+time = 0.6
+value = -30.0
+in_handle = [
+    -0.1998,
+    -0.0,
+]
+out_handle = [
+    0.1998,
+    0.0,
+]
+mode = "auto"
+
+[[clips.idle.tracks.keyframes]]
+time = 1.2
+value = 0.0
+in_handle = [
+    -0.1998,
+    0.0,
+]
+out_handle = [
+    0.1,
+    0.0,
+]
+mode = "auto"
+
+[[clips.idle.tracks]]
+kind = "property"
+node = "hero_rect"
+property = "modulate"
+interpolation = "linear"
+update_mode = "continuous"
+
+[[clips.idle.tracks.keyframes]]
+time = 0.0
+
+[clips.idle.tracks.keyframes.value]
+color = [
+    255,
+    255,
+    255,
+    255,
+]
+
+[[clips.idle.tracks.keyframes]]
+time = 0.6
+
+[clips.idle.tracks.keyframes.value]
+color = [
+    160,
+    160,
+    160,
+    255,
+]
+
+[[clips.idle.tracks.keyframes]]
+time = 1.2
+
+[clips.idle.tracks.keyframes.value]
+color = [
+    255,
+    255,
+    255,
+    255,
+]
+
+[clips.jump]
+length = 0.7
+loop_mode = "none"
+fps = 30.0
+
+[[clips.jump.tracks]]
+kind = "bezier"
+node = "hero_rect"
+property = "position.y"
+
+[[clips.jump.tracks.keyframes]]
+time = 0.0
+value = 0.0
+in_handle = [
+    -0.1,
+    0.0,
+]
+out_handle = [
+    0.009960937313735485,
+    -101.07750070095062,
+]
+mode = "free"
+
+[[clips.jump.tracks.keyframes]]
+time = 0.35
+value = -100.0
+in_handle = [
+    -0.12,
+    0.0,
+]
+out_handle = [
+    0.12,
+    0.0,
+]
+mode = "aligned"
+
+[[clips.jump.tracks.keyframes]]
+time = 0.7
+value = 0.0
+in_handle = [
+    -0.005039227008819536,
+    -99.73352301120758,
+]
+out_handle = [
+    0.1,
+    0.0,
+]
+mode = "free"
+
+[[clips.jump.tracks]]
+kind = "method"
+node = "root"
+
+[[clips.jump.tracks.keyframes]]
+time = 0.65
+method = "on_land"
+args = ["soft"]
