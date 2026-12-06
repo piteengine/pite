@@ -351,6 +351,7 @@ fn played_assets_extracts_play_literals_and_strips_comments() {
     let src = r#"
     pite.play("res://a.wav")
     pite.play('res://b.ogg')
+    self.anim.play("jump")
     # pite.play("res://commented.wav")
     x = display("res://not_play.wav")
     "#;
@@ -399,6 +400,20 @@ fn reimport_migrates_legacy_atlas_json_to_ptatlas() {
             "res://main.ptscn".to_string()
         ]
     );
+
+    cleanup(&root);
+}
+
+#[test]
+fn ptanim_files_are_tracked_assets() {
+    let root = test_dir("ptanim_tracked");
+    let anim_path = root.join("anims").join("hero.ptanim");
+    std::fs::create_dir_all(anim_path.parent().unwrap()).unwrap();
+    std::fs::write(&anim_path, "format_version = 1\n").unwrap();
+
+    let (reg, rep) = scan_project(&root).unwrap();
+    assert_eq!(rep.added, vec!["res://anims/hero.ptanim".to_string()]);
+    assert!(reg.get("res://anims/hero.ptanim").is_some());
 
     cleanup(&root);
 }
