@@ -3189,6 +3189,7 @@ dependencies = [
  "anyhow",
  "clap",
  "insta",
+ "pite-anim",
  "pite-assets",
  "pite-audio",
  "pite-core",
@@ -3205,6 +3206,15 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "zip",
+]
+
+[[package]]
+name = "pite-anim"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]
@@ -3245,6 +3255,7 @@ dependencies = [
  "arboard",
  "eframe",
  "egui-pop-phosphor",
+ "pite-anim",
  "pite-assets",
  "pite-core",
  "pite-project",
@@ -3332,6 +3343,7 @@ dependencies = [
  "anyhow",
  "image",
  "notify",
+ "pite-anim",
  "pite-audio",
  "pite-core",
  "pite-physics",
