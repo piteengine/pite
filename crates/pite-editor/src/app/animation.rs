@@ -247,9 +247,9 @@ impl EditorApp {
                     continue;
                 };
                 let key = (upd.target.node.clone(), upd.target.property.clone());
-                if !snapshot.contains_key(&key) {
+                if let std::collections::hash_map::Entry::Vacant(e) = snapshot.entry(key) {
                     if let Some(orig) = node.props.get(&upd.target.property) {
-                        snapshot.insert(key, orig.clone());
+                        e.insert(orig.clone());
                     }
                 }
                 match upd.target.channel {
@@ -918,7 +918,7 @@ impl EditorApp {
         let mut row_y_for_track: Vec<(usize, f32)> = Vec::new();
 
         let inspector_w = if self.anim_editor.selected_track.is_some() {
-            236.0
+            242.0
         } else {
             0.0
         };
@@ -927,12 +927,13 @@ impl EditorApp {
         self.anim_editor.track_col_w = self.anim_editor.track_col_w.clamp(120.0, max_track_w);
         let track_col_w = self.anim_editor.track_col_w;
         let timeline_w =
-            (ui.available_width() - track_col_w - splitter_w - inspector_w - 8.0).max(120.0);
+            (ui.available_width() - track_col_w - splitter_w - inspector_w - 28.0).max(80.0);
 
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
             // Left + Middle: unified vertical scroll so node/prop rows stay locked 1:1 with timeline rows
             ui.allocate_ui_with_layout(
-                egui::vec2(track_col_w + splitter_w + timeline_w, avail_h),
+                egui::vec2(track_col_w + splitter_w + timeline_w + 16.0, avail_h),
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
                     egui::ScrollArea::vertical()
@@ -940,6 +941,7 @@ impl EditorApp {
                         .max_height(avail_h)
                         .show(ui, |ui| {
                             ui.horizontal_top(|ui| {
+                                ui.spacing_mut().item_spacing.x = 4.0;
                                 // Left: collapsible node sections (exact 20px rows, 0 vertical spacing)
                                 ui.allocate_ui_with_layout(
                                     egui::vec2(track_col_w, 0.0),
