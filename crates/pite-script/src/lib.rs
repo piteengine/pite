@@ -25,9 +25,10 @@ pub use descriptor::{
     PyPluginPropDescriptor,
 };
 pub use host::{
-    fire_animation_finished, fire_animation_looped, fire_area_entered, fire_area_exited,
-    fire_body_entered, fire_body_exited, proxy_for, resolve_caller, resolve_caller_py,
-    set_current_host, NodeProxy, ScriptHost,
+    fire_animation_changed, fire_animation_finished, fire_animation_looped, fire_animation_started,
+    fire_area_entered, fire_area_exited, fire_body_entered, fire_body_exited, proxy_for,
+    resolve_caller, resolve_caller_py, set_current_host, AnimCommand, AnimPlayerSnapshot,
+    NodeProxy, ScriptHost,
 };
 pub use input::{
     action_axis, action_held, action_pressed, action_released, action_vector, input_begin_frame,

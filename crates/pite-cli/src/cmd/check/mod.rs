@@ -224,6 +224,29 @@ pub fn run(
                             sheets.push(format!("res://{joined}"));
                         }
                     }
+                } else if reference.ends_with(".ptanim") {
+                    if let Some(fs_path) = pite_project::resolve_res(root, reference) {
+                        match std::fs::read_to_string(&fs_path) {
+                            Ok(text) => {
+                                if let Err(e) = pite_anim::load_library(&text) {
+                                    findings.push(Finding::animation_library_issue(
+                                        reference.clone(),
+                                        format!("Animation library {reference} is invalid."),
+                                        format!("cannot parse {reference}: {e}"),
+                                        "Fix the .ptanim TOML syntax or re-save it in the Animation editor.",
+                                    ));
+                                }
+                            }
+                            Err(e) => {
+                                findings.push(Finding::animation_library_issue(
+                                    reference.clone(),
+                                    format!("Animation library {reference} cannot be read."),
+                                    format!("cannot read {reference}: {e}"),
+                                    "Ensure the .ptanim file exists at that res:// path.",
+                                ));
+                            }
+                        }
+                    }
                 }
             }
             referenced.extend(sheets);
@@ -333,6 +356,7 @@ fn collect_plugin_asset_refs(root: &Path, dir: &Path, referenced: &mut HashSet<S
         if let Some(rel) = pite_project::to_res_path(root, &path) {
             if rel.ends_with(".png")
                 || rel.ends_with(".ptatlas")
+                || rel.ends_with(".ptanim")
                 || rel.ends_with(".wav")
                 || rel.ends_with(".ogg")
                 || rel.ends_with(".mp3")

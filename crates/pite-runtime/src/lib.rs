@@ -4,6 +4,7 @@
 //! Manages window creation (`winit`), fixed 60 Hz physics stepping, variable
 //! rendering updates, live scene and script hot reloading, and input dispatch.
 
+mod anim;
 mod app;
 mod input;
 pub mod pack;

@@ -55,6 +55,14 @@ impl GameSession {
                 });
             }
 
+            let scene_dir = &self.scene_dir;
+            let project_dir = self.project_dir.as_deref();
+            self.anim_manager
+                .step_phase(&self.host, "physics", FIXED_STEP, |p| {
+                    crate::scenes::resolve_script(p, scene_dir, project_dir)
+                        .unwrap_or_else(|| std::path::PathBuf::from(p))
+                });
+
             if !has_physics_bodies {
                 self.physics_accumulator -= FIXED_STEP;
                 continue;
@@ -200,6 +208,13 @@ impl GameSession {
         }
 
         self.tick_animations(delta);
+        let scene_dir = &self.scene_dir;
+        let project_dir = self.project_dir.as_deref();
+        self.anim_manager
+            .step_phase(&self.host, "process", delta, |p| {
+                crate::scenes::resolve_script(p, scene_dir, project_dir)
+                    .unwrap_or_else(|| std::path::PathBuf::from(p))
+            });
         for err in pite_script::tween_tick(&self.host, delta) {
             tracing::error!("tween callback error: {err}");
         }

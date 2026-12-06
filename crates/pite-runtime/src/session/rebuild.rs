@@ -33,6 +33,7 @@ fn slot_still_valid(
 impl GameSession {
     pub(super) fn rebuild(&mut self) -> Result<()> {
         pite_script::tween_clear();
+        self.host.clear_anim_commands();
         self.tilemap_cache.clear();
         self.animation_times.clear();
         self.camera_pos = None;
@@ -229,6 +230,13 @@ impl GameSession {
             self.host.unregister(&id_str);
             self.host.disconnect_node(&id_str);
         }
+
+        let scene_dir = &self.scene_dir;
+        let project_dir = self.project_dir.as_deref();
+        let resolve =
+            |p: &str| resolve_script(p, scene_dir, project_dir).unwrap_or_else(|| PathBuf::from(p));
+        self.anim_manager.rebuild(&self.host, resolve);
+        self.anim_manager.process_commands(&self.host, resolve);
 
         if !self.safe_mode {
             let scene_str = self.scene.to_string_lossy().to_string();
