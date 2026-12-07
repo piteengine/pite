@@ -102,6 +102,12 @@ fn fs(in: VertexOut) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// Helper to keep the device limits describing centralized. Uses `Limits::downlevel_webgl2_defaults()` instead
+/// of `Limits::default()` or `Limits::downlevel_defaults()` because we don't need **Compute Shaders** currently.
+fn required_device_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits)
+}
+
 pub(crate) fn request_device_for(
     instance: &wgpu::Instance,
     compatible_surface: Option<&wgpu::Surface<'_>>,
@@ -118,9 +124,18 @@ pub(crate) fn request_device_for(
         apply_limit_buckets: false,
     }))
     .context("no suitable GPU adapter")?;
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .context("cannot request GPU device")?;
+    let info = adapter.get_info();
+    tracing::debug!(
+        name = %info.name,
+        backend = ?info.backend,
+        device_type = ?info.device_type,
+        "selected GPU adapter"
+    );
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_limits: required_device_limits(adapter.limits()),
+        ..Default::default()
+    }))
+    .context("cannot request GPU device")?;
     Ok((adapter, device, queue))
 }
 
@@ -394,5 +409,16 @@ mod tests {
         );
         assert!((quad[0].pos[0] - 0.25).abs() < 0.01, "{}", quad[0].pos[0]);
         assert!((quad[0].pos[1] - 0.5).abs() < 0.01, "{}", quad[0].pos[1]);
+    }
+
+    #[test]
+    fn required_device_limits_allow_no_compute_and_preserve_resolution() {
+        let mut adapter_limits = wgpu::Limits::downlevel_webgl2_defaults();
+        adapter_limits.max_compute_workgroups_per_dimension = 0;
+        adapter_limits.max_texture_dimension_2d = 8192;
+
+        let limits = required_device_limits(adapter_limits);
+        assert_eq!(limits.max_compute_workgroups_per_dimension, 0);
+        assert_eq!(limits.max_texture_dimension_2d, 8192);
     }
 }

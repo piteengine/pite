@@ -4,6 +4,9 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Renderer Downlevel GPU Limits**:
+    - Updated `pite-render` device initialization to request `wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())` instead of full WebGPU compute defaults, fixing startup crashes on GPUs and drivers without compute shader support while preserving full display and texture resolution.
+    - Enabled `wgpu` environment-variable instance configuration (`WGPU_BACKEND`, `WGPU_POWER_PREFERENCE`) and debug logging of the selected GPU adapter.
 - **AnimationPlayer & Keyframe Timeline**:
     - Added the `pite-anim` crate and `.ptanim` TOML animation library format supporting **Property** (`Nearest` / `Linear` / `Cubic` interpolation, `Continuous` / `Discrete` update modes), **Bezier** (per-channel 2D cubic Bezier curves with `Free` / `Aligned` / `Auto` handles on scalar properties and sub-channels like `position.y` or `modulate.a`), and **Method** (edge-triggered Python/node method calls with typed arguments) tracks.
     - Registered the `AnimationPlayer` node (`library`, `autoplay`, `current_animation`, `speed_scale`, `playing`, `process_mode`, `blend_time`) with `animation_started`, `animation_finished`, and `animation_changed` signals, `.ptanim` asset tracking in `pite-assets`, runtime playback + crossfade blending in `pite-runtime`, and full `pite.AnimationPlayer` Python bindings in `pite-script`.

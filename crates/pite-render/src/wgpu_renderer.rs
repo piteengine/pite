@@ -16,7 +16,8 @@ pub struct WgpuRenderer {
 impl WgpuRenderer {
     pub fn new(window: std::sync::Arc<winit::window::Window>) -> Result<Self> {
         let size = window.inner_size();
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
         let surface = instance.create_surface(window)?;
         let (adapter, device, queue) = request_device_for(&instance, Some(&surface), false)?;
         let caps = surface.get_capabilities(&adapter);

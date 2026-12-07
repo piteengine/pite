@@ -18,7 +18,8 @@ impl OffscreenRenderer {
     pub fn new_offscreen(width: u32, height: u32) -> Result<Self> {
         let width = width.max(1);
         let height = height.max(1);
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
         let (_adapter, device, queue) = request_device_for(&instance, None, false)?;
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let (tex_layout, pipeline, sampler) = create_sprite_pipeline(&device, format);
