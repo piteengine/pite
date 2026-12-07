@@ -398,7 +398,7 @@ pub fn decode_asset(asset_ref: &str) -> Result<(PathBuf, DecodedAudio)> {
     let engine = lock_or_recover(&ENGINE);
     let path = engine.resolve(asset_ref)?;
     drop(engine);
-    if !path.is_file() {
+    if !pite_core::vfs::is_file(&path) {
         anyhow::bail!("audio asset not found: {}", path.display());
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -703,5 +703,30 @@ mod tests {
         assert_eq!(decoded.channels, 1);
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn decode_asset_reads_from_vfs_pack_root() {
+        struct MemVfs(&'static [u8]);
+        impl pite_core::vfs::VfsProvider for MemVfs {
+            fn read_bytes(&self, rel_path: &str) -> Option<Vec<u8>> {
+                (rel_path == "sfx/tone.ogg").then(|| self.0.to_vec())
+            }
+            fn exists(&self, rel_path: &str) -> bool {
+                rel_path == "sfx/tone.ogg"
+            }
+        }
+
+        let _guard = SERIAL.lock().unwrap();
+        pite_core::vfs::set_vfs(Some(std::sync::Arc::new(MemVfs(FIXTURE_OGG))));
+        set_project_dir(Some(pite_core::vfs::pack_root()));
+        let result = decode_asset("res://sfx/tone.ogg");
+        pite_core::vfs::set_vfs(None);
+        set_project_dir(None);
+
+        let (resolved, audio) = result.expect("decode_asset must read from active VFS");
+        assert_eq!(resolved, pite_core::vfs::pack_root().join("sfx/tone.ogg"));
+        assert!(!audio.is_empty());
+        assert_eq!(audio.sample_rate, 44100);
     }
 }
