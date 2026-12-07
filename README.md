@@ -115,7 +115,7 @@ The exported game runs with no system Python installed. Passing `--no-bundle-pyt
 
 ## Scope & Status
 
-Pite is dedicated to **2D desktop games** (Linux, Windows, macOS) and is in the **0.x** release series (3D, mobile, and web are out of scope). See [`docs/changelog.md`](docs/changelog.md) for full release notes.
+Pite is dedicated to **2D desktop games** (Linux, Windows, macOS) and is in the **0.x** release series (3D, mobile, and web are out of scope). See the [Progress Status treemap](https://piteengine.github.io/docs/progress-status/index.html) for the full engine capability and gap breakdown, [Issue #1](https://github.com/piteengine/pite/issues/1) for current release focus and roadmap, and [`docs/changelog.md`](docs/changelog.md) for full release notes.
 
 ## Workspace
 
