@@ -507,6 +507,8 @@ fn windows_loader_config_names_the_stdlib_relatively() {
         !pth.contains("/game"),
         "loader config must stay relative: {pth:?}"
     );
+    let packed_pth = windows_pth(Path::new("/game"), &bundle).unwrap();
+    assert_eq!(packed_pth, "python\\python312.zip\r\n.\r\n");
 }
 
 /// A staged `python/` that is not a sibling of `bin/` has no nameable
@@ -946,6 +948,62 @@ fn packed_single_file_embeds_runtime_and_game_files() {
     assert!(vfs.exists("scripts/m.py"));
     assert!(vfs.exists("assets/a.png"));
     assert!(!vfs.exists("assets/unused.png"));
+
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::remove_dir_all(&report.out_dir).ok();
+}
+
+#[test]
+fn packed_windows_export_writes_cache_root_relative_pth() {
+    use std::io::{Cursor, Read};
+    use zip::ZipArchive;
+
+    let Some(spec) = python_bundle::pinned("windows") else {
+        panic!("windows must have a pinned bundle");
+    };
+    if !python_bundle::archive_path(&spec).is_file() {
+        eprintln!("skipped: windows archive not cached (export once to populate it)");
+        return;
+    }
+    let _guard = SERIAL.lock().unwrap();
+    let (dir, bin) = fixture("packed_win");
+    let fake_stub = dir.join("fake-stub.exe");
+    std::fs::write(&fake_stub, b"FAKESTUB").unwrap();
+
+    let report = export_project(
+        &dir,
+        &ExportOptions {
+            platform: "windows".to_string(),
+            out_dir: None,
+            binary: Some(bin),
+            skip_python_check: false,
+            bundle_python: true,
+            unpacked: false,
+            stub_binary: Some(fake_stub),
+        },
+        &mut (),
+    )
+    .expect("packed windows export must succeed");
+
+    let raw = std::fs::read(&report.binary).unwrap();
+    let footer_start = raw.len() - 16;
+    let offset =
+        u64::from_le_bytes(raw[footer_start..footer_start + 8].try_into().unwrap()) as usize;
+    let mut archive = ZipArchive::new(Cursor::new(&raw[offset..footer_start])).unwrap();
+
+    let pth_name = spec.pth_name.expect("windows needs a loader config");
+    let mut pth_entry = archive
+        .by_name(&format!("runtime/{pth_name}"))
+        .expect("runtime/python312._pth must be packed");
+    let mut pth_body = String::new();
+    pth_entry.read_to_string(&mut pth_body).unwrap();
+    drop(pth_entry);
+    assert_eq!(pth_body, "python\\python312.zip\r\n.\r\n");
+
+    assert!(
+        archive.by_name("python/python312.zip").is_ok(),
+        "python/python312.zip must be packed"
+    );
 
     std::fs::remove_dir_all(&dir).ok();
     std::fs::remove_dir_all(&report.out_dir).ok();

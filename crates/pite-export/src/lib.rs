@@ -352,7 +352,10 @@ fn export_packed(
             staged.lib = dest;
         }
         if let Some(pth) = spec.pth_name {
-            let pth_body = windows_pth(&stage_bin, &staged)?;
+            // `pite-stub` extracts `runtime/*` into `<cache_dir>/` and `python/*`
+            // into `<cache_dir>/python/`, so at runtime the DLL and `._pth`
+            // sit in the parent of `python/`, not in a sibling `bin/` directory.
+            let pth_body = windows_pth(&stage_root, &staged)?;
             std::fs::write(stage_bin.join(pth), pth_body)
                 .map_err(|e| io_err("cannot write the interpreter loader config", e))?;
         }
@@ -459,6 +462,9 @@ fn windows_pth(bin_dir: &Path, bundle: &python_bundle::StagedBundle) -> Result<S
         .file_name()
         .ok_or_else(|| ExportError::Message("staged stdlib zip has no name".into()))?
         .to_string_lossy();
+    if bundle.root.parent() == Some(bin_dir) {
+        return Ok(format!("{python_dir}\\{zip}\r\n.\r\n"));
+    }
     let parent = bin_dir
         .parent()
         .ok_or_else(|| ExportError::Message("bin directory has no parent".into()))?;
