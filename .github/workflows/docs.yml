@@ -15,6 +15,7 @@ on:
       - "docs/**"
       - "zensical.toml"
       - "scripts/update-nav.py"
+      - "scripts/generate-feature-map.py"
       - "crates/pite-editor/**"
       - "crates/pite-core/**"
       - "Cargo.toml"
@@ -47,6 +48,8 @@ jobs:
         run: python3 scripts/update-nav.py
       - name: Install Zensical
         run: pip install zensical
+      - name: Generate Progress Status treemap
+        run: python3 scripts/generate-feature-map.py
       - name: Build documentation
         run: zensical build --clean
       - name: Publish to piteengine/docs

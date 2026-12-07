@@ -10,6 +10,7 @@ examples/*/dist/
 /site
 repomix*
 /docs/reference/nodes
+/docs/progress-status
 /crates/pite-project/templates
 /python/pite/__init__.pyi
 /python/dist/

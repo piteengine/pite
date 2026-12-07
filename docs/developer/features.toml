@@ -1,0 +1,958 @@
+# Pite Game Engine — Expanded Feature Status Manifest
+# Weights: S = 1, M = 2, L = 4, XL = 6
+# Statuses:
+#   "complete"     -> Solid / Mature (well-rounded, polished, core-complete)
+#   "basic"        -> Basic / MVP (working and shipped, but minimal feature set)
+#   "partial"      -> Partial / WIP (incomplete or has notable gaps)
+#   "missing"      -> Missing / Gap (expected for a full 2D engine, not yet built)
+#   "out_of_scope" -> Out of Scope (explicitly excluded for 0.x: 3D, mobile, web)
+
+[meta]
+title = "Pite Progress Status"
+subtitle = "Granular 2D Game Engine Capability & Gap Analysis — Rust Core + Python 3.12 + Visual Editor"
+version = "0.x (unreleased)"
+
+[importance_weights]
+critical = 8
+high = 4
+medium = 2
+low = 1
+
+[weights]
+S = 1
+M = 2
+L = 4
+XL = 6
+
+# ==============================================================================
+# 1. SCENE & CORE ARCHITECTURE
+# ==============================================================================
+[[subsystems]]
+id = "scene_core"
+name = "Scene & Core"
+description = "Scene tree, node lifecycle, serialization, caching, camera, and animation."
+
+  [[subsystems.groups]]
+  id = "scene_tree"
+  name = "Scene Tree & Serialization"
+
+    [[subsystems.groups.features]]
+    name = "Node & Node2D Transform Tree"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-core"]
+    files = ["crates/pite-core/src/nodes/node.rs", "node2d.rs"]
+    notes = "Base Node, Node2D transform (position, rotation, scale, z_index), parent-child hierarchy, and schema registry."
+
+    [[subsystems.groups.features]]
+    name = ".ptscn TOML Scene Format"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-scene"]
+    files = ["crates/pite-scene/src/lib.rs"]
+    notes = "Human-readable git-friendly TOML scenes with byte-stable sorted keys and forward-compatible unknown prop preservation."
+
+    [[subsystems.groups.features]]
+    name = "Binary _cache/ Compilation"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-scene"]
+    files = ["crates/pite-scene/src/cache.rs"]
+    notes = "Content-hashed binary scene cache beside .ptscn for fast loading."
+
+    [[subsystems.groups.features]]
+    name = "Reusable Scene Instancing"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-scene"]
+    notes = "[[instance]] sub-scene entries with property overrides and self-instancing guard."
+
+    [[subsystems.groups.features]]
+    name = "Scene Switching API"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-runtime", "pite-script"]
+    notes = "Deferred end-of-frame pite.change_scene() and pite.reload_scene() preserving autoload plugins."
+
+    [[subsystems.groups.features]]
+    name = "Node Groups / Tags"
+    status = "missing"
+    weight = "S"
+    importance = "high"
+    crates = ["pite-core"]
+    notes = "No built-in group membership (add_to_group / get_nodes_in_group) for tagging enemies, collectibles, etc."
+
+    [[subsystems.groups.features]]
+    name = "Custom Resource / Data Assets"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-core", "pite-scene"]
+    notes = "No typed custom data resource files (.tres-style) for items, enemy stats, or dialogue tables."
+
+    [[subsystems.groups.features]]
+    name = "Object Pooling / Fast Recycling"
+    status = "missing"
+    weight = "S"
+    importance = "medium"
+    crates = ["pite-core", "pite-runtime"]
+    notes = "No built-in node pool for bullets/particles without repeated Python/Rust allocation."
+
+  [[subsystems.groups]]
+  id = "utilities_animation"
+  name = "Camera, Timing & Animation"
+
+    [[subsystems.groups.features]]
+    name = "Camera2D (Smoothing & Bounds)"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/camera2d.rs"]
+    notes = "Active camera, zoom, frame-rate-independent exponential smoothing, and world-bounds clamping."
+
+    [[subsystems.groups.features]]
+    name = "Timer Node"
+    status = "complete"
+    weight = "S"
+    importance = "high"
+    crates = ["pite-core", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/timer.rs"]
+    notes = "One-shot and repeating timers emitting engine-owned timeout signals."
+
+    [[subsystems.groups.features]]
+    name = "Camera Shake & Multi-Viewport"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-core", "pite-render"]
+    notes = "No built-in camera trauma/shake helper or split-screen / SubViewport rendering."
+
+    [[subsystems.groups.features]]
+    name = "AnimationPlayer / Keyframe Timeline"
+    status = "complete"
+    weight = "XL"
+    importance = "critical"
+    crates = ["pite-anim", "pite-core", "pite-runtime", "pite-script", "pite-assets"]
+    files = ["crates/pite-anim/src/lib.rs", "crates/pite-core/src/nodes/animation_player.rs", "crates/pite-runtime/src/anim.rs"]
+    notes = "pite-anim crate & .ptanim TOML library: Property (Nearest/Linear/Cubic), Bezier (Free/Aligned/Auto handles), and Method tracks, crossfade blending, signals, and Python API."
+
+    [[subsystems.groups.features]]
+    name = "AnimationTree / State Machine"
+    status = "missing"
+    weight = "L"
+    importance = "medium"
+    crates = ["pite-core", "pite-runtime"]
+    notes = "No state machine or blend tree for transitioning between character animations."
+
+    [[subsystems.groups.features]]
+    name = "2D Skeletal / Bone2D Rigging"
+    status = "missing"
+    weight = "XL"
+    importance = "low"
+    crates = ["pite-core", "pite-render"]
+    notes = "No cutout/bone hierarchy, IK, or Spine/mesh deformation support."
+
+# ==============================================================================
+# 2. 2D RENDERING & VFX
+# ==============================================================================
+[[subsystems]]
+id = "rendering"
+name = "2D Rendering & VFX"
+description = "Pure-Rust wgpu 2D renderer, sprites, tilemaps, fonts, shaders, and lighting."
+
+  [[subsystems.groups]]
+  id = "sprites_tilemaps"
+  name = "Sprites, Tilemaps & Text"
+
+    [[subsystems.groups.features]]
+    name = "wgpu Batch Sprite Renderer"
+    status = "complete"
+    weight = "XL"
+    importance = "critical"
+    crates = ["pite-render"]
+    files = ["crates/pite-render/src/wgpu_renderer.rs", "pipeline.rs", "queue.rs"]
+    notes = "Hardware-accelerated 2D batching, sRGB-to-linear vertex color decode, z_index sorting, modulate tinting, and 300-frame GPU texture auto-eviction."
+
+    [[subsystems.groups.features]]
+    name = "Sprite2D"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core", "pite-render"]
+    files = ["crates/pite-core/src/nodes/sprite2d.rs"]
+    notes = "Textured 2D sprite with modulate, flip, and transform."
+
+    [[subsystems.groups.features]]
+    name = "AnimatedSprite2D (.ptatlas)"
+    status = "basic"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core", "pite-render"]
+    files = ["crates/pite-core/src/nodes/animated_sprite2d.rs"]
+    notes = "Plays .ptatlas frame animations; lacks frame-event callbacks, animation blending, or per-frame offsets."
+
+    [[subsystems.groups.features]]
+    name = "TileMap2D Runtime (.ptmap)"
+    status = "basic"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-core", "pite-scene", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/tilemap.rs", "crates/pite-scene/src/tilemap.rs"]
+    notes = "Multi-layer tilemaps with cached chunks; lacks autotiling/terrains, animated tiles, and Y-sort per tile."
+
+    [[subsystems.groups.features]]
+    name = "Custom Fonts & Glyph Fallback Chain"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-render", "pite-assets"]
+    files = ["crates/pite-render/src/text.rs"]
+    notes = "TTF/OTF glyph atlas with per-glyph fallback: node.font -> project.default_font -> bundled Inter."
+
+    [[subsystems.groups.features]]
+    name = "Canvas2D (_draw) Primitives"
+    status = "partial"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-script", "pite-render"]
+    files = ["crates/pite-script/src/canvas.rs"]
+    notes = "Immediate-mode Rect, Line, Text, Sprite in _draw(canvas); missing Circle, Polygon, Arc, and anti-aliased paths."
+
+    [[subsystems.groups.features]]
+    name = "Line2D & Polygon2D Nodes"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-core", "pite-render"]
+    notes = "No retained vector Line2D (trails, ropes, lasers) or textured Polygon2D nodes."
+
+    [[subsystems.groups.features]]
+    name = "CanvasLayer & Parallax2D"
+    status = "missing"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-render"]
+    notes = "No dedicated screen-space HUD layer node or parallax scrolling background layers."
+
+  [[subsystems.groups]]
+  id = "vfx_shaders"
+  name = "Shaders, Lighting & Post-FX"
+
+    [[subsystems.groups.features]]
+    name = "Custom 2D Shaders & Materials"
+    status = "missing"
+    weight = "XL"
+    importance = "high"
+    crates = ["pite-render", "pite-core"]
+    notes = "Uses a single built-in SPRITE_SHADER WGSL pipeline; no user-authored fragment/vertex shaders or per-node ShaderMaterial."
+
+    [[subsystems.groups.features]]
+    name = "2D Particle System"
+    status = "missing"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-render", "pite-core"]
+    notes = "No CPUParticles2D or GPUParticles2D emitter node for explosions, trails, smoke, or weather."
+
+    [[subsystems.groups.features]]
+    name = "2D Lighting & Shadows"
+    status = "missing"
+    weight = "L"
+    importance = "medium"
+    crates = ["pite-render", "pite-core"]
+    notes = "No PointLight2D, DirectionalLight2D, normal maps, or LightOccluder2D shadow casting."
+
+    [[subsystems.groups.features]]
+    name = "Post-Processing & Blend Modes"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-render"]
+    notes = "No additive/multiply blend modes or screen-space post-processing passes (bloom, vignette, CRT)."
+
+    [[subsystems.groups.features]]
+    name = "Pixel-Art & Viewport Stretch Modes"
+    status = "basic"
+    weight = "S"
+    importance = "high"
+    crates = ["pite-render", "pite-runtime"]
+    notes = "Basic window scaling; lacks integer pixel-snap mode and configurable aspect/stretch policies."
+
+# ==============================================================================
+# 3. UI & CONTROLS
+# ==============================================================================
+[[subsystems]]
+id = "ui"
+name = "UI & Controls"
+description = "In-game Control nodes, layout containers, interactive widgets, and theming."
+
+  [[subsystems.groups]]
+  id = "ui_basic"
+  name = "Core Controls & Containers"
+
+    [[subsystems.groups.features]]
+    name = "Control Base Node"
+    status = "basic"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core"]
+    files = ["crates/pite-core/src/nodes/control.rs"]
+    notes = "Base UI node with size, color, font; lacks full anchor/margin presets and focus-neighbor properties."
+
+    [[subsystems.groups.features]]
+    name = "Label"
+    status = "basic"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/label.rs"]
+    notes = "Displays text with custom font/color; lacks outline, drop shadow, auto-wrap modes, and ellipsis truncation."
+
+    [[subsystems.groups.features]]
+    name = "Button"
+    status = "basic"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/button.rs"]
+    notes = "Clickable button with pressed signal; lacks hover/pressed/disabled texture/style states and icon alignment."
+
+    [[subsystems.groups.features]]
+    name = "Box & Flow Containers"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core"]
+    files = ["crates/pite-core/src/nodes/hbox_container.rs", "vbox_container.rs", "hflow_container.rs", "vflow_container.rs"]
+    notes = "HBoxContainer, VBoxContainer, HFlowContainer, and VFlowContainer."
+
+    [[subsystems.groups.features]]
+    name = "Grid, Margin & Center Containers"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core"]
+    files = ["crates/pite-core/src/nodes/grid_container.rs", "margin_container.rs", "center_container.rs"]
+    notes = "GridContainer, MarginContainer, and CenterContainer."
+
+    [[subsystems.groups.features]]
+    name = "ScrollContainer"
+    status = "basic"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-core"]
+    files = ["crates/pite-core/src/nodes/scroll_container.rs"]
+    notes = "Scrollable container; lacks scrollbar styling, inertial drag, and programmatic scroll-to."
+
+  [[subsystems.groups]]
+  id = "ui_missing"
+  name = "Advanced Widgets & Theming"
+
+    [[subsystems.groups.features]]
+    name = "Text Input (LineEdit / TextEdit)"
+    status = "missing"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-runtime"]
+    notes = "No editable in-game text field node for player names, chat, or search bars."
+
+    [[subsystems.groups.features]]
+    name = "Slider, ProgressBar & SpinBox"
+    status = "missing"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-runtime"]
+    notes = "Missing HUD/settings range widgets (ProgressBar, HSlider, VSlider, SpinBox)."
+
+    [[subsystems.groups.features]]
+    name = "CheckBox & OptionButton"
+    status = "missing"
+    weight = "S"
+    importance = "medium"
+    crates = ["pite-core", "pite-runtime"]
+    notes = "Missing toggle/dropdown UI widgets for game settings menus."
+
+    [[subsystems.groups.features]]
+    name = "RichTextLabel (BBCode / Typewriter)"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-core", "pite-render"]
+    notes = "No inline multi-color/styled text, embedded icons, or RPG typewriter reveal."
+
+    [[subsystems.groups.features]]
+    name = "TextureRect & NinePatchRect"
+    status = "missing"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-render"]
+    notes = "No UI-layout-aware image node or 9-slice scalable panel borders."
+
+    [[subsystems.groups.features]]
+    name = "UI Theme / StyleBox Resource"
+    status = "missing"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-render"]
+    notes = "No reusable Theme resource or StyleBox borders/states shared across UI controls."
+
+    [[subsystems.groups.features]]
+    name = "Keyboard / Gamepad UI Focus"
+    status = "missing"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-runtime"]
+    notes = "No focus-ring navigation between Buttons/Controls using arrow keys or D-pad."
+
+# ==============================================================================
+# 4. 2D PHYSICS
+# ==============================================================================
+[[subsystems]]
+id = "physics"
+name = "2D Physics"
+description = "Rapier2D simulation, collision bodies, character controller, and spatial queries."
+
+  [[subsystems.groups]]
+  id = "bodies_shapes"
+  name = "Bodies & Shapes"
+
+    [[subsystems.groups.features]]
+    name = "Rapier2D World & Collision Layers"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-physics", "pite-core"]
+    files = ["crates/pite-physics/src/world.rs"]
+    notes = "Fixed-timestep 2D physics simulation with collision layer/mask bitmasks."
+
+    [[subsystems.groups.features]]
+    name = "CollisionShape2D (Box/Circle/Capsule)"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-physics", "pite-core"]
+    files = ["crates/pite-physics/src/shape.rs"]
+    notes = "Box, Circle, and Capsule collider shapes."
+
+    [[subsystems.groups.features]]
+    name = "StaticBody2D"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-physics", "pite-core"]
+    files = ["crates/pite-core/src/nodes/static_body2d.rs"]
+    notes = "Immovable world geometry colliders."
+
+    [[subsystems.groups.features]]
+    name = "RigidBody2D"
+    status = "basic"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-physics", "pite-core"]
+    files = ["crates/pite-core/src/nodes/rigid_body2d.rs"]
+    notes = "Dynamic rigid bodies with forces, impulses, and velocity; lacks CCD toggle, custom physics materials, and angular damping presets."
+
+    [[subsystems.groups.features]]
+    name = "CharacterBody2D Controller"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-physics", "pite-core"]
+    files = ["crates/pite-physics/src/character.rs"]
+    notes = "Kinematic character controller with move_and_slide obstacle resolution."
+
+    [[subsystems.groups.features]]
+    name = "Area2D Triggers"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-physics", "pite-core"]
+    files = ["crates/pite-core/src/nodes/area2d.rs"]
+    notes = "Overlap detection and body_entered / body_exited signals."
+
+    [[subsystems.groups.features]]
+    name = "TileMap2D Physics Colliders"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-physics"]
+    files = ["crates/pite-physics/src/tilemap.rs"]
+    notes = "Automatic physics collider generation from tilemap layers."
+
+  [[subsystems.groups]]
+  id = "physics_gaps"
+  name = "Queries, Joints & Advanced"
+
+    [[subsystems.groups.features]]
+    name = "Spatial Raycasting (pite.raycast)"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-physics", "pite-script"]
+    files = ["crates/pite-physics/src/query.rs"]
+    notes = "pite.raycast(from, to, mask) returning hit point, normal, and node."
+
+    [[subsystems.groups.features]]
+    name = "CollisionPolygon2D (Arbitrary Hulls)"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-physics", "pite-core"]
+    notes = "No polygon/convex-decomposition collider node for slopes or irregular terrain."
+
+    [[subsystems.groups.features]]
+    name = "2D Physics Joints"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-physics", "pite-core"]
+    notes = "Rapier ImpulseJointSet exists in world.rs, but no PinJoint2D / SpringJoint2D nodes or Python APIs are exposed."
+
+    [[subsystems.groups.features]]
+    name = "ShapeCast & Point Overlap Queries"
+    status = "missing"
+    weight = "S"
+    importance = "medium"
+    crates = ["pite-physics", "pite-script"]
+    notes = "Only raycast is exposed; no intersect_point or shape_cast spatial queries."
+
+    [[subsystems.groups.features]]
+    name = "One-Way Platforms & Slope Snap"
+    status = "missing"
+    weight = "S"
+    importance = "medium"
+    crates = ["pite-physics"]
+    notes = "No built-in one-way collision flag or platformer slope-snapping / coyote-time helpers."
+
+# ==============================================================================
+# 5. AUDIO
+# ==============================================================================
+[[subsystems]]
+id = "audio"
+name = "Audio"
+description = "Audio decoding, mixing buses, spatialization, and DSP effects."
+
+  [[subsystems.groups]]
+  id = "playback_mixing"
+  name = "Playback, Buses & Spatial"
+
+    [[subsystems.groups.features]]
+    name = "Multi-Format Decoding & Silent Fallback"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-audio"]
+    files = ["crates/pite-audio/src/device.rs", "lib.rs"]
+    notes = "WAV, OGG, MP3, FLAC playback with automatic silent-simulation fallback in headless/CI environments."
+
+    [[subsystems.groups.features]]
+    name = "Dynamic Audio Buses & Mixing"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-audio", "pite-script"]
+    files = ["crates/pite-script/src/audio.rs"]
+    notes = "Named buses routing through master with volume, mute, and stop_bus controls."
+
+    [[subsystems.groups.features]]
+    name = "Looping, Seek & Playback Handles"
+    status = "basic"
+    weight = "S"
+    importance = "high"
+    crates = ["pite-audio", "pite-script"]
+    notes = "Basic fire-and-forget pite.play() and bus stop; lacks per-instance seek, pause, or loop-point markers."
+
+    [[subsystems.groups.features]]
+    name = "2D Positional / Spatial Audio"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-audio", "pite-core"]
+    notes = "No distance attenuation or stereo panning based on Camera2D / listener position."
+
+    [[subsystems.groups.features]]
+    name = "Audio DSP Effects"
+    status = "missing"
+    weight = "M"
+    importance = "low"
+    crates = ["pite-audio"]
+    notes = "No per-bus reverb, low-pass/high-pass filters, or pitch shifting."
+
+# ==============================================================================
+# 6. SCRIPTING, INPUT & GAMEPLAY
+# ==============================================================================
+[[subsystems]]
+id = "scripting"
+name = "Scripting & Gameplay"
+description = "Embedded Python 3.12 API, hot reload, input, persistence, AI, and networking."
+
+  [[subsystems.groups]]
+  id = "python_api"
+  name = "Python 3.12 API & Lifecycle"
+
+    [[subsystems.groups.features]]
+    name = "Embedded Python 3.12 & Lifecycle"
+    status = "complete"
+    weight = "XL"
+    importance = "critical"
+    crates = ["pite-script", "pite-runtime"]
+    files = ["crates/pite-script/src/lib.rs"]
+    notes = "PyO3 bridge running _ready, _process, _physics_process, _draw, and custom exported properties."
+
+    [[subsystems.groups.features]]
+    name = "Descriptors, get_node & Signals"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-script"]
+    files = ["crates/pite-script/src/descriptor.rs"]
+    notes = "Declarative node descriptors, dynamic tree traversal, and typed signal connect/emit."
+
+    [[subsystems.groups.features]]
+    name = "Tweens (pite.tween())"
+    status = "complete"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-script"]
+    files = ["crates/pite-script/src/tween.rs"]
+    notes = "Runtime-managed property and callback tweens with easing, transitions, delays, parallel, and loops."
+
+    [[subsystems.groups.features]]
+    name = "User Save Data (user://)"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-core", "pite-script"]
+    notes = "Cross-platform OS user-data directory with atomic pite.save() / pite.load() JSON persistence."
+
+    [[subsystems.groups.features]]
+    name = "Live Hot Reload"
+    status = "basic"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-runtime"]
+    files = ["crates/pite-runtime/src/session/watcher.rs"]
+    notes = "File-watcher hot reload preserving node state and physics velocities; complex module graphs can still require full restart."
+
+    [[subsystems.groups.features]]
+    name = "Project Plugins & Autoloads"
+    status = "basic"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-project", "pite-script"]
+    files = ["crates/pite-script/src/plugin_host.rs"]
+    notes = "Project-local plugins/ and persistent autoload singletons; no editor-UI plugin hooks yet."
+
+    [[subsystems.groups.features]]
+    name = "Frame-Based Coroutines / Async"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-script", "pite-runtime"]
+    notes = "No built-in async/await frame scheduler (e.g. await pite.wait(1.0) or await signal)."
+
+  [[subsystems.groups]]
+  id = "input_ai_net"
+  name = "Input, AI, i18n & Networking"
+
+    [[subsystems.groups.features]]
+    name = "pite.action Keyboard & Mouse Input"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-runtime", "pite-script", "pite-project"]
+    files = ["crates/pite-script/src/input.rs"]
+    notes = "Action mapping via input.pite.toml with vector(), pressed(), just_pressed(), and mouse support."
+
+    [[subsystems.groups.features]]
+    name = "Gamepad / Controller Input & Rumble"
+    status = "missing"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-runtime", "pite-script"]
+    notes = "No joypad/gamepad axis, button, hotplug, or haptic rumble support."
+
+    [[subsystems.groups.features]]
+    name = "Pathfinding / Navigation2D"
+    status = "missing"
+    weight = "L"
+    importance = "medium"
+    crates = ["pite-core", "pite-runtime"]
+    notes = "No built-in A* grid, NavigationRegion2D, or NavigationAgent2D."
+
+    [[subsystems.groups.features]]
+    name = "Localization / i18n"
+    status = "missing"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-core", "pite-script"]
+    notes = "No translation tables (.csv/.po) or tr() string lookup API."
+
+    [[subsystems.groups.features]]
+    name = "Multiplayer / Networking"
+    status = "missing"
+    weight = "XL"
+    importance = "low"
+    crates = ["pite-runtime", "pite-script"]
+    notes = "No built-in ENet/WebSocket transport, state replication, or RPC primitives."
+
+# ==============================================================================
+# 7. VISUAL EDITOR & DEBUGGING
+# ==============================================================================
+[[subsystems]]
+id = "editor"
+name = "Visual Editor"
+description = "egui-based visual workspace, gizmos, asset editors, LSP, and debugging."
+
+  [[subsystems.groups]]
+  id = "workspace_gizmos"
+  name = "Workspace, Viewport & Scene Editing"
+
+    [[subsystems.groups.features]]
+    name = "Dockable & Floating Panels"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/dock.rs"]
+    notes = "Godot-style dockable and floating tab containers across the editor workspace."
+
+    [[subsystems.groups.features]]
+    name = "Scene Tree & Undo/Redo"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/tree/mod.rs", "undo.rs"]
+    notes = "Hierarchical scene tree with abstract base grouping, context menus, and coalesced Undo/Redo."
+
+    [[subsystems.groups.features]]
+    name = "Viewport Gizmos (Q/W/E/S) & Snap"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/viewport.rs"]
+    notes = "Select, Move, Rotate, Resize modes, Control 8-handle resize, Shift constraints, and RMB overlap picker."
+
+    [[subsystems.groups.features]]
+    name = "Schema-Driven Inspector"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/inspector/mod.rs"]
+    notes = "Auto-generated property widgets from node schemas, asset pickers, and unified styling."
+
+    [[subsystems.groups.features]]
+    name = "Project Settings & Live Input Capture"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/settings.rs"]
+    notes = "Resizable Project Settings window with live key/mouse binding capture and default font config."
+
+    [[subsystems.groups.features]]
+    name = "Playtest Controls & Save Guard"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-editor"]
+    notes = "In-editor Play/Pause/Stop (F5/Shift+F5), auto-save on run, and playtest save-guard modal."
+
+    [[subsystems.groups.features]]
+    name = "Editor Theme (Light Mode)"
+    status = "partial"
+    weight = "S"
+    importance = "low"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/theme.rs"]
+    notes = "Dark theme is complete; light-theme tokens are noted as open/unimplemented in design.md."
+
+  [[subsystems.groups]]
+  id = "specialized_editors"
+  name = "Code, Asset & Debug Tools"
+
+    [[subsystems.groups.features]]
+    name = "Code Editor + Syntax Highlighting"
+    status = "basic"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/code.rs", "highlight.rs"]
+    notes = "Built-in code pane with syntax highlighting; lacks multi-cursor, code folding, and project-wide find/replace."
+
+    [[subsystems.groups.features]]
+    name = "Pyright LSP Integration"
+    status = "complete"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/lsp/bridge.rs"]
+    notes = "Pinned Pyright language server with embedded pite stubs, autocomplete, and diagnostics."
+
+    [[subsystems.groups.features]]
+    name = "Dedicated Atlas Editor (.ptatlas)"
+    status = "complete"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/inspector/atlas_ui.rs"]
+    notes = "Bottom-dock sheet canvas with grid slicer, frame definitions, and animation preview."
+
+    [[subsystems.groups.features]]
+    name = "TileMap Viewport Painter"
+    status = "basic"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/inspector/sections.rs", "viewport.rs"]
+    notes = "Layer selector, frame palette, brush/eraser painting, and Undo/Redo; lacks flood fill, rectangle fill, and flip/rotate brush."
+
+    [[subsystems.groups.features]]
+    name = "Assets Browser & Safe Mode"
+    status = "basic"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/assets/browser.rs"]
+    notes = "File browser with Create New submenu and Safe Mode banner; lacks image thumbnail previews and drag-to-viewport."
+
+    [[subsystems.groups.features]]
+    name = "Visual Animation / Timeline Editor"
+    status = "complete"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-editor"]
+    files = ["crates/pite-editor/src/app/animation.rs", "crates/pite-editor/src/app/animation_curve.rs"]
+    notes = "Animation bottom dock tab with library manager, interactive Dope Sheet (drag, copy/paste, zoom), inline Bezier Curve Editor, viewport preview snapshotting, and Undo/Redo."
+
+    [[subsystems.groups.features]]
+    name = "Runtime Profiler & Physics Debug Draw"
+    status = "missing"
+    weight = "L"
+    importance = "high"
+    crates = ["pite-editor", "pite-runtime"]
+    notes = "No live FPS/frame-time graph, draw-call counter, or toggleable collision-shape overlay during playtest."
+
+    [[subsystems.groups.features]]
+    name = "Python Breakpoint Debugger"
+    status = "missing"
+    weight = "L"
+    importance = "medium"
+    crates = ["pite-editor", "pite-script"]
+    notes = "No step-through debugger, breakpoints, or live variable watch panel."
+
+    [[subsystems.groups.features]]
+    name = "Editor Extension / Plugin API"
+    status = "missing"
+    weight = "M"
+    importance = "low"
+    crates = ["pite-editor"]
+    notes = "No Python/Rust API for user plugins to add custom editor docks, gizmos, or inspector widgets."
+
+# ==============================================================================
+# 8. CLI, ASSETS & EXPORT
+# ==============================================================================
+[[subsystems]]
+id = "tooling_export"
+name = "CLI, Assets & Export"
+description = "Project scaffolding, static validation, asset hashing, toolchains, and builds."
+
+  [[subsystems.groups]]
+  id = "cli_assets"
+  name = "CLI & Asset Pipeline"
+
+    [[subsystems.groups.features]]
+    name = "pite new / run / edit"
+    status = "complete"
+    weight = "M"
+    importance = "critical"
+    crates = ["pite-cli"]
+    files = ["crates/pite-cli/src/main.rs"]
+    notes = "Project scaffolding (blank & templates), dev runner, and editor launcher with JSON/human output."
+
+    [[subsystems.groups.features]]
+    name = "pite check & assets.pite.toml"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-cli", "pite-assets"]
+    files = ["crates/pite-assets/src/reimport.rs", "crates/pite-cli/src/cmd/check/mod.rs"]
+    notes = "Fast static validation: orphan assets, content-hash move tracking (--reimport-assets), .ptanim library & audio/decode checks, unvendored imports."
+
+    [[subsystems.groups.features]]
+    name = "pite vendor (Python Deps)"
+    status = "complete"
+    weight = "M"
+    importance = "medium"
+    crates = ["pite-cli", "pite-export"]
+    notes = "Vendors third-party Python packages into vendor/ and pins them in [vendor] for portable exports."
+
+  [[subsystems.groups]]
+  id = "export_targets"
+  name = "Export & Distribution"
+
+    [[subsystems.groups.features]]
+    name = "Single-File Packed Export (pite-stub)"
+    status = "complete"
+    weight = "XL"
+    importance = "critical"
+    crates = ["pite-export", "pite-stub", "pite-player"]
+    files = ["crates/pite-export/src/pack.rs", "crates/pite-stub/src/main.rs"]
+    notes = "Default single-file executable combining pite-stub + zip + PITEPCK1 footer with in-memory VFS loading."
+
+    [[subsystems.groups.features]]
+    name = "Cross-Platform Desktop Export"
+    status = "complete"
+    weight = "L"
+    importance = "critical"
+    crates = ["pite-export", "pite-player"]
+    notes = "Export linux|windows|macos from any host OS without a compiler, bundling CPython 3.12 (~20-52 MB)."
+
+    [[subsystems.groups.features]]
+    name = "Toolchain Manager (pite toolchain)"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-cli", "pite-export"]
+    notes = "download / status / verify / clean for cross-platform player & stub binaries."
+
+    [[subsystems.groups.features]]
+    name = "Storefront / Steamworks SDK Bridge"
+    status = "missing"
+    weight = "M"
+    importance = "low"
+    crates = ["pite-script", "pite-export"]
+    notes = "No built-in achievements, cloud-save, or Steamworks/itch.io SDK wrapper."
+
+    [[subsystems.groups.features]]
+    name = "Web / HTML5 (WASM) Export"
+    status = "out_of_scope"
+    weight = "M"
+    importance = "low"
+    crates = []
+    notes = "Explicitly out of scope for 0.x (README: Pite is dedicated to 2D desktop games)."
+
+    [[subsystems.groups.features]]
+    name = "Mobile (iOS / Android) Export"
+    status = "out_of_scope"
+    weight = "M"
+    importance = "low"
+    crates = []
+    notes = "Explicitly out of scope for 0.x (README: 3D, mobile, and web are out of scope)."
+
+    [[subsystems.groups.features]]
+    name = "3D Rendering & Physics"
+    status = "out_of_scope"
+    weight = "L"
+    importance = "low"
+    crates = []
+    notes = "Explicitly out of scope (Pite is a 2D-only engine)."
