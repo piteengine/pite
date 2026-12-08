@@ -62,7 +62,7 @@ nav = [
     "developer/pr-guide.md",
     "developer/maintenance.md",
   ] },
-  { "Progress Status" = "progress-status/index.html" },
+  { "Progress Status" = "progress-status/" },
 ]
 
 [project.theme]

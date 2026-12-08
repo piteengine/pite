@@ -72,7 +72,6 @@ Subsystem labels describe where a change lives. A change that crosses crates may
 
 Pite releases are cut ad hoc, when `main` is release-worthy. There is no fixed cadence, and only a maintainer tags a release.
 
-- **Milestone tags** (`v0.1-mN`) close a milestone. They are non-publishing tags and never ship binaries, crates, or stubs.
 - **Release tags** (`v*.*.*`) must match the workspace version exactly. A tag push starts the release builds for Linux, Windows, and macOS, publishes every crate to crates.io, and publishes the `pite-stubs` wheel to PyPI.
 - `publish-crates.yml` refuses a tag that does not match `Cargo.toml`, and `publish-pypi.yml` refuses a stub version that drifts from the workspace.
 - MSRV proof runs every Monday at 06:00 UTC and on demand; a failure means the claimed `rust-version` in `Cargo.toml` is wrong.
@@ -83,7 +82,7 @@ The release process requires coordinated version bumps across internal crates an
 
 - `Cargo.toml`: Bump `version` across all 13 internal `pite-*` path-dependency pins (workspace crates publish in lockstep).
 - `docs/changelog.md`: Move unreleased entries under the new version header with a release date.
-- `docs/developer/features.toml`: Update feature statuses, notes, and `meta.version` (maintainer-only) so the [Progress Status treemap](https://piteengine.github.io/docs/progress-status/index.html) reflects the release.
+- `docs/developer/features.toml`: Update feature statuses, notes, and `meta.version` (maintainer-only) so the [Progress Status treemap](https://piteengine.github.io/docs/progress-status/) reflects the release.
 - MSRV proof: Ensure `msrv-proof.yml` passes on the pinned workspace `rust-version`.
 - Python bundle pins: When updating the embedded CPython distribution, update `python_bundle.rs` (`PINNED_PYTHON`, `PINNED_BUILD`, filenames, and SHA-256 checksums).
 - Pyright language server: When upgrading pyright, synchronize the version pin in `crates/pite-editor/src/lsp.rs`, `ci.yml`, and `AGENTS.md`.

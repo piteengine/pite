@@ -10,7 +10,7 @@
 [![crates.io](https://img.shields.io/crates/v/pite?style=flat-square&color=0b9387)](https://crates.io/crates/pite)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0b9387?style=flat-square)](LICENSE-MIT)
 
-**A 2D game engine that's handy to use, to change, to own.**  
+**A 2D game engine that's handy to use, to change, to own.**
 Rust core, Python 3.12 scripting, visual editor, and single-command desktop exports. Build games from scenes and nodes (not ECS).
 
 <p align="center">
@@ -115,7 +115,7 @@ The exported game runs with no system Python installed. Passing `--no-bundle-pyt
 
 ## Scope & Status
 
-Pite is dedicated to **2D desktop games** (Linux, Windows, macOS) and is in the **0.x** release series (3D, mobile, and web are out of scope). See the [Progress Status treemap](https://piteengine.github.io/docs/progress-status/index.html) for the full engine capability and gap breakdown, [Issue #1](https://github.com/piteengine/pite/issues/1) for current release focus and roadmap, and [`docs/changelog.md`](docs/changelog.md) for full release notes.
+Pite is dedicated to **2D desktop games** (Linux, Windows, macOS) and is in the **0.x** release series (3D, mobile, and web are out of scope). See the [Progress Status treemap](https://piteengine.github.io/docs/progress-status/) for the full engine capability and gap breakdown, [Issue #1](https://github.com/piteengine/pite/issues/1) for current release focus and roadmap, and [`docs/changelog.md`](docs/changelog.md) for full release notes.
 
 ## Workspace
 
