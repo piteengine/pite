@@ -65,7 +65,7 @@ Press the `▶` play button in the top-right corner of the editor to test the Ge
 - :material-cube-outline: **Scene tree, not ECS**
     Readable, editable, source-controlled scenes.
 
-- :material-package-variant-closed: **~20 MB exports**
+- :material-package-variant-closed: **~10 MB exports**
     Hello-world on Windows[^1]. No Python install needed.
 
 - :material-hammer-wrench: **Real editor**
@@ -96,5 +96,4 @@ class Player(pite.Node2D):
 
     For more details on Python bundling and runtime resolution, see the [Export Guide](guides/export).
 
-[^1]: Measured on the `minimal-2d` template with Pite v0.5.0. ~20 MB on Windows, ~36 MB on macOS, ~52 MB on Linux. The difference comes from the *Python Standard Library* needing different dynamic linkers on each platform.
-    <!-- Verified on 0.6, update this before release -->
+[^1]: Measured on the `minimal-2d` template with Pite v0.6.0 single-file export. ~10 MB on Windows, ~25 MB on macOS, ~30 MB on Linux. The difference comes from the *Python Standard Library* needing different dynamic linkers on each platform.
