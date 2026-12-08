@@ -48,6 +48,7 @@ Subsystem labels describe where a change lives. A change that crosses crates may
 
 | Label                          | Focus                                              |
 | ------------------------------ | -------------------------------------------------- |
+| `subsystem: animation`         | Animation system, playback, logic.                 |
 | `subsystem: audio`             | Audio decoding and playback.                       |
 | `subsystem: cli`               | The `pite` command-line interface.                 |
 | `subsystem: editor`            | The `egui` editor.                                 |
