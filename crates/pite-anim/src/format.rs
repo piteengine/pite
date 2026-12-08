@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use thiserror::Error;
 
 use crate::{
-    AnimValue, AnimationClip, AnimationLibrary, BezierKeyframe, Interpolation, LoopMode,
+    AnimatedValue, AnimationClip, AnimationLibrary, BezierKeyframe, Interpolation, LoopMode,
     MethodKeyframe, PropertyKeyframe, Track, TrackTarget, UpdateMode, FORMAT_VERSION,
 };
 
@@ -24,7 +24,7 @@ pub enum AnimFormatError {
     UnsupportedFormatVersion(u32),
 }
 
-impl Serialize for AnimValue {
+impl Serialize for AnimatedValue {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Str(s) => serializer.serialize_str(s),
@@ -45,41 +45,41 @@ impl Serialize for AnimValue {
     }
 }
 
-impl<'de> Deserialize<'de> for AnimValue {
+impl<'de> Deserialize<'de> for AnimatedValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct AnimValueVisitor;
 
         impl<'de> Visitor<'de> for AnimValueVisitor {
-            type Value = AnimValue;
+            type Value = AnimatedValue;
 
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str("a string, number, boolean, or { vec2 = [x, y] } / { color = [r, g, b, a] } table")
             }
 
             fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
-                Ok(AnimValue::Bool(v))
+                Ok(AnimatedValue::Bool(v))
             }
 
             fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                Ok(AnimValue::Int(v))
+                Ok(AnimatedValue::Int(v))
             }
 
             fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
                 i64::try_from(v)
-                    .map(AnimValue::Int)
+                    .map(AnimatedValue::Int)
                     .map_err(|_| E::custom(format!("integer {v} out of i64 range")))
             }
 
             fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                Ok(AnimValue::Num(v))
+                Ok(AnimatedValue::Num(v))
             }
 
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                Ok(AnimValue::Str(v.to_string()))
+                Ok(AnimatedValue::Str(v.to_string()))
             }
 
             fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
-                Ok(AnimValue::Str(v))
+                Ok(AnimatedValue::Str(v))
             }
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
@@ -91,11 +91,11 @@ impl<'de> Deserialize<'de> for AnimValue {
                 let value = match key.as_str() {
                     "vec2" => {
                         let [x, y]: [f64; 2] = map.next_value()?;
-                        AnimValue::Vec2(x, y)
+                        AnimatedValue::Vec2(x, y)
                     }
                     "color" => {
                         let [r, g, b, a]: [u8; 4] = map.next_value()?;
-                        AnimValue::Color(r, g, b, a)
+                        AnimatedValue::Color(r, g, b, a)
                     }
                     other => {
                         return Err(de::Error::unknown_field(other, &["vec2", "color"]));
@@ -157,20 +157,6 @@ enum RawTrack {
     },
 }
 
-fn sort_track_keyframes(track: &mut Track) {
-    match track {
-        Track::Property { keyframes, .. } => {
-            keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
-        }
-        Track::Bezier { keyframes, .. } => {
-            keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
-        }
-        Track::Method { keyframes, .. } => {
-            keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
-        }
-    }
-}
-
 /// Loads an [`AnimationLibrary`] from a `.ptanim` TOML string, sorting keyframes by time.
 pub fn load_library(toml_str: &str) -> Result<AnimationLibrary, AnimFormatError> {
     let raw: RawLibrary = toml::from_str(toml_str)?;
@@ -215,7 +201,7 @@ pub fn load_library(toml_str: &str) -> Result<AnimationLibrary, AnimFormatError>
         clips.insert(
             name,
             AnimationClip {
-                length: raw_clip.length,
+                duration: raw_clip.length,
                 loop_mode: raw_clip.loop_mode,
                 fps: raw_clip.fps,
                 tracks,
@@ -263,7 +249,7 @@ pub fn save_library(lib: &AnimationLibrary) -> Result<String, AnimFormatError> {
         clips.insert(
             name.clone(),
             RawClip {
-                length: clip.length,
+                length: clip.duration,
                 loop_mode: clip.loop_mode,
                 fps: clip.fps,
                 tracks,
@@ -277,10 +263,24 @@ pub fn save_library(lib: &AnimationLibrary) -> Result<String, AnimFormatError> {
     Ok(toml::to_string_pretty(&raw)?)
 }
 
+fn sort_track_keyframes(track: &mut Track) {
+    match track {
+        Track::Property { keyframes, .. } => {
+            keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
+        }
+        Track::Bezier { keyframes, .. } => {
+            keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
+        }
+        Track::Method { keyframes, .. } => {
+            keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ScalarChannel;
+    use crate::ScalarSubChannel;
 
     #[test]
     fn ptanim_toml_roundtrip_preserves_all_track_types() {
@@ -330,7 +330,7 @@ keyframes = [
         let t1 = TrackTarget::parse("sprite", "position.y");
         assert_eq!(t1.node, "sprite");
         assert_eq!(t1.property, "position");
-        assert_eq!(t1.channel, Some(ScalarChannel::Y));
+        assert_eq!(t1.channel, Some(ScalarSubChannel::Y));
         assert_eq!(t1.property_path(), "position.y");
 
         let t2 = TrackTarget::parse("sprite", "modulate");
@@ -339,12 +339,12 @@ keyframes = [
         assert_eq!(t2.property_path(), "modulate");
 
         for (suffix, expected) in [
-            ("x", ScalarChannel::X),
-            ("y", ScalarChannel::Y),
-            ("r", ScalarChannel::R),
-            ("g", ScalarChannel::G),
-            ("b", ScalarChannel::B),
-            ("a", ScalarChannel::A),
+            ("x", ScalarSubChannel::X),
+            ("y", ScalarSubChannel::Y),
+            ("r", ScalarSubChannel::R),
+            ("g", ScalarSubChannel::G),
+            ("b", ScalarSubChannel::B),
+            ("a", ScalarSubChannel::A),
         ] {
             let t = TrackTarget::parse("n", &format!("prop.{suffix}"));
             assert_eq!(t.channel, Some(expected));

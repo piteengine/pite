@@ -9,7 +9,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-pub use eval::{blend_anim_values, eval_bezier_track, eval_property_track};
+pub use eval::{blend_animated_values, eval_bezier_track, eval_property_track};
 pub use format::{load_library, save_library, AnimFormatError};
 pub use player::{AnimationPlayerState, MethodCall, PlayerEvent, PropUpdate, StepOutput};
 
@@ -18,7 +18,7 @@ pub const FORMAT_VERSION: u32 = 1;
 
 /// A typed value stored in animation keyframes and method arguments.
 #[derive(Debug, Clone, PartialEq)]
-pub enum AnimValue {
+pub enum AnimatedValue {
     Str(String),
     Num(f64),
     Int(i64),
@@ -27,7 +27,7 @@ pub enum AnimValue {
     Color(u8, u8, u8, u8),
 }
 
-/// A collection of named animation clips loaded from a `.ptanim` file.
+/// A collection of named animation clips, one `.ptanim` file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnimationLibrary {
     pub format_version: u32,
@@ -46,7 +46,7 @@ impl Default for AnimationLibrary {
 /// A single animation clip containing tracks over a fixed duration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnimationClip {
-    pub length: f64,
+    pub duration: f64,
     pub loop_mode: LoopMode,
     pub fps: f64,
     pub tracks: Vec<Track>,
@@ -62,19 +62,20 @@ pub enum LoopMode {
     PingPong,
 }
 
-/// Identifies a node property (and optional scalar sub-channel) targeted by a track.
+/// Identifies a node property (and optional scalar sub-channel for multi-channel
+/// properties like color and 2D vector) targeted by a track.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TrackTarget {
     pub node: String,
     pub property: String,
-    pub channel: Option<ScalarChannel>,
+    pub channel: Option<ScalarSubChannel>,
 }
 
 impl TrackTarget {
     /// Parses a node name and property path (such as `"position.y"`) into a [`TrackTarget`].
     pub fn parse(node: impl Into<String>, property_path: &str) -> Self {
         let (property, channel) = match property_path.rsplit_once('.') {
-            Some((prop, suffix)) => match ScalarChannel::from_str(suffix) {
+            Some((prop, suffix)) => match ScalarSubChannel::from_str(suffix) {
                 Some(ch) => (prop.to_string(), Some(ch)),
                 None => (property_path.to_string(), None),
             },
@@ -98,17 +99,14 @@ impl TrackTarget {
 
 impl fmt::Display for TrackTarget {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.channel {
-            Some(ch) => write!(f, "{}:{}.{}", self.node, self.property, ch.as_str()),
-            None => write!(f, "{}:{}", self.node, self.property),
-        }
+        write!(f, "{}:{}", self.node, self.property_path())
     }
 }
 
 /// Scalar sub-channel of a vector or color property.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ScalarChannel {
+pub enum ScalarSubChannel {
     X,
     Y,
     R,
@@ -117,7 +115,7 @@ pub enum ScalarChannel {
     A,
 }
 
-impl ScalarChannel {
+impl ScalarSubChannel {
     fn from_str(s: &str) -> Option<Self> {
         match s {
             "x" => Some(Self::X),
@@ -176,7 +174,7 @@ pub enum BezierHandleMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PropertyKeyframe {
     pub time: f64,
-    pub value: AnimValue,
+    pub value: AnimatedValue,
 }
 
 /// A single keyframe on a scalar bezier curve track.
@@ -196,7 +194,7 @@ pub struct MethodKeyframe {
     pub time: f64,
     pub method: String,
     #[serde(default)]
-    pub args: Vec<AnimValue>,
+    pub args: Vec<AnimatedValue>,
 }
 
 /// A track within an [`AnimationClip`].

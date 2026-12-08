@@ -3,15 +3,15 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::{
-    blend_anim_values, eval_bezier_track, eval_property_track, AnimValue, AnimationClip,
-    AnimationLibrary, LoopMode, Track, TrackTarget, UpdateMode,
+    blend_animated_values, eval_bezier_track, eval_property_track, AnimatedValue, AnimationClip,
+    AnimationLibrary, LoopMode, MethodKeyframe, Track, TrackTarget, UpdateMode,
 };
 
 /// A property value update produced by evaluating an animation track.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropUpdate {
     pub target: TrackTarget,
-    pub value: AnimValue,
+    pub value: AnimatedValue,
 }
 
 /// A method invocation triggered by a method track keyframe.
@@ -19,7 +19,7 @@ pub struct PropUpdate {
 pub struct MethodCall {
     pub node: String,
     pub method: String,
-    pub args: Vec<AnimValue>,
+    pub args: Vec<AnimatedValue>,
 }
 
 /// Lifecycle events emitted by [`AnimationPlayerState`].
@@ -116,25 +116,7 @@ impl AnimationPlayerState {
             return Vec::new();
         };
 
-        let blend_time = if custom_blend < 0.0 {
-            self.default_blend_time
-        } else {
-            custom_blend
-        };
-
-        if blend_time > 0.0
-            && !self.current_animation.is_empty()
-            && lib.clips.contains_key(&self.current_animation)
-        {
-            self.blend = Some(BlendState {
-                prev_clip: self.current_animation.clone(),
-                prev_time: self.time,
-                elapsed: 0.0,
-                duration: blend_time,
-            });
-        } else {
-            self.blend = None;
-        }
+        self.setup_blend(lib, custom_blend);
 
         let mut events = Vec::new();
         if !self.current_animation.is_empty() && self.current_animation != target_name {
@@ -145,8 +127,11 @@ impl AnimationPlayerState {
         }
         events.push(PlayerEvent::Started(target_name.clone()));
 
-        let len = clip.length.max(0.0);
-        if name.is_none() && !self.playing && self.time > 0.0 && self.time < len {
+        // Resuming an already-played animation keeps the current position;
+        // otherwise we start fresh from `0` (or from the end, for `from_end`).
+        let len = clip.duration.max(0.0);
+        let is_resume = name.is_none() && !self.playing && self.time > 0.0 && self.time < len;
+        if is_resume {
             self.playing = true;
             self.custom_speed = custom_speed;
         } else {
@@ -203,7 +188,7 @@ impl AnimationPlayerState {
         };
 
         let old_time = self.time;
-        let len = clip.length.max(0.0);
+        let len = clip.duration.max(0.0);
         self.time = seconds.clamp(0.0, len);
         self.just_started = false;
 
@@ -235,186 +220,18 @@ impl AnimationPlayerState {
             return StepOutput::default();
         };
 
-        let mut output = StepOutput::default();
-        let len = clip.length.max(0.0);
-        let mut include_from = self.just_started;
+        let include_from = self.just_started;
         self.just_started = false;
 
-        let mut segments = Vec::new();
-        let mut finished_none = false;
+        let len = clip.duration.max(0.0);
+        let (segments, finished_none) = self.advance_inner(&clip, len, delta, include_from);
 
-        if len == 0.0 {
-            self.time = 0.0;
-            if include_from {
-                segments.push(TimeSegment {
-                    from: 0.0,
-                    to: 0.0,
-                    include_from: true,
-                });
-            }
-            if clip.loop_mode == LoopMode::None {
-                self.playing = false;
-                finished_none = true;
-            }
-        } else {
-            let mut remaining = delta * self.speed_scale * self.custom_speed * self.ping_pong_dir;
-            if remaining == 0.0 {
-                if include_from {
-                    segments.push(TimeSegment {
-                        from: self.time,
-                        to: self.time,
-                        include_from: true,
-                    });
-                }
-            } else {
-                match clip.loop_mode {
-                    LoopMode::None => {
-                        let target = self.time + remaining;
-                        if target >= len {
-                            segments.push(TimeSegment {
-                                from: self.time,
-                                to: len,
-                                include_from,
-                            });
-                            self.time = len;
-                            self.playing = false;
-                            finished_none = true;
-                        } else if target <= 0.0 {
-                            segments.push(TimeSegment {
-                                from: self.time,
-                                to: 0.0,
-                                include_from,
-                            });
-                            self.time = 0.0;
-                            self.playing = false;
-                            finished_none = true;
-                        } else {
-                            segments.push(TimeSegment {
-                                from: self.time,
-                                to: target,
-                                include_from,
-                            });
-                            self.time = target;
-                        }
-                    }
-                    LoopMode::Loop => {
-                        while remaining != 0.0 {
-                            if remaining > 0.0 {
-                                let dist_to_end = len - self.time;
-                                if remaining < dist_to_end {
-                                    let next = self.time + remaining;
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: next,
-                                        include_from,
-                                    });
-                                    self.time = next;
-                                    remaining = 0.0;
-                                } else {
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: len,
-                                        include_from,
-                                    });
-                                    remaining -= dist_to_end;
-                                    self.time = 0.0;
-                                    include_from = true;
-                                    if remaining == 0.0 {
-                                        segments.push(TimeSegment {
-                                            from: 0.0,
-                                            to: 0.0,
-                                            include_from: true,
-                                        });
-                                    }
-                                }
-                            } else {
-                                let dist_to_start = self.time;
-                                if remaining.abs() < dist_to_start {
-                                    let next = self.time + remaining;
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: next,
-                                        include_from,
-                                    });
-                                    self.time = next;
-                                    remaining = 0.0;
-                                } else {
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: 0.0,
-                                        include_from,
-                                    });
-                                    remaining += dist_to_start;
-                                    self.time = len;
-                                    include_from = true;
-                                    if remaining == 0.0 {
-                                        segments.push(TimeSegment {
-                                            from: len,
-                                            to: len,
-                                            include_from: true,
-                                        });
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    LoopMode::PingPong => {
-                        while remaining != 0.0 {
-                            if remaining > 0.0 {
-                                let dist_to_end = len - self.time;
-                                if remaining <= dist_to_end {
-                                    let next = self.time + remaining;
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: next,
-                                        include_from,
-                                    });
-                                    self.time = next;
-                                    remaining = 0.0;
-                                } else {
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: len,
-                                        include_from,
-                                    });
-                                    remaining = -(remaining - dist_to_end);
-                                    self.time = len;
-                                    self.ping_pong_dir = -self.ping_pong_dir;
-                                    include_from = false;
-                                }
-                            } else {
-                                let dist_to_start = self.time;
-                                if remaining.abs() <= dist_to_start {
-                                    let next = self.time + remaining;
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: next,
-                                        include_from,
-                                    });
-                                    self.time = next;
-                                    remaining = 0.0;
-                                } else {
-                                    segments.push(TimeSegment {
-                                        from: self.time,
-                                        to: 0.0,
-                                        include_from,
-                                    });
-                                    remaining = -(remaining + dist_to_start);
-                                    self.time = 0.0;
-                                    self.ping_pong_dir = -self.ping_pong_dir;
-                                    include_from = false;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
+        let mut output = StepOutput::default();
         for seg in &segments {
             collect_method_calls(&clip, *seg, &mut output.method_calls);
         }
 
+        // Discrete tracks only update on frame boundaries that were actually crossed.
         let discrete_prev = segments.last().and_then(|seg| {
             if seg.include_from {
                 None
@@ -424,33 +241,7 @@ impl AnimationPlayerState {
         });
         output.prop_updates = eval_clip_props(&clip, self.time, discrete_prev);
 
-        if let Some(blend) = &mut self.blend {
-            blend.elapsed += delta.abs();
-            let alpha = if blend.duration > 0.0 {
-                (blend.elapsed / blend.duration).clamp(0.0, 1.0)
-            } else {
-                1.0
-            };
-
-            if alpha < 1.0 {
-                if let Some(prev_clip) = lib.clips.get(&blend.prev_clip) {
-                    let prev_map: HashMap<TrackTarget, AnimValue> =
-                        eval_clip_props(prev_clip, blend.prev_time, None)
-                            .into_iter()
-                            .map(|u| (u.target, u.value))
-                            .collect();
-                    for update in &mut output.prop_updates {
-                        if let Some(prev_val) = prev_map.get(&update.target) {
-                            update.value = blend_anim_values(prev_val, &update.value, alpha);
-                        }
-                    }
-                }
-            }
-
-            if blend.elapsed >= blend.duration {
-                self.blend = None;
-            }
-        }
+        self.apply_blend(lib, delta, &mut output);
 
         if finished_none {
             let finished_name = self.current_animation.clone();
@@ -512,11 +303,249 @@ impl AnimationPlayerState {
         let Some(clip) = lib.clips.get(clip_name) else {
             return Vec::new();
         };
-        let clamped = time.clamp(0.0, clip.length.max(0.0));
+        let clamped = time.clamp(0.0, clip.duration.max(0.0));
         eval_clip_props(clip, clamped, None)
+    }
+
+    /// Configures the crossfade blend for a new `play` call.
+    ///
+    /// A negative `custom_blend` uses `default_blend_time`. Blending is skipped
+    /// (and any active blend cleared) when the duration is zero or there is
+    /// no valid clip to fade from.
+    fn setup_blend(&mut self, lib: &AnimationLibrary, custom_blend: f64) {
+        let blend_time = if custom_blend < 0.0 {
+            self.default_blend_time
+        } else {
+            custom_blend
+        };
+
+        let should_blend = blend_time > 0.0
+            && !self.current_animation.is_empty()
+            && lib.clips.contains_key(&self.current_animation);
+
+        self.blend = if should_blend {
+            Some(BlendState {
+                prev_clip: self.current_animation.clone(),
+                prev_time: self.time,
+                elapsed: 0.0,
+                duration: blend_time,
+            })
+        } else {
+            None
+        };
+    }
+
+    /// Advances the playback cursor and returns the traversed segments plus
+    /// whether a non-looping clip reached its end.
+    fn advance_inner(
+        &mut self,
+        clip: &AnimationClip,
+        len: f64,
+        delta: f64,
+        include_from: bool,
+    ) -> (Vec<TimeSegment>, bool) {
+        // Zero-length clip: only a boundary marker can be emitted.
+        if len == 0.0 {
+            self.time = 0.0;
+            let segments = if include_from {
+                vec![TimeSegment {
+                    from: 0.0,
+                    to: 0.0,
+                    include_from: true,
+                }]
+            } else {
+                Vec::new()
+            };
+            let finished = clip.loop_mode == LoopMode::None;
+            if finished {
+                self.playing = false;
+            }
+            return (segments, finished);
+        }
+
+        let remaining = delta * self.speed_scale * self.custom_speed * self.ping_pong_dir;
+        if remaining == 0.0 {
+            let segments = if include_from {
+                vec![TimeSegment {
+                    from: self.time,
+                    to: self.time,
+                    include_from: true,
+                }]
+            } else {
+                Vec::new()
+            };
+            return (segments, false);
+        }
+
+        match clip.loop_mode {
+            LoopMode::None => self.advance_none(remaining, len, include_from),
+            LoopMode::Loop => (self.advance_loop(remaining, len, include_from), false),
+            LoopMode::PingPong => (self.advance_ping_pong(remaining, len, include_from), false),
+        }
+    }
+
+    /// Non-looping advance: clamps at `0` and `len`, stopping playback.
+    fn advance_none(
+        &mut self,
+        remaining: f64,
+        len: f64,
+        include_from: bool,
+    ) -> (Vec<TimeSegment>, bool) {
+        let target = self.time + remaining;
+        let (to, at_boundary) = if target >= len {
+            (len, true)
+        } else if target <= 0.0 {
+            (0.0, true)
+        } else {
+            (target, false)
+        };
+
+        let segments = vec![TimeSegment {
+            from: self.time,
+            to,
+            include_from,
+        }];
+        self.time = to;
+        if at_boundary {
+            self.playing = false;
+        }
+        (segments, at_boundary)
+    }
+
+    /// Looping advance: wraps from `len` to `0` (or vice versa) any number of times.
+    fn advance_loop(
+        &mut self,
+        mut remaining: f64,
+        len: f64,
+        mut include_from: bool,
+    ) -> Vec<TimeSegment> {
+        let mut segments = Vec::new();
+        while remaining != 0.0 {
+            let forward = remaining > 0.0;
+            let edge = if forward { len } else { 0.0 };
+            let dist_to_edge = if forward { len - self.time } else { self.time };
+
+            if remaining.abs() < dist_to_edge {
+                // Partial step: no wrap.
+                let next = self.time + remaining;
+                segments.push(TimeSegment {
+                    from: self.time,
+                    to: next,
+                    include_from,
+                });
+                self.time = next;
+                remaining = 0.0;
+            } else {
+                // Step to the edge and wrap.
+                segments.push(TimeSegment {
+                    from: self.time,
+                    to: edge,
+                    include_from,
+                });
+                remaining = if forward {
+                    remaining - dist_to_edge
+                } else {
+                    remaining + dist_to_edge
+                };
+                self.time = if forward { 0.0 } else { len };
+                include_from = true;
+
+                // Landing exactly on the wrap point still emits a zero-length marker.
+                if remaining == 0.0 {
+                    segments.push(TimeSegment {
+                        from: self.time,
+                        to: self.time,
+                        include_from: true,
+                    });
+                }
+            }
+        }
+        segments
+    }
+
+    /// Ping-pong advance: reverses direction at each boundary.
+    fn advance_ping_pong(
+        &mut self,
+        mut remaining: f64,
+        len: f64,
+        mut include_from: bool,
+    ) -> Vec<TimeSegment> {
+        let mut segments = Vec::new();
+        while remaining != 0.0 {
+            let forward = remaining > 0.0;
+            let edge = if forward { len } else { 0.0 };
+            let dist_to_edge = if forward { len - self.time } else { self.time };
+
+            if remaining.abs() <= dist_to_edge {
+                // Partial step: no bounce.
+                let next = self.time + remaining;
+                segments.push(TimeSegment {
+                    from: self.time,
+                    to: next,
+                    include_from,
+                });
+                self.time = next;
+                remaining = 0.0;
+            } else {
+                // Step to the edge and bounce.
+                segments.push(TimeSegment {
+                    from: self.time,
+                    to: edge,
+                    include_from,
+                });
+                remaining = if forward {
+                    -(remaining - dist_to_edge)
+                } else {
+                    -(remaining + dist_to_edge)
+                };
+                self.time = edge;
+                self.ping_pong_dir = -self.ping_pong_dir;
+                include_from = false;
+            }
+        }
+        segments
+    }
+
+    /// Applies the active crossfade (if any) on top of `output.prop_updates`,
+    /// blending each property toward the previous clip's value.
+    fn apply_blend(&mut self, lib: &AnimationLibrary, delta: f64, output: &mut StepOutput) {
+        let Some(blend) = self.blend.as_mut() else {
+            return;
+        };
+
+        blend.elapsed += delta.abs();
+        let alpha = if blend.duration > 0.0 {
+            (blend.elapsed / blend.duration).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let blend_done = blend.elapsed >= blend.duration;
+
+        if alpha < 1.0 {
+            if let Some(prev_clip) = lib.clips.get(&blend.prev_clip) {
+                let prev_map: HashMap<TrackTarget, AnimatedValue> =
+                    eval_clip_props(prev_clip, blend.prev_time, None)
+                        .into_iter()
+                        .map(|u| (u.target, u.value))
+                        .collect();
+                for update in &mut output.prop_updates {
+                    if let Some(prev_val) = prev_map.get(&update.target) {
+                        update.value = blend_animated_values(prev_val, &update.value, alpha);
+                    }
+                }
+            }
+        }
+
+        if blend_done {
+            self.blend = None;
+        }
     }
 }
 
+/// Evaluates every property and bezier track in `clip` at `time`.
+///
+/// `discrete_prev` is the previous time fed into discrete tracks (or `None`
+/// for a fresh evaluation); continuous tracks ignore it.
 fn eval_clip_props(clip: &AnimationClip, time: f64, discrete_prev: Option<f64>) -> Vec<PropUpdate> {
     let mut updates = Vec::new();
     for track in &clip.tracks {
@@ -544,7 +573,7 @@ fn eval_clip_props(clip: &AnimationClip, time: f64, discrete_prev: Option<f64>) 
                 if let Some(v) = eval_bezier_track(keyframes, time) {
                     updates.push(PropUpdate {
                         target: target.clone(),
-                        value: AnimValue::Num(v),
+                        value: AnimatedValue::Num(v),
                     });
                 }
             }
@@ -554,41 +583,62 @@ fn eval_clip_props(clip: &AnimationClip, time: f64, discrete_prev: Option<f64>) 
     updates
 }
 
+/// Builds a [`MethodCall`] from the track's node and a keyframe.
+fn method_call_from(node: &str, kf: &MethodKeyframe) -> MethodCall {
+    MethodCall {
+        node: node.to_string(),
+        method: kf.method.clone(),
+        args: kf.args.clone(),
+    }
+}
+
+/// Collects all method keyframes crossed by `seg`, in traversal order.
+///
+/// For forward segments (`from <= to`) keyframes are emitted ascending; for
+/// backward segments they are emitted descending, so calls fire in the order
+/// they were actually passed over.
 fn collect_method_calls(clip: &AnimationClip, seg: TimeSegment, out: &mut Vec<MethodCall>) {
+    let forward = seg.from <= seg.to;
+
     for track in &clip.tracks {
         let Track::Method { node, keyframes } = track else {
             continue;
         };
-        if seg.from <= seg.to {
-            for kf in keyframes {
-                let after_start = if seg.include_from {
+
+        // `include_from` controls whether the segment start is inclusive.
+        let in_range = |kf: &MethodKeyframe| -> bool {
+            if forward {
+                let start_ok = if seg.include_from {
                     kf.time >= seg.from
                 } else {
                     kf.time > seg.from
                 };
-                if after_start && kf.time <= seg.to {
-                    out.push(MethodCall {
-                        node: node.clone(),
-                        method: kf.method.clone(),
-                        args: kf.args.clone(),
-                    });
-                }
-            }
-        } else {
-            for kf in keyframes.iter().rev() {
-                let before_start = if seg.include_from {
+                start_ok && kf.time <= seg.to
+            } else {
+                let start_ok = if seg.include_from {
                     kf.time <= seg.from
                 } else {
                     kf.time < seg.from
                 };
-                if before_start && kf.time >= seg.to {
-                    out.push(MethodCall {
-                        node: node.clone(),
-                        method: kf.method.clone(),
-                        args: kf.args.clone(),
-                    });
-                }
+                start_ok && kf.time >= seg.to
             }
+        };
+
+        if forward {
+            out.extend(
+                keyframes
+                    .iter()
+                    .filter(|kf| in_range(kf))
+                    .map(|kf| method_call_from(node, kf)),
+            );
+        } else {
+            out.extend(
+                keyframes
+                    .iter()
+                    .rev()
+                    .filter(|kf| in_range(kf))
+                    .map(|kf| method_call_from(node, kf)),
+            );
         }
     }
 }
@@ -600,7 +650,7 @@ mod tests {
 
     fn num_clip(length: f64, loop_mode: LoopMode, start: f64, end: f64) -> AnimationClip {
         AnimationClip {
-            length,
+            duration: length,
             loop_mode,
             fps: 60.0,
             tracks: vec![Track::Property {
@@ -610,11 +660,11 @@ mod tests {
                 keyframes: vec![
                     PropertyKeyframe {
                         time: 0.0,
-                        value: AnimValue::Num(start),
+                        value: AnimatedValue::Num(start),
                     },
                     PropertyKeyframe {
                         time: length,
-                        value: AnimValue::Num(end),
+                        value: AnimatedValue::Num(end),
                     },
                 ],
             }],
@@ -664,7 +714,7 @@ mod tests {
         lib.clips.insert(
             "run".to_string(),
             AnimationClip {
-                length: 1.0,
+                duration: 1.0,
                 loop_mode: LoopMode::Loop,
                 fps: 60.0,
                 tracks: vec![Track::Method {
@@ -672,7 +722,7 @@ mod tests {
                     keyframes: vec![MethodKeyframe {
                         time: 0.0,
                         method: "footstep".to_string(),
-                        args: vec![AnimValue::Int(1)],
+                        args: vec![AnimatedValue::Int(1)],
                     }],
                 }],
             },
@@ -719,7 +769,7 @@ mod tests {
         let out = player.step(&lib, 0.5);
         assert!((player.position() - 0.7).abs() < 1e-9);
         match &out.prop_updates[0].value {
-            AnimValue::Num(v) => assert!((v - 7.0).abs() < 1e-9, "expected ~7.0, got {v}"),
+            AnimatedValue::Num(v) => assert!((v - 7.0).abs() < 1e-9, "expected ~7.0, got {v}"),
             other => panic!("unexpected value: {other:?}"),
         }
 
@@ -727,7 +777,7 @@ mod tests {
         let out2 = player.step(&lib, 0.9);
         assert!((player.position() - 0.2).abs() < 1e-9);
         match &out2.prop_updates[0].value {
-            AnimValue::Num(v) => assert!((v - 2.0).abs() < 1e-9, "expected ~2.0, got {v}"),
+            AnimatedValue::Num(v) => assert!((v - 2.0).abs() < 1e-9, "expected ~2.0, got {v}"),
             other => panic!("unexpected value: {other:?}"),
         }
     }
@@ -738,7 +788,7 @@ mod tests {
         lib.clips.insert(
             "cutscene".to_string(),
             AnimationClip {
-                length: 2.0,
+                duration: 2.0,
                 loop_mode: LoopMode::None,
                 fps: 60.0,
                 tracks: vec![
@@ -749,11 +799,11 @@ mod tests {
                         keyframes: vec![
                             PropertyKeyframe {
                                 time: 0.0,
-                                value: AnimValue::Num(0.0),
+                                value: AnimatedValue::Num(0.0),
                             },
                             PropertyKeyframe {
                                 time: 2.0,
-                                value: AnimValue::Num(20.0),
+                                value: AnimatedValue::Num(20.0),
                             },
                         ],
                     },
@@ -778,7 +828,7 @@ mod tests {
             out.prop_updates,
             vec![PropUpdate {
                 target: TrackTarget::parse("Sprite", "position.x"),
-                value: AnimValue::Num(10.0),
+                value: AnimatedValue::Num(10.0),
             }]
         );
     }
@@ -804,7 +854,7 @@ mod tests {
             out_mid.prop_updates,
             vec![PropUpdate {
                 target: TrackTarget::parse("Sprite", "position.x"),
-                value: AnimValue::Num(5.0),
+                value: AnimatedValue::Num(5.0),
             }]
         );
 
@@ -814,7 +864,7 @@ mod tests {
             out_end.prop_updates,
             vec![PropUpdate {
                 target: TrackTarget::parse("Sprite", "position.x"),
-                value: AnimValue::Num(10.0),
+                value: AnimatedValue::Num(10.0),
             }]
         );
     }

@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use eframe::egui;
 use egui_phosphor::regular;
 use pite_anim::{
-    AnimValue, AnimationClip, AnimationLibrary, AnimationPlayerState, LoopMode, ScalarChannel,
+    AnimatedValue, AnimationClip, AnimationLibrary, AnimationPlayerState, LoopMode,
+    ScalarSubChannel,
 };
 use pite_core::{NodeId, PropValue};
 
@@ -87,25 +88,25 @@ impl Default for AnimEditorState {
     }
 }
 
-pub(super) fn anim_value_to_prop(v: &AnimValue) -> PropValue {
+pub(super) fn anim_value_to_prop(v: &AnimatedValue) -> PropValue {
     match v {
-        AnimValue::Str(s) => PropValue::Str(s.clone()),
-        AnimValue::Num(n) => PropValue::Num(*n),
-        AnimValue::Int(i) => PropValue::Int(*i),
-        AnimValue::Bool(b) => PropValue::Bool(*b),
-        AnimValue::Vec2(x, y) => PropValue::Vec2(*x, *y),
-        AnimValue::Color(r, g, b, a) => PropValue::Color(*r, *g, *b, *a),
+        AnimatedValue::Str(s) => PropValue::Str(s.clone()),
+        AnimatedValue::Num(n) => PropValue::Num(*n),
+        AnimatedValue::Int(i) => PropValue::Int(*i),
+        AnimatedValue::Bool(b) => PropValue::Bool(*b),
+        AnimatedValue::Vec2(x, y) => PropValue::Vec2(*x, *y),
+        AnimatedValue::Color(r, g, b, a) => PropValue::Color(*r, *g, *b, *a),
     }
 }
 
-pub(super) fn prop_to_anim_value(v: &PropValue) -> AnimValue {
+pub(super) fn prop_to_anim_value(v: &PropValue) -> AnimatedValue {
     match v {
-        PropValue::Str(s) => AnimValue::Str(s.clone()),
-        PropValue::Num(n) => AnimValue::Num(*n),
-        PropValue::Int(i) => AnimValue::Int(*i),
-        PropValue::Bool(b) => AnimValue::Bool(*b),
-        PropValue::Vec2(x, y) => AnimValue::Vec2(*x, *y),
-        PropValue::Color(r, g, b, a) => AnimValue::Color(*r, *g, *b, *a),
+        PropValue::Str(s) => AnimatedValue::Str(s.clone()),
+        PropValue::Num(n) => AnimatedValue::Num(*n),
+        PropValue::Int(i) => AnimatedValue::Int(*i),
+        PropValue::Bool(b) => AnimatedValue::Bool(*b),
+        PropValue::Vec2(x, y) => AnimatedValue::Vec2(*x, *y),
+        PropValue::Color(r, g, b, a) => AnimatedValue::Color(*r, *g, *b, *a),
     }
 }
 
@@ -258,23 +259,23 @@ impl EditorApp {
                             .insert(upd.target.property.clone(), anim_value_to_prop(&upd.value));
                     }
                     Some(ch) => {
-                        let AnimValue::Num(v) = upd.value else {
+                        let AnimatedValue::Num(v) = upd.value else {
                             continue;
                         };
                         if let Some(existing) = node.props.0.get_mut(&upd.target.property) {
                             match (existing, ch) {
-                                (PropValue::Vec2(x, _), ScalarChannel::X) => *x = v,
-                                (PropValue::Vec2(_, y), ScalarChannel::Y) => *y = v,
-                                (PropValue::Color(r, _, _, _), ScalarChannel::R) => {
+                                (PropValue::Vec2(x, _), ScalarSubChannel::X) => *x = v,
+                                (PropValue::Vec2(_, y), ScalarSubChannel::Y) => *y = v,
+                                (PropValue::Color(r, _, _, _), ScalarSubChannel::R) => {
                                     *r = v.clamp(0.0, 255.0).round() as u8
                                 }
-                                (PropValue::Color(_, g, _, _), ScalarChannel::G) => {
+                                (PropValue::Color(_, g, _, _), ScalarSubChannel::G) => {
                                     *g = v.clamp(0.0, 255.0).round() as u8
                                 }
-                                (PropValue::Color(_, _, b, _), ScalarChannel::B) => {
+                                (PropValue::Color(_, _, b, _), ScalarSubChannel::B) => {
                                     *b = v.clamp(0.0, 255.0).round() as u8
                                 }
-                                (PropValue::Color(_, _, _, a), ScalarChannel::A) => {
+                                (PropValue::Color(_, _, _, a), ScalarSubChannel::A) => {
                                     *a = v.clamp(0.0, 255.0).round() as u8
                                 }
                                 _ => {}
@@ -357,7 +358,7 @@ impl EditorApp {
                 .as_ref()
                 .and_then(|l| l.clips.get(&self.anim_editor.selected_clip))
             {
-                let len = clip.length.max(0.001);
+                let len = clip.duration.max(0.001);
                 let mut next = self.anim_editor.playhead + dt;
                 match clip.loop_mode {
                     LoopMode::Loop | LoopMode::PingPong => {
@@ -472,7 +473,7 @@ impl EditorApp {
                         after.clips.insert(
                             name.clone(),
                             AnimationClip {
-                                length: 1.0,
+                                duration: 1.0,
                                 loop_mode: LoopMode::None,
                                 fps: 30.0,
                                 tracks: Vec::new(),
@@ -537,7 +538,7 @@ impl EditorApp {
                             let clip_len = lib
                                 .clips
                                 .get(&self.anim_editor.selected_clip)
-                                .map(|c| c.length)
+                                .map(|c| c.duration)
                                 .unwrap_or(1.0);
                             if self.anim_editor.playhead >= clip_len - 1e-4 {
                                 self.anim_editor.playhead = 0.0;
@@ -603,7 +604,7 @@ impl EditorApp {
         lib.clips.insert(
             "idle".to_string(),
             AnimationClip {
-                length: 1.0,
+                duration: 1.0,
                 loop_mode: LoopMode::None,
                 fps: 30.0,
                 tracks: Vec::new(),
@@ -682,7 +683,7 @@ impl EditorApp {
                 ui.label("Length:");
                 if ui
                     .add(
-                        egui::DragValue::new(&mut edited_clip.length)
+                        egui::DragValue::new(&mut edited_clip.duration)
                             .speed(0.05)
                             .range(0.05..=3600.0)
                             .suffix("s"),
@@ -1091,7 +1092,7 @@ impl EditorApp {
                                     egui::vec2(timeline_w, 0.0),
                                     egui::Layout::top_down(egui::Align::Min),
                                     |ui| {
-                                        let content_w = (edited_clip.length as f32
+                                        let content_w = (edited_clip.duration as f32
                                             * self.anim_editor.zoom_px_per_sec
                                             + 60.0)
                                             .max(timeline_w);
@@ -1121,7 +1122,7 @@ impl EditorApp {
                                 egui::Stroke::new(1.0, crate::theme::PANEL_STROKE),
                             );
                             let mut tick_t = 0.0;
-                            while tick_t <= edited_clip.length + 0.001 {
+                            while tick_t <= edited_clip.duration + 0.001 {
                                 let tx = super::animation_curve::time_to_px(
                                     tick_t,
                                     rect.left(),
@@ -1236,7 +1237,7 @@ impl EditorApp {
                                         self.anim_editor.pan_time,
                                         self.anim_editor.zoom_px_per_sec,
                                     )
-                                    .clamp(0.0, edited_clip.length);
+                                    .clamp(0.0, edited_clip.duration);
                                     if self.anim_editor.snap_fps && edited_clip.fps > 0.0 {
                                         let step = 1.0 / edited_clip.fps;
                                         t = (t / step).round() * step;
@@ -1251,7 +1252,7 @@ impl EditorApp {
                                                 let val = keyframes
                                                     .last()
                                                     .map(|k| k.value.clone())
-                                                    .unwrap_or(AnimValue::Num(0.0));
+                                                    .unwrap_or(AnimatedValue::Num(0.0));
                                                 keyframes.push(pite_anim::PropertyKeyframe {
                                                     time: t,
                                                     value: val,
@@ -1299,7 +1300,7 @@ impl EditorApp {
                                             self.anim_editor.pan_time,
                                             self.anim_editor.zoom_px_per_sec,
                                         )
-                                        .clamp(0.0, edited_clip.length);
+                                        .clamp(0.0, edited_clip.duration);
                                         if self.anim_editor.snap_fps && edited_clip.fps > 0.0 {
                                             let step = 1.0 / edited_clip.fps;
                                             t = (t / step).round() * step;
@@ -1374,7 +1375,7 @@ impl EditorApp {
                                         self.anim_editor.pan_time,
                                         self.anim_editor.zoom_px_per_sec,
                                     )
-                                    .clamp(0.0, edited_clip.length);
+                                    .clamp(0.0, edited_clip.duration);
                                     if self.anim_editor.snap_fps && edited_clip.fps > 0.0 {
                                         let step = 1.0 / edited_clip.fps;
                                         t = (t / step).round() * step;
@@ -1565,7 +1566,7 @@ impl EditorApp {
                                                         .add(
                                                             egui::DragValue::new(&mut kf.time)
                                                                 .speed(0.01)
-                                                                .range(0.0..=edited_clip.length)
+                                                                .range(0.0..=edited_clip.duration)
                                                                 .prefix("Time: ")
                                                                 .suffix("s"),
                                                         )
@@ -1574,7 +1575,7 @@ impl EditorApp {
                                                         mutated = true;
                                                     }
                                                     match &mut kf.value {
-                                                        AnimValue::Num(n) => {
+                                                        AnimatedValue::Num(n) => {
                                                             if ui
                                                                 .add(
                                                                     egui::DragValue::new(n)
@@ -1585,7 +1586,7 @@ impl EditorApp {
                                                                 mutated = true;
                                                             }
                                                         }
-                                                        AnimValue::Int(i) => {
+                                                        AnimatedValue::Int(i) => {
                                                             if ui
                                                                 .add(
                                                                     egui::DragValue::new(i)
@@ -1596,12 +1597,12 @@ impl EditorApp {
                                                                 mutated = true;
                                                             }
                                                         }
-                                                        AnimValue::Bool(b) => {
+                                                        AnimatedValue::Bool(b) => {
                                                             if ui.checkbox(b, "Value").changed() {
                                                                 mutated = true;
                                                             }
                                                         }
-                                                        AnimValue::Str(s) => {
+                                                        AnimatedValue::Str(s) => {
                                                             if ui
                                                                 .text_edit_singleline(s)
                                                                 .changed()
@@ -1609,7 +1610,7 @@ impl EditorApp {
                                                                 mutated = true;
                                                             }
                                                         }
-                                                        AnimValue::Vec2(x, y) => {
+                                                        AnimatedValue::Vec2(x, y) => {
                                                             ui.horizontal(|ui| {
                                                                 if ui
                                                                     .add(
@@ -1633,7 +1634,7 @@ impl EditorApp {
                                                                 }
                                                             });
                                                         }
-                                                        AnimValue::Color(r, g, b, a) => {
+                                                        AnimatedValue::Color(r, g, b, a) => {
                                                             let mut c = egui::Color32::from_rgba_unmultiplied(*r, *g, *b, *a);
                                                             if ui.color_edit_button_srgba(&mut c).changed() {
                                                                 *r = c.r();
@@ -1669,7 +1670,7 @@ impl EditorApp {
                                                             .add(
                                                                 egui::DragValue::new(&mut kf.time)
                                                                     .speed(0.01)
-                                                                    .range(0.0..=edited_clip.length)
+                                                                    .range(0.0..=edited_clip.duration)
                                                                     .prefix("Time: ")
                                                                     .suffix("s"),
                                                             )
@@ -1719,7 +1720,7 @@ impl EditorApp {
                                                         .add(
                                                             egui::DragValue::new(&mut kf.time)
                                                                 .speed(0.01)
-                                                                .range(0.0..=edited_clip.length)
+                                                                .range(0.0..=edited_clip.duration)
                                                                 .prefix("Time: ")
                                                                 .suffix("s"),
                                                         )
@@ -1740,7 +1741,7 @@ impl EditorApp {
                                                     {
                                                         ui.horizontal(|ui| {
                                                             match arg {
-                                                                AnimValue::Str(s) => {
+                                                                AnimatedValue::Str(s) => {
                                                                     if ui
                                                                         .text_edit_singleline(s)
                                                                         .changed()
@@ -1748,7 +1749,7 @@ impl EditorApp {
                                                                         mutated = true;
                                                                     }
                                                                 }
-                                                                AnimValue::Num(n) => {
+                                                                AnimatedValue::Num(n) => {
                                                                     if ui
                                                                         .add(egui::DragValue::new(n).speed(0.1))
                                                                         .changed()
@@ -1756,7 +1757,7 @@ impl EditorApp {
                                                                         mutated = true;
                                                                     }
                                                                 }
-                                                                AnimValue::Int(i) => {
+                                                                AnimatedValue::Int(i) => {
                                                                     if ui
                                                                         .add(egui::DragValue::new(i).speed(1.0))
                                                                         .changed()
@@ -1764,7 +1765,7 @@ impl EditorApp {
                                                                         mutated = true;
                                                                     }
                                                                 }
-                                                                AnimValue::Bool(b) => {
+                                                                AnimatedValue::Bool(b) => {
                                                                     if ui.checkbox(b, "").changed() {
                                                                         mutated = true;
                                                                     }
@@ -1801,15 +1802,15 @@ impl EditorApp {
                                                                 .new_arg_str
                                                                 .trim();
                                                             let val = if let Ok(i) = raw.parse::<i64>() {
-                                                                AnimValue::Int(i)
+                                                                AnimatedValue::Int(i)
                                                             } else if let Ok(f) = raw.parse::<f64>() {
-                                                                AnimValue::Num(f)
+                                                                AnimatedValue::Num(f)
                                                             } else if raw == "true" {
-                                                                AnimValue::Bool(true)
+                                                                AnimatedValue::Bool(true)
                                                             } else if raw == "false" {
-                                                                AnimValue::Bool(false)
+                                                                AnimatedValue::Bool(false)
                                                             } else {
-                                                                AnimValue::Str(raw.to_string())
+                                                                AnimatedValue::Str(raw.to_string())
                                                             };
                                                             kf.args.push(val);
                                                             self.anim_editor.new_arg_str.clear();
@@ -2046,12 +2047,12 @@ mod tests {
     #[test]
     fn anim_value_prop_roundtrip() {
         let vals = [
-            AnimValue::Str("hi".into()),
-            AnimValue::Num(1.5),
-            AnimValue::Int(-3),
-            AnimValue::Bool(true),
-            AnimValue::Vec2(10.0, -20.0),
-            AnimValue::Color(10, 20, 30, 255),
+            AnimatedValue::Str("hi".into()),
+            AnimatedValue::Num(1.5),
+            AnimatedValue::Int(-3),
+            AnimatedValue::Bool(true),
+            AnimatedValue::Vec2(10.0, -20.0),
+            AnimatedValue::Color(10, 20, 30, 255),
         ];
         for v in &vals {
             let p = anim_value_to_prop(v);
@@ -2065,7 +2066,7 @@ mod tests {
         before.clips.insert(
             "idle".to_string(),
             AnimationClip {
-                length: 1.0,
+                duration: 1.0,
                 loop_mode: LoopMode::None,
                 fps: 30.0,
                 tracks: vec![],
@@ -2083,7 +2084,7 @@ mod tests {
                 update_mode: UpdateMode::Continuous,
                 keyframes: vec![PropertyKeyframe {
                     time: 0.0,
-                    value: AnimValue::Color(255, 0, 0, 255),
+                    value: AnimatedValue::Color(255, 0, 0, 255),
                 }],
             });
         let cmd = UndoCommand::AnimLibrary {

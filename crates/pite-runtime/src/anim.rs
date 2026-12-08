@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use pite_anim::{
-    load_library, AnimValue, AnimationLibrary, AnimationPlayerState, PlayerEvent, PropUpdate,
-    ScalarChannel, StepOutput,
+    load_library, AnimatedValue, AnimationLibrary, AnimationPlayerState, PlayerEvent, PropUpdate,
+    ScalarSubChannel, StepOutput,
 };
 use pite_core::{NodeId, NodeTree, PropValue};
 use pite_script::{
@@ -398,8 +398,8 @@ pub fn apply_prop_update(tree: &mut NodeTree, player_id: &NodeId, update: &PropU
         }
         Some(channel) => {
             let scalar = match &update.value {
-                AnimValue::Num(n) => *n,
-                AnimValue::Int(i) => *i as f64,
+                AnimatedValue::Num(n) => *n,
+                AnimatedValue::Int(i) => *i as f64,
                 other => {
                     tracing::warn!(
                         player = %player_id,
@@ -411,29 +411,32 @@ pub fn apply_prop_update(tree: &mut NodeTree, player_id: &NodeId, update: &PropU
                 }
             };
             match channel {
-                ScalarChannel::X | ScalarChannel::Y => {
+                ScalarSubChannel::X | ScalarSubChannel::Y => {
                     let (mut x, mut y) = match node.props.get(prop_name) {
                         Some(PropValue::Vec2(x, y)) => (*x, *y),
                         _ => (0.0, 0.0),
                     };
                     match channel {
-                        ScalarChannel::X => x = scalar,
-                        ScalarChannel::Y => y = scalar,
+                        ScalarSubChannel::X => x = scalar,
+                        ScalarSubChannel::Y => y = scalar,
                         _ => {}
                     }
                     node.props.insert(prop_name.clone(), PropValue::Vec2(x, y));
                 }
-                ScalarChannel::R | ScalarChannel::G | ScalarChannel::B | ScalarChannel::A => {
+                ScalarSubChannel::R
+                | ScalarSubChannel::G
+                | ScalarSubChannel::B
+                | ScalarSubChannel::A => {
                     let (mut r, mut g, mut b, mut a) = match node.props.get(prop_name) {
                         Some(PropValue::Color(r, g, b, a)) => (*r, *g, *b, *a),
                         _ => (255, 255, 255, 255),
                     };
                     let byte = scalar.clamp(0.0, 255.0).round() as u8;
                     match channel {
-                        ScalarChannel::R => r = byte,
-                        ScalarChannel::G => g = byte,
-                        ScalarChannel::B => b = byte,
-                        ScalarChannel::A => a = byte,
+                        ScalarSubChannel::R => r = byte,
+                        ScalarSubChannel::G => g = byte,
+                        ScalarSubChannel::B => b = byte,
+                        ScalarSubChannel::A => a = byte,
                         _ => {}
                     }
                     node.props
@@ -445,14 +448,14 @@ pub fn apply_prop_update(tree: &mut NodeTree, player_id: &NodeId, update: &PropU
 }
 
 /// Converts an [`AnimValue`] into a [`PropValue`].
-pub fn anim_value_to_prop_value(val: &AnimValue) -> PropValue {
+pub fn anim_value_to_prop_value(val: &AnimatedValue) -> PropValue {
     match val {
-        AnimValue::Str(s) => PropValue::Str(s.clone()),
-        AnimValue::Num(n) => PropValue::Num(*n),
-        AnimValue::Int(i) => PropValue::Int(*i),
-        AnimValue::Bool(b) => PropValue::Bool(*b),
-        AnimValue::Vec2(x, y) => PropValue::Vec2(*x, *y),
-        AnimValue::Color(r, g, b, a) => PropValue::Color(*r, *g, *b, *a),
+        AnimatedValue::Str(s) => PropValue::Str(s.clone()),
+        AnimatedValue::Num(n) => PropValue::Num(*n),
+        AnimatedValue::Int(i) => PropValue::Int(*i),
+        AnimatedValue::Bool(b) => PropValue::Bool(*b),
+        AnimatedValue::Vec2(x, y) => PropValue::Vec2(*x, *y),
+        AnimatedValue::Color(r, g, b, a) => PropValue::Color(*r, *g, *b, *a),
     }
 }
 
@@ -536,7 +539,7 @@ fn sync_player_to_host(
     let mut animation_list = Vec::new();
     if let Some(lib) = lib {
         for (name, clip) in &lib.clips {
-            clip_lengths.insert(name.clone(), clip.length);
+            clip_lengths.insert(name.clone(), clip.duration);
             animation_list.push(name.clone());
         }
     }
