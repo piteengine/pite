@@ -63,13 +63,14 @@ Rather than building an interpreted engine or requiring developers to compile C+
 
 ## Workspace Crates
 
-The engine is structured as a modular Rust workspace consisting of 13 focused crates:
+The engine is structured as a modular Rust workspace consisting of 15 focused crates:
 
 | Crate               | Role                                                                                                                  |
 | :------------------ | :-------------------------------------------------------------------------------------------------------------------- |
 | `pite` (`pite-cli`) | Unified command-line interface: `new`, `run`, `check`, `edit`, `export`, `toolchain`, `vendor`.                       |
 | `pite-runtime`      | Window creation (`winit`), the main execution loop, event polling, input forwarding, and hot reload orchestration.    |
 | `pite-core`         | The hierarchical scene tree, `NodeId` handles, schema definitions, custom properties, and lifecycle signals.          |
+| `pite-anim`         | Animation library format (`.ptanim`), property/Bezier/method tracks, and keyframe evaluation.                         |
 | `pite-script`       | Embedded Python 3.12 bindings (PyO3), native `Vec2` math class, property accessors, and input state.                  |
 | `pite-physics`      | Pure-Rust 2D physics simulation powered by `rapier2d 0.36`, kinematic controller, and collision queries.              |
 | `pite-render`       | 2D batch sprite and text renderer built directly on [wgpu](https://wgpu.rs/).                                         |
@@ -79,6 +80,7 @@ The engine is structured as a modular Rust workspace consisting of 13 focused cr
 | `pite-project`      | Project manifest loader (`pite.toml`), `res://` path resolver, and starter templates.                                 |
 | `pite-export`       | Self-contained game bundler, standalone asset collection, and CPython runtime packager.                               |
 | `pite-player`       | Lean game runner binary without editor dependencies for distribution builds.                                          |
+| `pite-stub`         | Self-extracting single-file launcher stub for packed desktop exports (`PITEPCK1` footer + in-memory VFS).             |
 | `pite-editor`       | Integrated desktop editor built with `egui`/`eframe`, featuring a GPU viewport, tree view, inspector, and LSP client. |
 
 ---

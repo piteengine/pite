@@ -119,7 +119,7 @@ Pite is dedicated to **2D desktop games** (Linux, Windows, macOS) and is in the 
 
 ## Workspace
 
-Pite is structured as a modular Rust workspace consisting of 13 crates, all located in [`crates/`](crates). For crate roles, crate dependencies, and architecture documentation, see the [Rust Architecture Reference](https://piteengine.github.io/docs/developer/rust-docs/).
+Pite is structured as a modular Rust workspace consisting of 15 crates, all located in [`crates/`](crates). For crate roles, crate dependencies, and architecture documentation, see the [Rust Architecture Reference](https://piteengine.github.io/docs/developer/rust-docs/).
 
 ```mermaid
 flowchart LR
@@ -136,7 +136,7 @@ flowchart LR
     EX --> PLAYER["pite-player (Standalone)"]
 ```
 
-All 13 crates are published in lockstep with the engine on [crates.io](https://crates.io) and documented on [docs.rs](https://docs.rs).
+All 15 crates are published in lockstep with the engine on [crates.io](https://crates.io) and documented on [docs.rs](https://docs.rs).
 
 ### AI Agent Integration
 

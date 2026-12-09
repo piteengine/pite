@@ -81,7 +81,7 @@ Pite releases are cut ad hoc, when `main` is release-worthy. There is no fixed c
 
 The release process requires coordinated version bumps across internal crates and documentation before tagging:
 
-- `Cargo.toml`: Bump `version` across all 13 internal `pite-*` path-dependency pins (workspace crates publish in lockstep).
+- `Cargo.toml`: Bump `version` across all 12 internal `pite-*` path-dependency pins (workspace crates publish in lockstep).
 - `docs/changelog.md`: Move unreleased entries under the new version header with a release date.
 - `docs/developer/features.toml`: Update feature statuses, notes, and `meta.version` (maintainer-only) so the [Progress Status treemap](https://piteengine.github.io/docs/progress-status/) reflects the release.
 - MSRV proof: Ensure `msrv-proof.yml` passes on the pinned workspace `rust-version`.
