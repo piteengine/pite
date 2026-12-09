@@ -10,7 +10,7 @@
 [meta]
 title = "Pite Progress Status"
 subtitle = "Granular 2D Game Engine Capability & Gap Analysis — Rust Core + Python 3.12 + Visual Editor"
-version = "0.x (unreleased)"
+version = "0.6.0"
 
 [importance_weights]
 critical = 8

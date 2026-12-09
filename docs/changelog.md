@@ -4,6 +4,8 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+## v0.6.0 - 2026-12-09
+
 - **Renderer Downlevel GPU Limits**:
     - Updated `pite-render` device initialization to request `wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())` instead of full WebGPU compute defaults, fixing startup crashes on GPUs and drivers without compute shader support while preserving full display and texture resolution.
     - Enabled `wgpu` environment-variable instance configuration (`WGPU_BACKEND`, `WGPU_POWER_PREFERENCE`) and debug logging of the selected GPU adapter.
