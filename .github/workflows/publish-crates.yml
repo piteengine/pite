@@ -55,6 +55,11 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: bash scripts/publish-crate.sh pite-core
 
+      - name: Anim
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: bash scripts/publish-crate.sh pite-anim
+
       - name: Audio
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
@@ -90,20 +95,20 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: bash scripts/publish-crate.sh pite-script --wait-for pite-assets,pite-audio,pite-physics
 
-      - name: Runtime (waits for Script, Project)
+      - name: Runtime (waits for Script, Project, Anim)
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: bash scripts/publish-crate.sh pite-runtime --wait-for pite-script,pite-project
+        run: bash scripts/publish-crate.sh pite-runtime --wait-for pite-script,pite-project,pite-anim
 
       - name: Export (waits for Runtime)
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: bash scripts/publish-crate.sh pite-export --wait-for pite-runtime
 
-      - name: Editor
+      - name: Editor (waits for Anim)
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: bash scripts/publish-crate.sh pite-editor
+        run: bash scripts/publish-crate.sh pite-editor --wait-for pite-anim
 
       - name: Player
         env:
