@@ -110,15 +110,42 @@ pub fn pinned_platforms() -> Vec<&'static str> {
 }
 
 /// Where downloaded toolchains live. Never inside the project or repo.
+///
+/// Honors `PITE_TOOLCHAIN_DIR` when non-empty, then `XDG_CACHE_HOME`, then
+/// `LOCALAPPDATA` / `APPDATA` on Windows, then `HOME/.cache` (and
+/// `USERPROFILE/.cache` on Windows), falling back to `std::env::temp_dir()`.
 pub fn toolchain_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("PITE_TOOLCHAIN_DIR") {
-        return PathBuf::from(dir);
+    let non_empty = |key: &str| {
+        std::env::var_os(key)
+            .map(PathBuf::from)
+            .filter(|p| !p.as_os_str().is_empty())
+    };
+    if let Some(dir) = non_empty("PITE_TOOLCHAIN_DIR") {
+        return dir;
     }
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .filter(|p| !p.as_os_str().is_empty())
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .unwrap_or_else(|| PathBuf::from(".pitetoolchain"));
+    let base = non_empty("XDG_CACHE_HOME")
+        .or_else(|| {
+            #[cfg(windows)]
+            {
+                non_empty("LOCALAPPDATA").or_else(|| non_empty("APPDATA"))
+            }
+            #[cfg(not(windows))]
+            {
+                None
+            }
+        })
+        .or_else(|| non_empty("HOME").map(|h| h.join(".cache")))
+        .or_else(|| {
+            #[cfg(windows)]
+            {
+                non_empty("USERPROFILE").map(|h| h.join(".cache"))
+            }
+            #[cfg(not(windows))]
+            {
+                None
+            }
+        })
+        .unwrap_or_else(std::env::temp_dir);
     base.join("pite").join("toolchains")
 }
 
@@ -641,5 +668,65 @@ mod tests {
         let env = launcher_env(&bundle);
         assert!(env.contains(&("LD_LIBRARY_PATH".into(), "/game/python/lib".into())));
         assert!(env.contains(&("PYTHONPATH".into(), "/game/python/python312.zip".into())));
+    }
+
+    #[test]
+    fn toolchain_dir_never_uses_relative_project_fallback() {
+        let _guard = crate::SERIAL.lock().unwrap();
+        let keys = [
+            "PITE_TOOLCHAIN_DIR",
+            "XDG_CACHE_HOME",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "HOME",
+            "USERPROFILE",
+        ];
+        let saved: Vec<(&str, Option<std::ffi::OsString>)> =
+            keys.iter().map(|&k| (k, std::env::var_os(k))).collect();
+        for &k in &keys {
+            std::env::remove_var(k);
+        }
+
+        // Without any env vars, it falls back to temp_dir rather than a relative path.
+        let fallback = toolchain_dir();
+        assert!(
+            fallback.is_absolute(),
+            "expected absolute path, got {fallback:?}"
+        );
+        assert_eq!(
+            fallback,
+            std::env::temp_dir().join("pite").join("toolchains")
+        );
+
+        // On Windows, LOCALAPPDATA is preferred when XDG_CACHE_HOME is unset.
+        #[cfg(windows)]
+        {
+            std::env::set_var("LOCALAPPDATA", r"C:\Users\Alice\AppData\Local");
+            assert_eq!(
+                toolchain_dir(),
+                PathBuf::from(r"C:\Users\Alice\AppData\Local\pite\toolchains")
+            );
+            std::env::remove_var("LOCALAPPDATA");
+        }
+
+        // XDG_CACHE_HOME overrides platform defaults.
+        std::env::set_var("XDG_CACHE_HOME", "/tmp/xdg-cache");
+        assert_eq!(
+            toolchain_dir(),
+            PathBuf::from("/tmp/xdg-cache")
+                .join("pite")
+                .join("toolchains")
+        );
+
+        // PITE_TOOLCHAIN_DIR overrides everything.
+        std::env::set_var("PITE_TOOLCHAIN_DIR", "/tmp/custom-toolchain");
+        assert_eq!(toolchain_dir(), PathBuf::from("/tmp/custom-toolchain"));
+
+        for (k, v) in saved {
+            match v {
+                Some(val) => std::env::set_var(k, val),
+                None => std::env::remove_var(k),
+            }
+        }
     }
 }

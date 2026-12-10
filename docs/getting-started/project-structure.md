@@ -160,7 +160,6 @@ A standard `.gitignore` for Pite projects:
 ```gitignore title=".gitignore"
 # Pite runtime and scene cache
 _cache/
-.pitetoolchain/
 
 # Build and export distributions
 /dist

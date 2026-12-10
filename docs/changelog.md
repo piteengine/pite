@@ -4,6 +4,9 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Windows Toolchain Cache Directory**:
+    - Updated `pite_export::python_bundle::toolchain_dir()` to resolve `%LOCALAPPDATA%\pite\toolchains` (falling back to `%APPDATA%`, `$HOME/.cache`, `%USERPROFILE%\.cache`, or the system temp directory) on Windows instead of falling back to a relative `.pitetoolchain/` directory inside the project folder when `XDG_CACHE_HOME` and `HOME` are unset.
+
 ## v0.6.0 - 2026-12-09
 
 - **Renderer Downlevel GPU Limits**:
