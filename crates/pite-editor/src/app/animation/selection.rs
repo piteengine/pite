@@ -3,7 +3,6 @@
 
 use pite_core::{NodeId, PropValue};
 
-use super::super::dock::{DockSlot, DockTab};
 use super::super::EditorApp;
 
 impl EditorApp {
@@ -31,52 +30,32 @@ impl EditorApp {
         self.anim_editor.preview_playing = false;
         self.anim_editor.selected_track = None;
         self.anim_editor.selected_keyframe = None;
+        self.focus_animation_tab();
 
-        // Auto-switch bottom dock to the Animation tab when an AnimationPlayer is selected.
-        let bottom_idx = DockSlot::Bottom.index();
-        if let Some(tab_pos) = self.dock_layout.slots[bottom_idx]
-            .iter()
-            .position(|t| *t == DockTab::Animation)
-        {
-            self.dock_layout.active[bottom_idx] = tab_pos;
-            self.dock_layout.bottom_collapsed = false;
-        }
+        let loaded = lib_path
+            .as_deref()
+            .and_then(|res| self.resolve_res_path(res).map(|p| (res, p)))
+            .and_then(|(res, fs_path)| self.load_library_from_disk(&fs_path, res));
 
-        if let Some(res) = lib_path {
-            if let Some(fs_path) = self.resolve_res_path(&res) {
-                match std::fs::read_to_string(&fs_path) {
-                    Ok(text) => match pite_anim::load_library(&text) {
-                        Ok(lib) => {
-                            let clip = if !current_animation.is_empty()
-                                && lib.clips.contains_key(&current_animation)
-                            {
-                                current_animation
-                            } else {
-                                lib.clips.keys().next().cloned().unwrap_or_default()
-                            };
-                            self.anim_editor.selected_clip = clip;
-                            self.anim_editor.library = Some(lib);
-                        }
-                        Err(e) => {
-                            self.log(format!("failed to parse {res}: {e}"));
-                            self.anim_editor.library = None;
-                        }
-                    },
-                    Err(e) => {
-                        self.log(format!("failed to read {res}: {e}"));
-                        self.anim_editor.library = None;
-                    }
-                }
-            }
+        if let Some(lib) = loaded {
+            self.anim_editor.selected_clip =
+                if !current_animation.is_empty() && lib.clips.contains_key(&current_animation) {
+                    current_animation
+                } else {
+                    lib.clips.keys().next().cloned().unwrap_or_default()
+                };
+            self.anim_editor.library = Some(lib);
         } else {
             self.anim_editor.library = None;
-            self.anim_editor.selected_clip.clear();
+            if lib_path.is_none() {
+                self.anim_editor.selected_clip.clear();
+            }
         }
     }
 
     fn extract_current_animation(
         &mut self,
-        selected_node: &String,
+        selected_node: &str,
     ) -> Option<(Option<String>, String)> {
         self.session.host().with_tree(|tree| {
             let n = tree.get(&NodeId::new(selected_node))?;

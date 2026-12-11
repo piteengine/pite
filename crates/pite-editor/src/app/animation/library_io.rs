@@ -12,30 +12,49 @@ use super::super::EditorApp;
 impl EditorApp {
     pub(crate) fn open_anim_library_file(&mut self, fs_path: PathBuf, res_path: String) {
         self.restore_anim_preview();
-        match std::fs::read_to_string(&fs_path) {
-            Ok(text) => match pite_anim::load_library(&text) {
-                Ok(lib) => {
-                    self.anim_editor.selected_clip =
-                        lib.clips.keys().next().cloned().unwrap_or_default();
-                    self.anim_editor.library = Some(lib);
-                    self.anim_editor.library_res_path = Some(res_path);
-                    self.anim_editor.dirty = false;
-                    self.anim_editor.playhead = 0.0;
-                    self.anim_editor.preview_playing = false;
-                    self.anim_editor.selected_track = None;
-                    self.anim_editor.selected_keyframe = None;
-                    let bottom_idx = DockSlot::Bottom.index();
-                    if let Some(tab_pos) = self.dock_layout.slots[bottom_idx]
-                        .iter()
-                        .position(|t| *t == DockTab::Animation)
-                    {
-                        self.dock_layout.active[bottom_idx] = tab_pos;
-                        self.dock_layout.bottom_collapsed = false;
-                    }
-                }
-                Err(e) => self.log(format!("failed to parse {res_path}: {e}")),
-            },
-            Err(e) => self.log(format!("failed to read {res_path}: {e}")),
+        let Some(lib) = self.load_library_from_disk(&fs_path, &res_path) else {
+            return;
+        };
+        self.anim_editor.selected_clip = lib.clips.keys().next().cloned().unwrap_or_default();
+        self.anim_editor.library = Some(lib);
+        self.anim_editor.library_res_path = Some(res_path);
+        self.anim_editor.dirty = false;
+        self.anim_editor.playhead = 0.0;
+        self.anim_editor.preview_playing = false;
+        self.anim_editor.selected_track = None;
+        self.anim_editor.selected_keyframe = None;
+        self.focus_animation_tab();
+    }
+
+    pub(super) fn load_library_from_disk(
+        &mut self,
+        fs_path: &std::path::Path,
+        res_path: &str,
+    ) -> Option<AnimationLibrary> {
+        let text = match std::fs::read_to_string(fs_path) {
+            Ok(t) => t,
+            Err(e) => {
+                self.log(format!("failed to read {res_path}: {e}"));
+                return None;
+            }
+        };
+        match pite_anim::load_library(&text) {
+            Ok(lib) => Some(lib),
+            Err(e) => {
+                self.log(format!("failed to parse {res_path}: {e}"));
+                None
+            }
+        }
+    }
+
+    pub(super) fn focus_animation_tab(&mut self) {
+        let bottom_idx = DockSlot::Bottom.index();
+        if let Some(tab_pos) = self.dock_layout.slots[bottom_idx]
+            .iter()
+            .position(|t| *t == DockTab::Animation)
+        {
+            self.dock_layout.active[bottom_idx] = tab_pos;
+            self.dock_layout.bottom_collapsed = false;
         }
     }
 
