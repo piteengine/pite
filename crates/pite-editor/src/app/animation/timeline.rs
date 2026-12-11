@@ -1,655 +1,36 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! AnimationPlayer timeline editor: library management, non-destructive preview,
-//! Dope Sheet, and Bezier Curve Editor.
-
-use std::collections::HashMap;
-use std::path::PathBuf;
+//! Dope Sheet, collapsible track tree, and keyframe inspector.
 
 use eframe::egui;
 use egui_phosphor::regular;
-use pite_anim::{
-    AnimatedValue, AnimationClip, AnimationLibrary, AnimationPlayerState, LoopMode,
-    ScalarSubChannel,
+use pite_anim::AnimatedValue;
+
+use super::super::animation_curve::{
+    fit_curve_view, px_to_time, show_bezier_curve_canvas, time_to_px,
 };
-use pite_core::{NodeId, PropValue};
+use super::super::EditorApp;
+use super::state::{AddTrackKind, CopiedKeyframe};
+use crate::theme;
 
-use super::undo::UndoCommand;
-use super::EditorApp;
-
-#[derive(Clone, Debug)]
-pub(crate) struct AnimEditorState {
-    pub(super) player_node: Option<String>,
-    pub(super) library_res_path: Option<String>,
-    pub(super) library: Option<AnimationLibrary>,
-    pub(super) dirty: bool,
-    pub(super) selected_clip: String,
-    pub(super) playhead: f64,
-    pub(super) preview_playing: bool,
-    pub(super) preview_snapshot: HashMap<(String, String), PropValue>,
-    pub(super) track_col_w: f32,
-    pub(super) zoom_px_per_sec: f32,
-    pub(super) pan_time: f64,
-    pub(super) snap_fps: bool,
-    pub(super) selected_track: Option<usize>,
-    pub(super) selected_keyframe: Option<usize>,
-    pub(super) rename_clip_buf: Option<String>,
-    pub(super) add_track_open: bool,
-    pub(super) add_track_kind: AddTrackKind,
-    pub(super) add_track_node: String,
-    pub(super) add_track_prop: String,
-    pub(super) curve_view: super::animation_curve::BezierCurveView,
-    pub(super) dragging_keyframe: Option<(usize, usize, AnimationLibrary)>,
-    pub(super) copied_keyframe: Option<CopiedKeyframe>,
-    pub(super) new_arg_str: String,
-}
-
-#[derive(Clone, Debug)]
-pub(super) enum CopiedKeyframe {
-    Property(pite_anim::PropertyKeyframe),
-    Bezier(pite_anim::BezierKeyframe),
-    Method(pite_anim::MethodKeyframe),
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub(super) enum AddTrackKind {
-    #[default]
-    Property,
-    Bezier,
-    Method,
-}
-
-impl Default for AnimEditorState {
-    fn default() -> Self {
-        Self {
-            player_node: None,
-            library_res_path: None,
-            library: None,
-            dirty: false,
-            selected_clip: String::new(),
-            playhead: 0.0,
-            preview_playing: false,
-            preview_snapshot: HashMap::new(),
-            track_col_w: 210.0,
-            zoom_px_per_sec: 160.0,
-            pan_time: 0.0,
-            snap_fps: true,
-            selected_track: None,
-            selected_keyframe: None,
-            rename_clip_buf: None,
-            add_track_open: false,
-            add_track_kind: AddTrackKind::Property,
-            add_track_node: String::new(),
-            add_track_prop: String::new(),
-            curve_view: super::animation_curve::BezierCurveView::default(),
-            dragging_keyframe: None,
-            copied_keyframe: None,
-            new_arg_str: String::new(),
+/// Group track indices by their owning node, preserving first-appearance order.
+fn build_node_groups(tracks: &[pite_anim::Track]) -> Vec<(String, Vec<usize>)> {
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for (idx, tr) in tracks.iter().enumerate() {
+        let node_name = match tr {
+            pite_anim::Track::Property { target, .. } => target.node.clone(),
+            pite_anim::Track::Bezier { target, .. } => target.node.clone(),
+            pite_anim::Track::Method { node, .. } => node.clone(),
+        };
+        if let Some((_, list)) = groups.iter_mut().find(|(n, _)| n == &node_name) {
+            list.push(idx);
+        } else {
+            groups.push((node_name, vec![idx]));
         }
     }
+    groups
 }
 
 impl EditorApp {
-    pub(super) fn sync_anim_editor_for_selection(&mut self) {
-        let Some(selected_node) = self.selected.clone() else {
-            return;
-        };
-
-        let Some((lib_path, current_animation)) = self.extract_current_animation(&selected_node)
-        else {
-            return;
-        };
-
-        let needs_reload = self.anim_editor.player_node.as_deref() != Some(&selected_node)
-            || self.anim_editor.library_res_path != lib_path;
-        if !needs_reload {
-            return;
-        }
-
-        self.restore_anim_preview();
-        self.anim_editor.player_node = Some(selected_node);
-        self.anim_editor.library_res_path = lib_path.clone();
-        self.anim_editor.dirty = false;
-        self.anim_editor.playhead = 0.0;
-        self.anim_editor.preview_playing = false;
-        self.anim_editor.selected_track = None;
-        self.anim_editor.selected_keyframe = None;
-
-        // Auto-switch bottom dock to Animation tab when an AnimationPlayer is selected.
-        let bottom_idx = super::dock::DockSlot::Bottom.index();
-        if let Some(tab_pos) = self.dock_layout.slots[bottom_idx]
-            .iter()
-            .position(|t| *t == super::dock::DockTab::Animation)
-        {
-            self.dock_layout.active[bottom_idx] = tab_pos;
-            self.dock_layout.bottom_collapsed = false;
-        }
-
-        if let Some(res) = lib_path {
-            if let Some(fs_path) = self.resolve_res_path(&res) {
-                match std::fs::read_to_string(&fs_path) {
-                    Ok(text) => match pite_anim::load_library(&text) {
-                        Ok(lib) => {
-                            let clip = if !current_animation.is_empty()
-                                && lib.clips.contains_key(&current_animation)
-                            {
-                                current_animation
-                            } else {
-                                lib.clips.keys().next().cloned().unwrap_or_default()
-                            };
-                            self.anim_editor.selected_clip = clip;
-                            self.anim_editor.library = Some(lib);
-                        }
-                        Err(e) => {
-                            self.log(format!("failed to parse {res}: {e}"));
-                            self.anim_editor.library = None;
-                        }
-                    },
-                    Err(e) => {
-                        self.log(format!("failed to read {res}: {e}"));
-                        self.anim_editor.library = None;
-                    }
-                }
-            }
-        } else {
-            self.anim_editor.library = None;
-            self.anim_editor.selected_clip.clear();
-        }
-    }
-
-    fn extract_current_animation(
-        &mut self,
-        selected_node: &String,
-    ) -> Option<(Option<String>, String)> {
-        self.session.host().with_tree(|tree| {
-            let n = tree.get(&NodeId::new(selected_node))?;
-            if n.type_name != "AnimationPlayer" {
-                return None;
-            }
-            let lib_path = match n.props.get("library") {
-                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                _ => None,
-            };
-            let cur_anim = match n.props.get("current_animation") {
-                Some(PropValue::Str(s)) => s.clone(),
-                _ => String::new(),
-            };
-            Some((lib_path, cur_anim))
-        })
-    }
-
-    pub(super) fn open_anim_library_file(&mut self, fs_path: PathBuf, res_path: String) {
-        self.restore_anim_preview();
-        match std::fs::read_to_string(&fs_path) {
-            Ok(text) => match pite_anim::load_library(&text) {
-                Ok(lib) => {
-                    self.anim_editor.selected_clip =
-                        lib.clips.keys().next().cloned().unwrap_or_default();
-                    self.anim_editor.library = Some(lib);
-                    self.anim_editor.library_res_path = Some(res_path);
-                    self.anim_editor.dirty = false;
-                    self.anim_editor.playhead = 0.0;
-                    self.anim_editor.preview_playing = false;
-                    self.anim_editor.selected_track = None;
-                    self.anim_editor.selected_keyframe = None;
-                    let bottom_idx = super::dock::DockSlot::Bottom.index();
-                    if let Some(tab_pos) = self.dock_layout.slots[bottom_idx]
-                        .iter()
-                        .position(|t| *t == super::dock::DockTab::Animation)
-                    {
-                        self.dock_layout.active[bottom_idx] = tab_pos;
-                        self.dock_layout.bottom_collapsed = false;
-                    }
-                }
-                Err(e) => self.log(format!("failed to parse {res_path}: {e}")),
-            },
-            Err(e) => self.log(format!("failed to read {res_path}: {e}")),
-        }
-    }
-
-    pub(super) fn resolve_res_path(&self, res: &str) -> Option<PathBuf> {
-        let rel = res.strip_prefix("res://").unwrap_or(res);
-        self.project_dir.as_ref().map(|dir| dir.join(rel))
-    }
-
-    pub(super) fn apply_anim_preview(&mut self) {
-        let Some(lib) = self.anim_editor.library.as_ref() else {
-            return;
-        };
-        if self.anim_editor.selected_clip.is_empty() {
-            return;
-        }
-        let updates = AnimationPlayerState::eval_at(
-            lib,
-            &self.anim_editor.selected_clip,
-            self.anim_editor.playhead,
-        );
-        if updates.is_empty() {
-            return;
-        }
-        let snapshot = &mut self.anim_editor.preview_snapshot;
-        self.session.host().with_tree_mut(|tree| {
-            for upd in &updates {
-                let nid = NodeId::new(&upd.target.node);
-                let Some(node) = tree.get_mut(&nid) else {
-                    continue;
-                };
-                let key = (upd.target.node.clone(), upd.target.property.clone());
-                if let std::collections::hash_map::Entry::Vacant(e) = snapshot.entry(key) {
-                    if let Some(orig) = node.props.get(&upd.target.property) {
-                        e.insert(orig.clone());
-                    }
-                }
-                match upd.target.channel {
-                    None => {
-                        node.props
-                            .insert(upd.target.property.clone(), upd.value.to_prop());
-                    }
-                    Some(ch) => {
-                        let AnimatedValue::Num(v) = upd.value else {
-                            continue;
-                        };
-                        if let Some(existing) = node.props.0.get_mut(&upd.target.property) {
-                            match (existing, ch) {
-                                (PropValue::Vec2(x, _), ScalarSubChannel::X) => *x = v,
-                                (PropValue::Vec2(_, y), ScalarSubChannel::Y) => *y = v,
-                                (PropValue::Color(r, _, _, _), ScalarSubChannel::R) => {
-                                    *r = v.clamp(0.0, 255.0).round() as u8
-                                }
-                                (PropValue::Color(_, g, _, _), ScalarSubChannel::G) => {
-                                    *g = v.clamp(0.0, 255.0).round() as u8
-                                }
-                                (PropValue::Color(_, _, b, _), ScalarSubChannel::B) => {
-                                    *b = v.clamp(0.0, 255.0).round() as u8
-                                }
-                                (PropValue::Color(_, _, _, a), ScalarSubChannel::A) => {
-                                    *a = v.clamp(0.0, 255.0).round() as u8
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-            }
-        });
-        self.viewport_dirty = true;
-    }
-
-    pub(super) fn restore_anim_preview(&mut self) {
-        if self.anim_editor.preview_snapshot.is_empty() {
-            return;
-        }
-        let snap = std::mem::take(&mut self.anim_editor.preview_snapshot);
-        self.session.host().with_tree_mut(|tree| {
-            for ((node_id, prop), val) in snap {
-                if let Some(node) = tree.get_mut(&NodeId::new(&node_id)) {
-                    node.props.insert(prop, val);
-                }
-            }
-        });
-        self.anim_editor.preview_playing = false;
-        self.viewport_dirty = true;
-    }
-
-    pub(super) fn save_anim_library(&mut self) {
-        let (Some(res_path), Some(lib)) = (
-            self.anim_editor.library_res_path.as_deref(),
-            self.anim_editor.library.as_ref(),
-        ) else {
-            return;
-        };
-        let Some(fs_path) = self.resolve_res_path(res_path) else {
-            return;
-        };
-        match pite_anim::save_library(lib) {
-            Ok(toml_str) => {
-                if let Some(parent) = fs_path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                if let Err(e) = std::fs::write(&fs_path, toml_str) {
-                    self.log(format!("failed to save {res_path}: {e}"));
-                } else {
-                    self.anim_editor.dirty = false;
-                    self.log(format!("saved animation library {res_path}"));
-                }
-            }
-            Err(e) => self.log(format!("failed to serialize {res_path}: {e}")),
-        }
-    }
-
-    pub(super) fn commit_anim_library_edit(
-        &mut self,
-        before: AnimationLibrary,
-        after: AnimationLibrary,
-    ) {
-        let Some(res_path) = self.anim_editor.library_res_path.clone() else {
-            self.anim_editor.library = Some(after);
-            self.anim_editor.dirty = true;
-            return;
-        };
-        self.anim_editor.library = Some(after.clone());
-        self.anim_editor.dirty = true;
-        self.undo_history.push(UndoCommand::AnimLibrary {
-            res_path,
-            before,
-            after,
-        });
-    }
-
-    pub(super) fn show_animation_panel(&mut self, ui: &mut egui::Ui) {
-        if self.anim_editor.preview_playing {
-            let dt = ui.input(|i| i.stable_dt as f64).min(0.1);
-            if let Some(clip) = self
-                .anim_editor
-                .library
-                .as_ref()
-                .and_then(|l| l.clips.get(&self.anim_editor.selected_clip))
-            {
-                let len = clip.duration.max(0.001);
-                let mut next = self.anim_editor.playhead + dt;
-                match clip.loop_mode {
-                    LoopMode::Loop | LoopMode::PingPong => {
-                        if next > len {
-                            next %= len;
-                        }
-                    }
-                    LoopMode::None => {
-                        if next >= len {
-                            next = len;
-                            self.anim_editor.preview_playing = false;
-                        }
-                    }
-                }
-                self.anim_editor.playhead = next;
-                self.apply_anim_preview();
-                ui.ctx().request_repaint();
-            } else {
-                self.anim_editor.preview_playing = false;
-            }
-        }
-
-        egui::Frame::NONE
-            .inner_margin(egui::Margin {
-                left: 6,
-                right: 6,
-                top: 6,
-                bottom: 4,
-            })
-            .show(ui, |ui| {
-                self.show_animation_panel_inner(ui);
-            });
-    }
-
-    fn show_animation_panel_inner(&mut self, ui: &mut egui::Ui) {
-        // Toolbar (thin 24px row, borderless icon-only buttons with hover hints)
-        ui.allocate_ui_with_layout(
-            egui::vec2(ui.available_width(), 24.0),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.set_height(24.0);
-                ui.spacing_mut().item_spacing.y = 0.0;
-                let icon_btn = |ui: &mut egui::Ui, icon: &str, hint: &str| -> bool {
-                    ui.add(egui::Button::new(egui::RichText::new(icon).size(15.0)).frame(false))
-                        .on_hover_text(hint)
-                        .clicked()
-                };
-
-                if icon_btn(ui, regular::FILE_PLUS, "New animation library…") {
-                    self.new_anim_library_dialog();
-                }
-                if icon_btn(ui, regular::FOLDER_OPEN, "Load animation library…") {
-                    self.load_anim_library_dialog();
-                }
-                let save_hint = if self.anim_editor.dirty {
-                    "Save animation library (unsaved changes)"
-                } else {
-                    "Save animation library"
-                };
-                if ui
-                    .add_enabled(
-                        self.anim_editor.library.is_some(),
-                        egui::Button::new(
-                            egui::RichText::new(regular::FLOPPY_DISK).size(15.0).color(
-                                if self.anim_editor.dirty {
-                                    crate::theme::ACCENT
-                                } else {
-                                    crate::theme::TEXT
-                                },
-                            ),
-                        )
-                        .frame(false),
-                    )
-                    .on_hover_text(save_hint)
-                    .clicked()
-                {
-                    self.save_anim_library();
-                }
-
-                ui.separator();
-
-                if let Some(lib) = self.anim_editor.library.clone() {
-                    let clip_names: Vec<String> = lib.clips.keys().cloned().collect();
-                    egui::ComboBox::from_id_salt("anim_clip_select")
-                        .selected_text(if self.anim_editor.selected_clip.is_empty() {
-                            "<no clip>"
-                        } else {
-                            &self.anim_editor.selected_clip
-                        })
-                        .show_ui(ui, |ui| {
-                            for name in &clip_names {
-                                if ui
-                                    .selectable_label(self.anim_editor.selected_clip == *name, name)
-                                    .clicked()
-                                {
-                                    self.anim_editor.selected_clip = name.clone();
-                                    self.anim_editor.playhead = 0.0;
-                                    self.anim_editor.selected_track = None;
-                                    self.anim_editor.selected_keyframe = None;
-                                }
-                            }
-                        });
-
-                    if icon_btn(ui, regular::PLUS, "New clip") {
-                        let mut after = lib.clone();
-                        let mut idx = after.clips.len() + 1;
-                        let mut name = format!("anim_{idx}");
-                        while after.clips.contains_key(&name) {
-                            idx += 1;
-                            name = format!("anim_{idx}");
-                        }
-                        after.clips.insert(
-                            name.clone(),
-                            AnimationClip {
-                                duration: 1.0,
-                                loop_mode: LoopMode::None,
-                                fps: 30.0,
-                                tracks: Vec::new(),
-                            },
-                        );
-                        self.anim_editor.selected_clip = name;
-                        self.commit_anim_library_edit(lib.clone(), after);
-                    }
-
-                    if !self.anim_editor.selected_clip.is_empty() {
-                        if icon_btn(ui, regular::COPY, "Duplicate clip") {
-                            if let Some(c) = lib.clips.get(&self.anim_editor.selected_clip).cloned()
-                            {
-                                let mut after = lib.clone();
-                                let new_name = format!("{}_copy", self.anim_editor.selected_clip);
-                                after.clips.insert(new_name.clone(), c);
-                                self.anim_editor.selected_clip = new_name;
-                                self.commit_anim_library_edit(lib.clone(), after);
-                            }
-                        }
-                        if icon_btn(ui, regular::TRASH, "Delete clip") {
-                            let mut after = lib.clone();
-                            after.clips.remove(&self.anim_editor.selected_clip);
-                            self.anim_editor.selected_clip =
-                                after.clips.keys().next().cloned().unwrap_or_default();
-                            self.commit_anim_library_edit(lib.clone(), after);
-                        }
-                        if let Some(mut buf) = self.anim_editor.rename_clip_buf.take() {
-                            let resp =
-                                ui.add(egui::TextEdit::singleline(&mut buf).desired_width(90.0));
-                            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                                let new_name = buf.trim().to_string();
-                                if !new_name.is_empty() && !lib.clips.contains_key(&new_name) {
-                                    let mut after = lib.clone();
-                                    if let Some(c) =
-                                        after.clips.remove(&self.anim_editor.selected_clip)
-                                    {
-                                        after.clips.insert(new_name.clone(), c);
-                                        self.anim_editor.selected_clip = new_name;
-                                        self.commit_anim_library_edit(lib.clone(), after);
-                                    }
-                                }
-                            } else if !resp.lost_focus() {
-                                self.anim_editor.rename_clip_buf = Some(buf);
-                            }
-                        } else if icon_btn(ui, regular::PENCIL_SIMPLE, "Rename clip") {
-                            self.anim_editor.rename_clip_buf =
-                                Some(self.anim_editor.selected_clip.clone());
-                        }
-                    }
-
-                    ui.separator();
-
-                    let play_icon = if self.anim_editor.preview_playing {
-                        regular::PAUSE
-                    } else {
-                        regular::PLAY
-                    };
-                    if icon_btn(ui, play_icon, "Play / Pause preview") {
-                        self.anim_editor.preview_playing = !self.anim_editor.preview_playing;
-                        if self.anim_editor.preview_playing {
-                            let clip_len = lib
-                                .clips
-                                .get(&self.anim_editor.selected_clip)
-                                .map(|c| c.duration)
-                                .unwrap_or(1.0);
-                            if self.anim_editor.playhead >= clip_len - 1e-4 {
-                                self.anim_editor.playhead = 0.0;
-                            }
-                            self.apply_anim_preview();
-                        }
-                    }
-                    if icon_btn(ui, regular::STOP, "Stop preview & restore") {
-                        self.restore_anim_preview();
-                        self.anim_editor.playhead = 0.0;
-                    }
-
-                    ui.separator();
-
-                    ui.checkbox(&mut self.anim_editor.snap_fps, "Snap");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add_space(6.0);
-                        if icon_btn(ui, regular::X, "Close animation") {
-                            self.restore_anim_preview();
-                            self.anim_editor.library = None;
-                            self.anim_editor.library_res_path = None;
-                            self.anim_editor.selected_clip.clear();
-                            self.anim_editor.dirty = false;
-                            self.anim_editor.playhead = 0.0;
-                            self.anim_editor.selected_track = None;
-                            self.anim_editor.selected_keyframe = None;
-                        }
-                        if icon_btn(ui, regular::MAGNIFYING_GLASS_PLUS, "Zoom in timeline") {
-                            self.anim_editor.zoom_px_per_sec =
-                                (self.anim_editor.zoom_px_per_sec * 1.25).min(800.0);
-                        }
-                        if icon_btn(ui, regular::MAGNIFYING_GLASS_MINUS, "Zoom out timeline") {
-                            self.anim_editor.zoom_px_per_sec =
-                                (self.anim_editor.zoom_px_per_sec * 0.8).max(20.0);
-                        }
-                    });
-                } else {
-                    ui.weak("Select an AnimationPlayer or create/load a .ptanim library.");
-                }
-            },
-        );
-
-        ui.separator();
-
-        if self.anim_editor.library.is_some() && !self.anim_editor.selected_clip.is_empty() {
-            self.show_animation_timeline_body(ui);
-        }
-    }
-
-    fn new_anim_library_dialog(&mut self) {
-        let Some(dir) = self.project_dir.clone() else {
-            return;
-        };
-        let Some(path) = rfd::FileDialog::new()
-            .set_directory(&dir)
-            .add_filter("Pite Animation Library", &["ptanim"])
-            .set_file_name("animations.ptanim")
-            .save_file()
-        else {
-            return;
-        };
-        let mut lib = AnimationLibrary::default();
-        lib.clips.insert(
-            "idle".to_string(),
-            AnimationClip {
-                duration: 1.0,
-                loop_mode: LoopMode::None,
-                fps: 30.0,
-                tracks: Vec::new(),
-            },
-        );
-        if let Ok(text) = pite_anim::save_library(&lib) {
-            if std::fs::write(&path, text).is_ok() {
-                if let Ok(rel) = path.strip_prefix(&dir) {
-                    let res = format!("res://{}", rel.to_string_lossy().replace('\\', "/"));
-                    self.assign_library_to_selected_player(&res);
-                    self.anim_editor.library_res_path = Some(res);
-                }
-                self.anim_editor.library = Some(lib);
-                self.anim_editor.selected_clip = "idle".to_string();
-                self.anim_editor.dirty = false;
-            }
-        }
-    }
-
-    fn load_anim_library_dialog(&mut self) {
-        let Some(dir) = self.project_dir.clone() else {
-            return;
-        };
-        let Some(path) = rfd::FileDialog::new()
-            .set_directory(&dir)
-            .add_filter("Pite Animation Library", &["ptanim"])
-            .pick_file()
-        else {
-            return;
-        };
-        if let Ok(text) = std::fs::read_to_string(&path) {
-            if let Ok(lib) = pite_anim::load_library(&text) {
-                if let Ok(rel) = path.strip_prefix(&dir) {
-                    let res = format!("res://{}", rel.to_string_lossy().replace('\\', "/"));
-                    self.assign_library_to_selected_player(&res);
-                    self.anim_editor.library_res_path = Some(res);
-                }
-                self.anim_editor.selected_clip =
-                    lib.clips.keys().next().cloned().unwrap_or_default();
-                self.anim_editor.library = Some(lib);
-                self.anim_editor.dirty = false;
-            }
-        }
-    }
-
-    fn assign_library_to_selected_player(&mut self, res: &str) {
-        let Some(sel) = self.selected.clone() else {
-            return;
-        };
-        self.session.host().with_tree_mut(|tree| {
-            if let Some(node) = tree.get_mut(&NodeId::new(&sel)) {
-                if node.type_name == "AnimationPlayer" {
-                    node.props
-                        .insert("library".to_string(), PropValue::Str(res.to_string()));
-                }
-            }
-        });
-    }
-
     pub(super) fn show_animation_timeline_body(&mut self, ui: &mut egui::Ui) {
         let Some(lib) = self.anim_editor.library.clone() else {
             return;
@@ -692,19 +73,17 @@ impl EditorApp {
                 ui.label("Loop:");
                 egui::ComboBox::from_id_salt("anim_loop_mode")
                     .selected_text(match edited_clip.loop_mode {
-                        LoopMode::None => "None",
-                        LoopMode::Loop => "Loop",
-                        LoopMode::PingPong => "Ping-Pong",
+                        pite_anim::LoopMode::None => "None",
+                        pite_anim::LoopMode::Loop => "Loop",
+                        pite_anim::LoopMode::PingPong => "Ping-Pong",
                     })
                     .show_ui(ui, |ui| {
                         if ui
-                            .selectable_value(&mut edited_clip.loop_mode, LoopMode::None, "None")
-                            .changed()
-                        {
-                            mutated = true;
-                        }
-                        if ui
-                            .selectable_value(&mut edited_clip.loop_mode, LoopMode::Loop, "Loop")
+                            .selectable_value(
+                                &mut edited_clip.loop_mode,
+                                pite_anim::LoopMode::None,
+                                "None",
+                            )
                             .changed()
                         {
                             mutated = true;
@@ -712,7 +91,17 @@ impl EditorApp {
                         if ui
                             .selectable_value(
                                 &mut edited_clip.loop_mode,
-                                LoopMode::PingPong,
+                                pite_anim::LoopMode::Loop,
+                                "Loop",
+                            )
+                            .changed()
+                        {
+                            mutated = true;
+                        }
+                        if ui
+                            .selectable_value(
+                                &mut edited_clip.loop_mode,
+                                pite_anim::LoopMode::PingPong,
                                 "Ping-Pong",
                             )
                             .changed()
@@ -741,7 +130,8 @@ impl EditorApp {
             let (node_ids, prop_choices) = self.session.host().with_tree(|tree| {
                 let ids: Vec<String> = tree.iter().map(|n| n.id.as_str().to_string()).collect();
                 let mut props = Vec::new();
-                if let Some(n) = tree.get(&NodeId::new(&self.anim_editor.add_track_node)) {
+                if let Some(n) = tree.get(&pite_core::NodeId::new(&self.anim_editor.add_track_node))
+                {
                     for def in pite_core::all_props(&n.type_name) {
                         match def.default_value {
                             pite_core::DefaultPropVal::Vec2(_, _)
@@ -869,10 +259,7 @@ impl EditorApp {
                         if let pite_anim::Track::Bezier { keyframes, .. } =
                             &edited_clip.tracks[new_idx]
                         {
-                            super::animation_curve::fit_curve_view(
-                                keyframes,
-                                &mut self.anim_editor.curve_view,
-                            );
+                            fit_curve_view(keyframes, &mut self.anim_editor.curve_view);
                         }
                         self.anim_editor.add_track_open = false;
                         mutated = true;
@@ -883,25 +270,12 @@ impl EditorApp {
 
         ui.separator();
 
-        // Main split: Collapsible node/track tree (left, 210px) + Dope Sheet or Curve Editor (right)
+        // Main split: collapsible node/track tree (left) + Dope Sheet (middle) + inspector (right)
         let mut remove_track_idx: Option<usize> = None;
         let avail_h = ui.available_height().max(120.0);
         let ruler_h = 20.0;
         let row_h = 20.0;
-        // Group tracks by node preserving order of first appearance, and record visible row Y-centers.
-        let mut node_groups: Vec<(String, Vec<usize>)> = Vec::new();
-        for (idx, tr) in edited_clip.tracks.iter().enumerate() {
-            let node_name = match tr {
-                pite_anim::Track::Property { target, .. } => target.node.clone(),
-                pite_anim::Track::Bezier { target, .. } => target.node.clone(),
-                pite_anim::Track::Method { node, .. } => node.clone(),
-            };
-            if let Some((_, list)) = node_groups.iter_mut().find(|(n, _)| n == &node_name) {
-                list.push(idx);
-            } else {
-                node_groups.push((node_name, vec![idx]));
-            }
-        }
+        let node_groups = build_node_groups(&edited_clip.tracks);
         let mut row_y_for_track: Vec<(usize, f32)> = Vec::new();
 
         let inspector_w = if self.anim_editor.selected_track.is_some() {
@@ -942,7 +316,7 @@ impl EditorApp {
                                                 egui::RichText::new(node_name)
                                                     .strong()
                                                     .size(12.5)
-                                                    .color(crate::theme::TEXT),
+                                                    .color(theme::TEXT),
                                             )
                                             .id_salt(("anim_node_grp", node_name))
                                             .default_open(true)
@@ -988,9 +362,7 @@ impl EditorApp {
                                                                 egui::Label::new(
                                                                     egui::RichText::new(kind_icon)
                                                                         .size(12.0)
-                                                                        .color(
-                                                                            crate::theme::ACCENT,
-                                                                        ),
+                                                                        .color(theme::ACCENT),
                                                                 ),
                                                             );
                                                             if ui
@@ -1011,7 +383,7 @@ impl EditorApp {
                                                                     ..
                                                                 } = tr
                                                                 {
-                                                                    super::animation_curve::fit_curve_view(
+                                                                    fit_curve_view(
                                                                         keyframes,
                                                                         &mut self.anim_editor.curve_view,
                                                                     );
@@ -1029,9 +401,7 @@ impl EditorApp {
                                                                                     regular::TRASH,
                                                                                 )
                                                                                 .size(12.0)
-                                                                                .color(
-                                                                                    crate::theme::FAINT,
-                                                                                ),
+                                                                                .color(theme::FAINT),
                                                                             )
                                                                             .frame(false),
                                                                         )
@@ -1070,7 +440,7 @@ impl EditorApp {
                                         egui::pos2(split_rect.center().x, split_rect.top()),
                                         egui::pos2(split_rect.center().x, split_rect.bottom()),
                                     ],
-                                    egui::Stroke::new(1.0, crate::theme::PANEL_STROKE),
+                                    egui::Stroke::new(1.0, theme::PANEL_STROKE),
                                 );
 
                                 // Middle: Dope Sheet (horizontal scroll inside bounded timeline_w)
@@ -1095,7 +465,7 @@ impl EditorApp {
                                 egui::Sense::click_and_drag(),
                             );
                             let painter = ui.painter_at(rect);
-                            painter.rect_filled(rect, 2.0, crate::theme::PANEL);
+                            painter.rect_filled(rect, 2.0, theme::PANEL);
 
                             // Time ruler ticks at top + full-height dimmed vertical guides
                             let guide_color = egui::Color32::from_white_alpha(14);
@@ -1105,11 +475,11 @@ impl EditorApp {
                                     egui::pos2(rect.left(), rect.top() + ruler_h),
                                     egui::pos2(rect.right(), rect.top() + ruler_h),
                                 ],
-                                egui::Stroke::new(1.0, crate::theme::PANEL_STROKE),
+                                egui::Stroke::new(1.0, theme::PANEL_STROKE),
                             );
                             let mut tick_t = 0.0;
                             while tick_t <= edited_clip.duration + 0.001 {
-                                let tx = super::animation_curve::time_to_px(
+                                let tx = time_to_px(
                                     tick_t,
                                     rect.left(),
                                     self.anim_editor.pan_time,
@@ -1121,7 +491,7 @@ impl EditorApp {
                                             egui::pos2(tx, rect.top()),
                                             egui::pos2(tx, rect.top() + ruler_h),
                                         ],
-                                        egui::Stroke::new(1.0, crate::theme::PANEL_STROKE),
+                                        egui::Stroke::new(1.0, theme::PANEL_STROKE),
                                     );
                                     painter.line_segment(
                                         [
@@ -1135,7 +505,7 @@ impl EditorApp {
                                         egui::Align2::LEFT_TOP,
                                         format!("{tick_t:.1}s"),
                                         egui::FontId::proportional(11.0),
-                                        crate::theme::FAINT,
+                                        theme::FAINT,
                                     );
                                 }
                                 tick_t += 0.5;
@@ -1189,7 +559,7 @@ impl EditorApp {
                                             }
                                         };
                                         for (k_idx, kt) in times.iter().enumerate() {
-                                            let kx = super::animation_curve::time_to_px(
+                                            let kx = time_to_px(
                                                 *kt,
                                                 rect.left(),
                                                 self.anim_editor.pan_time,
@@ -1217,7 +587,7 @@ impl EditorApp {
 
                             if resp.double_clicked() {
                                 if let Some(pos) = resp.interact_pointer_pos() {
-                                    let mut t = super::animation_curve::px_to_time(
+                                    let mut t = px_to_time(
                                         pos.x,
                                         rect.left(),
                                         self.anim_editor.pan_time,
@@ -1280,7 +650,7 @@ impl EditorApp {
                                     self.anim_editor.dragging_keyframe
                                 {
                                     if let Some(pos) = resp.interact_pointer_pos() {
-                                        let mut t = super::animation_curve::px_to_time(
+                                        let mut t = px_to_time(
                                             pos.x,
                                             rect.left(),
                                             self.anim_editor.pan_time,
@@ -1355,7 +725,7 @@ impl EditorApp {
 
                             if !handled_kf_interaction && (resp.clicked() || resp.dragged()) {
                                 if let Some(pos) = resp.interact_pointer_pos() {
-                                    let mut t = super::animation_curve::px_to_time(
+                                    let mut t = px_to_time(
                                         pos.x,
                                         rect.left(),
                                         self.anim_editor.pan_time,
@@ -1372,7 +742,7 @@ impl EditorApp {
                             }
 
                             // Draw playhead
-                            let ph_x = super::animation_curve::time_to_px(
+                            let ph_x = time_to_px(
                                 self.anim_editor.playhead,
                                 rect.left(),
                                 self.anim_editor.pan_time,
@@ -1383,7 +753,7 @@ impl EditorApp {
                                     egui::pos2(ph_x, rect.top()),
                                     egui::pos2(ph_x, rect.bottom()),
                                 ],
-                                egui::Stroke::new(1.5, crate::theme::ACCENT),
+                                egui::Stroke::new(1.5, theme::ACCENT),
                             );
 
                             // Draw track rows, dimmed keyframe spans, & diamond keyframes
@@ -1409,13 +779,13 @@ impl EditorApp {
                                 if let (Some(first_t), Some(last_t)) = (times.first(), times.last())
                                 {
                                     if times.len() >= 2 {
-                                        let x0 = super::animation_curve::time_to_px(
+                                        let x0 = time_to_px(
                                             *first_t,
                                             rect.left(),
                                             self.anim_editor.pan_time,
                                             self.anim_editor.zoom_px_per_sec,
                                         );
-                                        let x1 = super::animation_curve::time_to_px(
+                                        let x1 = time_to_px(
                                             *last_t,
                                             rect.left(),
                                             self.anim_editor.pan_time,
@@ -1428,7 +798,7 @@ impl EditorApp {
                                     }
                                 }
                                 for (k_idx, kt) in times.iter().enumerate() {
-                                    let kx = super::animation_curve::time_to_px(
+                                    let kx = time_to_px(
                                         *kt,
                                         rect.left(),
                                         self.anim_editor.pan_time,
@@ -1437,9 +807,9 @@ impl EditorApp {
                                     let is_sel = self.anim_editor.selected_track == Some(*t_idx)
                                         && self.anim_editor.selected_keyframe == Some(k_idx);
                                     let col = if is_sel {
-                                        crate::theme::ACCENT
+                                        theme::ACCENT
                                     } else {
-                                        crate::theme::TEXT
+                                        theme::TEXT
                                     };
                                     let d = 5.0;
                                     let pts = vec![
@@ -1635,7 +1005,7 @@ impl EditorApp {
                                             }
                                         }
                                         pite_anim::Track::Bezier { .. } => {
-                                            if super::animation_curve::show_bezier_curve_canvas(
+                                            if show_bezier_curve_canvas(
                                                 ui,
                                                 tr,
                                                 &mut self.anim_editor.selected_keyframe,
@@ -1973,111 +1343,5 @@ impl EditorApp {
                 .insert(self.anim_editor.selected_clip.clone(), edited_clip);
             self.commit_anim_library_edit(lib, after);
         }
-    }
-
-    pub(super) fn insert_keyframe_from_inspector(
-        &mut self,
-        node_id: &str,
-        prop_key: &str,
-        value: PropValue,
-    ) {
-        let Some(lib) = self.anim_editor.library.clone() else {
-            return;
-        };
-        if self.anim_editor.selected_clip.is_empty() {
-            return;
-        }
-        let mut after = lib.clone();
-        let Some(clip) = after.clips.get_mut(&self.anim_editor.selected_clip) else {
-            return;
-        };
-        let t = self.anim_editor.playhead;
-        let anim_val = AnimatedValue::from_prop(&value);
-        if let Some(track) = clip.tracks.iter_mut().find(|tr| match tr {
-            pite_anim::Track::Property { target, .. } => {
-                target.node == node_id && target.property == prop_key && target.channel.is_none()
-            }
-            _ => false,
-        }) {
-            if let pite_anim::Track::Property { keyframes, .. } = track {
-                if let Some(existing) = keyframes.iter_mut().find(|k| (k.time - t).abs() < 1e-4) {
-                    existing.value = anim_val;
-                } else {
-                    keyframes.push(pite_anim::PropertyKeyframe {
-                        time: t,
-                        value: anim_val,
-                    });
-                    keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
-                }
-            }
-        } else {
-            clip.tracks.push(pite_anim::Track::Property {
-                target: pite_anim::TrackTarget::parse(node_id, prop_key),
-                interpolation: pite_anim::Interpolation::Linear,
-                update_mode: pite_anim::UpdateMode::Continuous,
-                keyframes: vec![pite_anim::PropertyKeyframe {
-                    time: t,
-                    value: anim_val,
-                }],
-            });
-        }
-        self.commit_anim_library_edit(lib, after);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use pite_anim::{Interpolation, PropertyKeyframe, Track, TrackTarget, UpdateMode};
-
-    #[test]
-    fn anim_value_prop_roundtrip() {
-        let vals = [
-            AnimatedValue::Str("hi".into()),
-            AnimatedValue::Num(1.5),
-            AnimatedValue::Int(-3),
-            AnimatedValue::Bool(true),
-            AnimatedValue::Vec2(10.0, -20.0),
-            AnimatedValue::Color(10, 20, 30, 255),
-        ];
-        for v in &vals {
-            let p = v.to_prop();
-            assert_eq!(AnimatedValue::from_prop(&p), *v);
-        }
-    }
-
-    #[test]
-    fn anim_undo_command_reverts_and_reapplies_library() {
-        let mut before = AnimationLibrary::default();
-        before.clips.insert(
-            "idle".to_string(),
-            AnimationClip {
-                duration: 1.0,
-                loop_mode: LoopMode::None,
-                fps: 30.0,
-                tracks: vec![],
-            },
-        );
-        let mut after = before.clone();
-        after
-            .clips
-            .get_mut("idle")
-            .unwrap()
-            .tracks
-            .push(Track::Property {
-                target: TrackTarget::parse("sprite", "modulate"),
-                interpolation: Interpolation::Linear,
-                update_mode: UpdateMode::Continuous,
-                keyframes: vec![PropertyKeyframe {
-                    time: 0.0,
-                    value: AnimatedValue::Color(255, 0, 0, 255),
-                }],
-            });
-        let cmd = UndoCommand::AnimLibrary {
-            res_path: "res://anim.ptanim".to_string(),
-            before: before.clone(),
-            after: after.clone(),
-        };
-        assert_eq!(cmd.label(), "Edit Animation");
     }
 }

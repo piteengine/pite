@@ -7,7 +7,7 @@ use pite_anim::{BezierHandleMode, BezierKeyframe, Track};
 use crate::theme;
 
 #[derive(Clone, Debug)]
-pub(super) struct BezierCurveView {
+pub(crate) struct BezierCurveView {
     pub(super) y_min: f64,
     pub(super) y_max: f64,
 }
