@@ -3212,6 +3212,7 @@ dependencies = [
 name = "pite-anim"
 version = "0.6.0"
 dependencies = [
+ "pite-core",
  "serde",
  "thiserror 2.0.21",
  "toml",

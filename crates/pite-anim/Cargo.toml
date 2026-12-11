@@ -12,6 +12,7 @@ homepage.workspace = true
 serde.workspace = true
 toml.workspace = true
 thiserror.workspace = true
+pite-core.workspace = true
 
 [lints]
 workspace = true

@@ -7,6 +7,7 @@ pub mod player;
 use std::collections::BTreeMap;
 use std::fmt;
 
+use pite_core::PropValue;
 use serde::{Deserialize, Serialize};
 
 pub use eval::{blend_animated_values, eval_bezier_track, eval_property_track};
@@ -25,6 +26,30 @@ pub enum AnimatedValue {
     Bool(bool),
     Vec2(f64, f64),
     Color(u8, u8, u8, u8),
+}
+
+impl AnimatedValue {
+    pub fn to_prop(&self) -> PropValue {
+        match self {
+            AnimatedValue::Str(s) => PropValue::Str(s.clone()),
+            AnimatedValue::Num(n) => PropValue::Num(*n),
+            AnimatedValue::Int(i) => PropValue::Int(*i),
+            AnimatedValue::Bool(b) => PropValue::Bool(*b),
+            AnimatedValue::Vec2(x, y) => PropValue::Vec2(*x, *y),
+            AnimatedValue::Color(r, g, b, a) => PropValue::Color(*r, *g, *b, *a),
+        }
+    }
+
+    pub fn from_prop(v: &PropValue) -> Self {
+        match v {
+            PropValue::Str(s) => Self::Str(s.clone()),
+            PropValue::Num(n) => Self::Num(*n),
+            PropValue::Int(i) => Self::Int(*i),
+            PropValue::Bool(b) => Self::Bool(*b),
+            PropValue::Vec2(x, y) => Self::Vec2(*x, *y),
+            PropValue::Color(r, g, b, a) => Self::Color(*r, *g, *b, *a),
+        }
+    }
 }
 
 /// A collection of named animation clips, one `.ptanim` file.

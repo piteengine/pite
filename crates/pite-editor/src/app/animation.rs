@@ -88,28 +88,6 @@ impl Default for AnimEditorState {
     }
 }
 
-pub(super) fn anim_value_to_prop(v: &AnimatedValue) -> PropValue {
-    match v {
-        AnimatedValue::Str(s) => PropValue::Str(s.clone()),
-        AnimatedValue::Num(n) => PropValue::Num(*n),
-        AnimatedValue::Int(i) => PropValue::Int(*i),
-        AnimatedValue::Bool(b) => PropValue::Bool(*b),
-        AnimatedValue::Vec2(x, y) => PropValue::Vec2(*x, *y),
-        AnimatedValue::Color(r, g, b, a) => PropValue::Color(*r, *g, *b, *a),
-    }
-}
-
-pub(super) fn prop_to_anim_value(v: &PropValue) -> AnimatedValue {
-    match v {
-        PropValue::Str(s) => AnimatedValue::Str(s.clone()),
-        PropValue::Num(n) => AnimatedValue::Num(*n),
-        PropValue::Int(i) => AnimatedValue::Int(*i),
-        PropValue::Bool(b) => AnimatedValue::Bool(*b),
-        PropValue::Vec2(x, y) => AnimatedValue::Vec2(*x, *y),
-        PropValue::Color(r, g, b, a) => AnimatedValue::Color(*r, *g, *b, *a),
-    }
-}
-
 impl EditorApp {
     pub(super) fn sync_anim_editor_for_selection(&mut self) {
         let Some(sel) = self.selected.clone() else {
@@ -256,7 +234,7 @@ impl EditorApp {
                 match upd.target.channel {
                     None => {
                         node.props
-                            .insert(upd.target.property.clone(), anim_value_to_prop(&upd.value));
+                            .insert(upd.target.property.clone(), upd.value.to_prop());
                     }
                     Some(ch) => {
                         let AnimatedValue::Num(v) = upd.value else {
@@ -2006,7 +1984,7 @@ impl EditorApp {
             return;
         };
         let t = self.anim_editor.playhead;
-        let anim_val = prop_to_anim_value(&value);
+        let anim_val = AnimatedValue::from_prop(&value);
         if let Some(track) = clip.tracks.iter_mut().find(|tr| match tr {
             pite_anim::Track::Property { target, .. } => {
                 target.node == node_id && target.property == prop_key && target.channel.is_none()
@@ -2055,8 +2033,8 @@ mod tests {
             AnimatedValue::Color(10, 20, 30, 255),
         ];
         for v in &vals {
-            let p = anim_value_to_prop(v);
-            assert_eq!(prop_to_anim_value(&p), *v);
+            let p = v.to_prop();
+            assert_eq!(AnimatedValue::from_prop(&p), *v);
         }
     }
 
