@@ -90,37 +90,23 @@ impl Default for AnimEditorState {
 
 impl EditorApp {
     pub(super) fn sync_anim_editor_for_selection(&mut self) {
-        let Some(sel) = self.selected.clone() else {
-            return;
-        };
-        let info = self.session.host().with_tree(|tree| {
-            let n = tree.get(&NodeId::new(&sel))?;
-            if n.type_name != "AnimationPlayer" {
-                return None;
-            }
-            let lib_path = match n.props.get("library") {
-                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                _ => None,
-            };
-            let cur_anim = match n.props.get("current_animation") {
-                Some(PropValue::Str(s)) => s.clone(),
-                _ => String::new(),
-            };
-            Some((lib_path, cur_anim))
-        });
-
-        let Some((lib_path, cur_anim)) = info else {
+        let Some(selected_node) = self.selected.clone() else {
             return;
         };
 
-        let needs_reload = self.anim_editor.player_node.as_deref() != Some(&sel)
+        let Some((lib_path, current_animation)) = self.extract_current_animation(&selected_node)
+        else {
+            return;
+        };
+
+        let needs_reload = self.anim_editor.player_node.as_deref() != Some(&selected_node)
             || self.anim_editor.library_res_path != lib_path;
         if !needs_reload {
             return;
         }
 
         self.restore_anim_preview();
-        self.anim_editor.player_node = Some(sel);
+        self.anim_editor.player_node = Some(selected_node);
         self.anim_editor.library_res_path = lib_path.clone();
         self.anim_editor.dirty = false;
         self.anim_editor.playhead = 0.0;
@@ -143,9 +129,10 @@ impl EditorApp {
                 match std::fs::read_to_string(&fs_path) {
                     Ok(text) => match pite_anim::load_library(&text) {
                         Ok(lib) => {
-                            let clip = if !cur_anim.is_empty() && lib.clips.contains_key(&cur_anim)
+                            let clip = if !current_animation.is_empty()
+                                && lib.clips.contains_key(&current_animation)
                             {
-                                cur_anim
+                                current_animation
                             } else {
                                 lib.clips.keys().next().cloned().unwrap_or_default()
                             };
@@ -167,6 +154,27 @@ impl EditorApp {
             self.anim_editor.library = None;
             self.anim_editor.selected_clip.clear();
         }
+    }
+
+    fn extract_current_animation(
+        &mut self,
+        selected_node: &String,
+    ) -> Option<(Option<String>, String)> {
+        self.session.host().with_tree(|tree| {
+            let n = tree.get(&NodeId::new(selected_node))?;
+            if n.type_name != "AnimationPlayer" {
+                return None;
+            }
+            let lib_path = match n.props.get("library") {
+                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
+                _ => None,
+            };
+            let cur_anim = match n.props.get("current_animation") {
+                Some(PropValue::Str(s)) => s.clone(),
+                _ => String::new(),
+            };
+            Some((lib_path, cur_anim))
+        })
     }
 
     pub(super) fn open_anim_library_file(&mut self, fs_path: PathBuf, res_path: String) {
