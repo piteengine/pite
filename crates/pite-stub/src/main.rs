@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Lightweight launcher stub for packed single-file Pite exports.
-//!
-//! Reads the appended zip payload (`[zip][offset: u64 LE][PITEPCK1]`), extracts
-//! `runtime/` and `python/` once to a deterministic cache directory, and
-//! executes `pite-player --pack <self> <main_scene>` so game assets and Python
-//! scripts stay in-memory inside the packed executable.
+//! Extracts and launches packed single-file Pite game exports.
 
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -362,22 +357,18 @@ mod tests {
         let dir = unique_temp_dir("read_pack");
         let exe = dir.join("game.bin");
 
-        // Too short
         fs::write(&exe, b"short").unwrap();
         assert!(PackSlice::open(File::open(&exe).unwrap()).is_err());
 
-        // Bad magic
         fs::write(&exe, vec![0u8; 32]).unwrap();
         assert!(PackSlice::open(File::open(&exe).unwrap()).is_err());
 
-        // Invalid offset (> file_len - 16)
         let mut bad_offset = vec![0u8; 32];
         bad_offset[16..24].copy_from_slice(&999u64.to_le_bytes());
         bad_offset[24..32].copy_from_slice(PACK_MAGIC);
         fs::write(&exe, &bad_offset).unwrap();
         assert!(PackSlice::open(File::open(&exe).unwrap()).is_err());
 
-        // Valid packed payload: stub bytes + zip + offset + magic
         let mut buf = b"STUB_HEADER".to_vec();
         let offset = buf.len() as u64;
         let zip_payload = b"PK_FAKE_ZIP";
@@ -424,7 +415,6 @@ mod tests {
         assert!(!cache.join("scenes/main.ptscn").exists());
         assert!(cache.join(".ready").is_file());
 
-        // Second call is a fast no-op
         ensure_runtime_cached(&mut archive, &cache).unwrap();
 
         let _ = fs::remove_dir_all(&dir);
