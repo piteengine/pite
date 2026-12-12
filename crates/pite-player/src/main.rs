@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Lean standalone player binary for the Pite game engine.
-//!
-//! Executes exported scenes directly without editor tooling or development
-//! dependencies, minimizing binary footprint and startup overhead.
+//! Runs exported Pite game scenes without editor dependencies.
 
 use anyhow::Result;
 use clap::Parser;
