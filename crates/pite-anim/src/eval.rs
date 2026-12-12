@@ -6,6 +6,9 @@ use pite_core::PropValue;
 use crate::{BezierKeyframe, Interpolation, PropertyKeyframe, UpdateMode};
 
 pub fn eval_bezier_track(keyframes: &[BezierKeyframe], time: f64) -> Option<f64> {
+    if time.is_nan() {
+        return None;
+    }
     let first = keyframes.first()?;
     let last = keyframes.last()?;
     if keyframes.len() == 1 || time <= first.time {
@@ -16,8 +19,9 @@ pub fn eval_bezier_track(keyframes: &[BezierKeyframe], time: f64) -> Option<f64>
     }
 
     let idx = keyframes.partition_point(|k| k.time <= time);
-    let k0 = &keyframes[idx - 1];
-    let k1 = &keyframes[idx];
+    let k0_idx = idx.checked_sub(1)?;
+    let k0 = &keyframes[k0_idx];
+    let k1 = keyframes.get(idx)?;
 
     if time == k0.time {
         return Some(k0.value);
@@ -40,7 +44,7 @@ pub fn eval_property_track(
     time: f64,
     prev_time: Option<f64>,
 ) -> Option<PropValue> {
-    if keyframes.is_empty() {
+    if keyframes.is_empty() || time.is_nan() {
         return None;
     }
 
@@ -58,8 +62,9 @@ pub fn eval_property_track(
     }
 
     let idx = keyframes.partition_point(|k| k.time <= time);
-    let k1 = &keyframes[idx - 1];
-    let k2 = &keyframes[idx];
+    let k1_idx = idx.checked_sub(1)?;
+    let k1 = &keyframes[k1_idx];
+    let k2 = keyframes.get(idx)?;
     let dt = k2.time - k1.time;
 
     if dt <= 0.0 {
@@ -514,6 +519,48 @@ mod tests {
                 Some(0.8),
             ),
             Some(PropValue::Str("run".to_string()))
+        );
+    }
+
+    #[test]
+    fn nan_time_returns_none_without_panicking() {
+        let bezier = vec![
+            BezierKeyframe {
+                time: 0.0,
+                value: 0.0,
+                in_handle: [0.0, 0.0],
+                out_handle: [0.0, 0.0],
+                mode: BezierHandleMode::Free,
+            },
+            BezierKeyframe {
+                time: 1.0,
+                value: 10.0,
+                in_handle: [0.0, 0.0],
+                out_handle: [0.0, 0.0],
+                mode: BezierHandleMode::Free,
+            },
+        ];
+        assert_eq!(eval_bezier_track(&bezier, f64::NAN), None);
+
+        let prop = vec![
+            PropertyKeyframe {
+                time: 0.0,
+                value: PropValue::Num(0.0),
+            },
+            PropertyKeyframe {
+                time: 1.0,
+                value: PropValue::Num(10.0),
+            },
+        ];
+        assert_eq!(
+            eval_property_track(
+                &prop,
+                Interpolation::Linear,
+                UpdateMode::Continuous,
+                f64::NAN,
+                None
+            ),
+            None
         );
     }
 }
