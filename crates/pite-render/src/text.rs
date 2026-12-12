@@ -3,9 +3,10 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
-use ab_glyph::{Font, FontArc, PxScale};
 use anyhow::{Context, Result};
+use fontdue::{Font, FontSettings};
 
 /// Bundled default font bytes (Inter Regular).
 pub const FONT_BYTES: &[u8] = include_bytes!("../fonts/Inter-Regular.ttf");
@@ -20,17 +21,19 @@ pub struct BakedText {
     pub h: u32,
 }
 
-/// Font renderer and text rasterizer backed by `ab_glyph`.
+/// Font renderer and text rasterizer backed by `fontdue`.
 pub struct TextAtlas {
-    font: FontArc,
-    custom_fonts: HashMap<String, Option<FontArc>>,
+    font: Arc<Font>,
+    custom_fonts: HashMap<String, Option<Arc<Font>>>,
 }
 
 impl TextAtlas {
     /// Creates a text rasterizer initialized with the bundled Inter font.
     pub fn new() -> Result<Self> {
-        let font =
-            FontArc::try_from_vec(FONT_BYTES.to_vec()).context("cannot parse bundled font")?;
+        let font = Font::from_bytes(FONT_BYTES, FontSettings::default())
+            .map(Arc::new)
+            .map_err(|e| anyhow::anyhow!("{e}"))
+            .context("cannot parse bundled font")?;
         Ok(Self {
             font,
             custom_fonts: HashMap::new(),
@@ -42,14 +45,15 @@ impl TextAtlas {
         self.custom_fonts.remove(path);
     }
 
-    fn resolve_font(&mut self, font_path: Option<&str>) -> &FontArc {
+    fn resolve_font(&mut self, font_path: Option<&str>) -> &Arc<Font> {
         let Some(path) = font_path.filter(|s| !s.is_empty()) else {
             return &self.font;
         };
         if !self.custom_fonts.contains_key(path) {
             let loaded = pite_core::vfs::read_bytes(Path::new(path))
                 .ok()
-                .and_then(|bytes| FontArc::try_from_vec(bytes).ok());
+                .and_then(|bytes| Font::from_bytes(bytes, FontSettings::default()).ok())
+                .map(Arc::new);
             if loaded.is_none() {
                 tracing::warn!(
                     font = path,
@@ -66,8 +70,7 @@ impl TextAtlas {
 
     /// Checks if the loaded font contains a glyph for the given character.
     pub fn has_glyph(&self, ch: char) -> bool {
-        let gid = self.font.glyph_id(ch);
-        gid.0 != 0
+        self.font.lookup_glyph_index(ch) != 0
     }
 
     /// Bakes a string into an RGBA8 pixel bitmap using the bundled Inter font.
@@ -98,7 +101,7 @@ impl TextAtlas {
         color: [u8; 4],
         chain: &[&str],
     ) -> BakedText {
-        let mut loaded: Vec<FontArc> = Vec::with_capacity(chain.len() + 1);
+        let mut loaded: Vec<Arc<Font>> = Vec::with_capacity(chain.len() + 1);
         for &path in chain {
             if path.is_empty() {
                 continue;
@@ -107,55 +110,58 @@ impl TextAtlas {
             loaded.push(font);
         }
         loaded.push(self.font.clone());
-        let refs: Vec<&FontArc> = loaded.iter().collect();
+        let refs: Vec<&Font> = loaded.iter().map(Arc::as_ref).collect();
         Self::bake_with_fonts(&refs, text, px, color)
     }
 
-    fn bake_with(font: &FontArc, text: &str, px: f32, color: [u8; 4]) -> BakedText {
+    fn bake_with(font: &Font, text: &str, px: f32, color: [u8; 4]) -> BakedText {
         Self::bake_with_fonts(&[font], text, px, color)
     }
 
-    fn bake_with_fonts(fonts: &[&FontArc], text: &str, px: f32, color: [u8; 4]) -> BakedText {
+    fn bake_with_fonts(fonts: &[&Font], text: &str, px: f32, color: [u8; 4]) -> BakedText {
         let primary = fonts[0];
         let px = px.max(1.0);
-        let scale = PxScale::from(px);
-        let primary_units = primary.units_per_em().unwrap_or(2048.0);
-        let ascent = primary.ascent_unscaled() * px / primary_units;
-        let descent = primary.descent_unscaled().abs() * px / primary_units;
+        let line = primary.horizontal_line_metrics(px);
+        let ascent = line.map(|m| m.ascent).unwrap_or(px);
+        let descent = line.map(|m| m.descent.abs()).unwrap_or(0.0);
         let mut width = 0.0f32;
         let mut glyphs = Vec::new();
         for ch in text.chars() {
             let (chosen, gid) = fonts
                 .iter()
                 .find_map(|&f| {
-                    let g = f.glyph_id(ch);
-                    (g.0 != 0).then_some((f, g))
+                    let g = f.lookup_glyph_index(ch);
+                    (g != 0).then_some((f, g))
                 })
-                .unwrap_or((primary, primary.glyph_id(ch)));
-            let units = chosen.units_per_em().unwrap_or(2048.0);
-            let advance = chosen.h_advance_unscaled(gid) * px / units;
-            glyphs.push((chosen, gid, width));
+                .unwrap_or((primary, primary.lookup_glyph_index(ch)));
+            let (metrics, bitmap) = chosen.rasterize_indexed(gid, px);
+            let advance = metrics.advance_width;
+            glyphs.push((metrics, bitmap, width));
             width += advance;
         }
         let w = width.ceil().max(1.0) as u32;
         let h = (ascent + descent).ceil().max(1.0) as u32;
         let mut rgba = vec![0u8; (w * h * 4) as usize];
-        for (chosen, gid, pen_x) in glyphs {
-            let positioned = gid.with_scale_and_position(scale, ab_glyph::point(pen_x, ascent));
-            let Some(outlined) = chosen.outline_glyph(positioned) else {
-                continue;
-            };
-            let bounds = outlined.px_bounds();
-            outlined.draw(|gx, gy, v| {
-                let x = (bounds.min.x as i32 + gx as i32).clamp(0, w as i32 - 1);
-                let y = (bounds.min.y as i32 + gy as i32).clamp(0, h as i32 - 1);
-                let i = ((y as u32 * w + x as u32) * 4) as usize;
-                let a = (v * color[3] as f32).round() as u8;
-                rgba[i] = color[0];
-                rgba[i + 1] = color[1];
-                rgba[i + 2] = color[2];
-                rgba[i + 3] = rgba[i + 3].max(a);
-            });
+        let baseline_y = ascent.round() as i32;
+        for (metrics, bitmap, pen_x) in glyphs {
+            let base_x = pen_x.round() as i32 + metrics.xmin;
+            let base_y = baseline_y - metrics.ymin - metrics.height as i32;
+            for gy in 0..metrics.height {
+                for gx in 0..metrics.width {
+                    let cov = bitmap[gy * metrics.width + gx];
+                    if cov == 0 {
+                        continue;
+                    }
+                    let x = (base_x + gx as i32).clamp(0, w as i32 - 1) as u32;
+                    let y = (base_y + gy as i32).clamp(0, h as i32 - 1) as u32;
+                    let i = ((y * w + x) * 4) as usize;
+                    let a = ((cov as u16 * color[3] as u16 + 127) / 255) as u8;
+                    rgba[i] = color[0];
+                    rgba[i + 1] = color[1];
+                    rgba[i + 2] = color[2];
+                    rgba[i + 3] = rgba[i + 3].max(a);
+                }
+            }
         }
         BakedText { rgba, w, h }
     }
