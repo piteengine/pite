@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Resolves scene paths and default entry scenes for runtime loading.
 
 use std::path::{Path, PathBuf};
 

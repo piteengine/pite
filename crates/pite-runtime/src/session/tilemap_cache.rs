@@ -148,12 +148,9 @@ mod tests {
     fn chunk_baking_partitions_tiles_into_16x16_grids() {
         let mut doc = TileMapDoc::new("res://assets/sheet.ptatlas", 16, 16);
         let mut layer = pite_scene::TileMapLayer::new("Main");
-        // Chunk (0, 0): (0, 0) and (15, 15)
         layer.tiles.push(TileCell(0, 0, "grass".to_string()));
         layer.tiles.push(TileCell(15, 15, "grass".to_string()));
-        // Chunk (1, 0): (16, 0)
         layer.tiles.push(TileCell(16, 0, "dirt".to_string()));
-        // Chunk (-1, -1): (-1, -1)
         layer.tiles.push(TileCell(-1, -1, "stone".to_string()));
         doc.layers.push(layer);
 
@@ -181,13 +178,11 @@ mod tests {
         let mut baked = BakedTileMap::bake(&doc, "sheet.png".to_string(), 1, None);
         assert_eq!(baked.layers[0].chunks.get(&(0, 0)).unwrap().tiles.len(), 1);
 
-        // Edit cell in chunk (0, 0)
         doc.set_cell(0, 0, 1, "water");
         baked.rebake_chunk(&doc, 0, 0, 0, None);
 
         let chunk_0_0 = baked.layers[0].chunks.get(&(0, 0)).unwrap();
         assert_eq!(chunk_0_0.tiles.len(), 2);
-        // Chunk (1, 1) remains unaffected
         let chunk_1_1 = baked.layers[0].chunks.get(&(1, 1)).unwrap();
         assert_eq!(chunk_1_1.tiles.len(), 1);
     }

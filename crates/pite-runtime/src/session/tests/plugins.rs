@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for runtime plugin loading, autoloads, and Safe Mode.
 
 use super::*;
 use pite_script::pyo3::{self, types::PyAnyMethods};

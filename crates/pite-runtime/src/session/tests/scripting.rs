@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for Python script lifecycle, signals, and scene transitions.
 
 use super::*;
 

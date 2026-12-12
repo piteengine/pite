@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Executes per-frame script, physics, animation, audio, and hot-reload ticks.
 
 use pite_core::{global_positions, PropValue};
 use pite_physics::PhysicsEvent;

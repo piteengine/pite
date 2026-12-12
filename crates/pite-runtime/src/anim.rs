@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Drives runtime `AnimationPlayer` libraries, playback commands, and track updates.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

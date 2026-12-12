@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Synchronizes scene-tree physics nodes with the Rapier2D world.
 
 use pite_core::{global_positions, Node, PropValue, SchemaRegistry};
 use pite_physics::{

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Hosts the `winit` event loop, window surface, and frame pacing for a game session.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Runtime host and main game loop orchestrator for the Pite game engine.
-//!
-//! Manages window creation (`winit`), fixed 60 Hz physics stepping, variable
-//! rendering updates, live scene and script hot reloading, and input dispatch.
+//! Orchestrates the game runtime loop, windowing, physics ticks, and hot reload.
 
 mod anim;
 mod app;

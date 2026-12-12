@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Shared fixtures and test harness for `GameSession` unit tests.
 
 use pite_render::Renderer2D;
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Coordinates a running game session across scene tree, scripts, physics, and rendering.
 
 mod physics;
 mod rebuild;
@@ -244,15 +245,10 @@ impl GameSession {
         Ok(())
     }
 
-    /// Returns `true` when the session is in Safe Mode (Python script execution disabled).
     pub fn is_safe_mode(&self) -> bool {
         self.safe_mode
     }
 
-    /// Enables or disables Safe Mode and rebuilds script instances accordingly.
-    ///
-    /// # Errors
-    /// Returns an error if reloading the scene or instantiating scripts fails.
     pub fn set_safe_mode(&mut self, safe_mode: bool) -> Result<()> {
         if self.safe_mode != safe_mode {
             self.safe_mode = safe_mode;

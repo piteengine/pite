@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Watches project directories for scene, script, and asset changes during live play.
 
 use super::*;
 

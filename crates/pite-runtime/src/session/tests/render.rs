@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for runtime 2D rendering, tilemaps, and camera framing.
 
 use super::*;
 

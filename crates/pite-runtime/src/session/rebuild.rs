@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Rebuilds scene trees, script instances, and animation players on load or hot reload.
 
 use super::*;
 

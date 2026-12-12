@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Maps `winit` keyboard and mouse events into runtime input state.
 
 use winit::keyboard::KeyCode;
 

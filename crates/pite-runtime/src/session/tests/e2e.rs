@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! End-to-end tests for game sessions and multi-node interactions.
 use super::misc::node_x;
 use super::*;
 

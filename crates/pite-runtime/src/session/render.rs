@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Submits visible scene nodes to `Renderer2D` in tree order.
 
 use anyhow::Result;
 use pite_core::{global_position, Node, NodeTree, PropValue, SchemaRegistry};

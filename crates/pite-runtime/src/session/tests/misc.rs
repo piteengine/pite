@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for scene resolution, timers, and miscellaneous session behavior.
 
 use crate::resolve_default_scene;
 
