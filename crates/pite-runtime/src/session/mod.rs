@@ -3,6 +3,7 @@
 mod physics;
 mod rebuild;
 mod render;
+mod render_tilemap;
 pub mod tilemap_cache;
 mod update;
 mod watcher;

@@ -5,7 +5,6 @@ use pite_core::{global_position, Node, NodeTree, PropValue, SchemaRegistry};
 use pite_render::Renderer2D;
 
 use super::physics::prop_num_in;
-use super::tilemap_cache::{BakedTileMap, CHUNK_SIZE};
 use super::GameSession;
 
 /// Which draw call a node type produces. `draw_into` walks the tree once
@@ -267,10 +266,8 @@ impl GameSession {
             .map(|f| self.resolve_path(&f).to_string_lossy().into_owned());
         r.set_default_font(default_font.as_deref());
 
-        // One walk: every renderable node becomes a `NodeDraw`, drawn in tree
+        // One walk: every renderable node becomes a NodeDraw, drawn in tree
         // order (matching Godot's z-order — reorder the tree to reorder draws).
-        // This replaces the previous three per-type filter loops; new
-        // renderable types add an arm in `render_role`, not another pass.
         let schemas = self.schemas.clone();
         let draws: Vec<NodeDraw> = self.host.with_tree(|tree| {
             let mut out = Vec::new();
@@ -281,287 +278,155 @@ impl GameSession {
         });
 
         for draw in draws {
-            match draw {
-                NodeDraw::Sprite {
-                    id,
-                    texture,
-                    atlas,
-                    frame,
-                    pos,
-                    rotation,
-                    modulate,
-                    z_index,
-                } => {
-                    let has_texture = !texture.is_empty();
-                    let atlas = atlas.filter(|s| !s.is_empty());
-                    let frame = frame.filter(|s| !s.is_empty());
-                    if has_texture && atlas.is_some() {
-                        anyhow::bail!("node {id}: `texture` and `atlas` are mutually exclusive");
-                    }
-                    match (atlas, frame) {
-                        (Some(atlas), Some(frame)) => {
-                            let sidecar = self.resolve_path(&atlas);
-                            let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
-                            r.draw_sprite_tinted(
-                                &sheet.to_string_lossy(),
-                                Some(&frame),
-                                pos,
-                                rotation as f64,
-                                z_index,
-                                modulate,
-                            )?;
-                        }
-                        (Some(_), None) => anyhow::bail!("node {id}: `atlas` requires a `frame`"),
-                        (None, Some(_)) => anyhow::bail!("node {id}: `frame` requires an `atlas`"),
-                        (None, None) => {
-                            if has_texture {
-                                let resolved = self.resolve_path(&texture);
-                                r.draw_sprite_tinted(
-                                    &resolved.to_string_lossy(),
-                                    None,
-                                    pos,
-                                    rotation as f64,
-                                    z_index,
-                                    modulate,
-                                )?;
-                            }
-                        }
-                    }
+            self.draw_node_item(r, draw, cam)?;
+        }
+        self.draw_custom_scripts(r, &schemas)
+    }
+
+    fn draw_node_item(
+        &mut self,
+        r: &mut dyn Renderer2D,
+        draw: NodeDraw,
+        cam: (f64, f64),
+    ) -> Result<()> {
+        match draw {
+            NodeDraw::Sprite {
+                id,
+                texture,
+                atlas,
+                frame,
+                pos,
+                rotation,
+                modulate,
+                z_index,
+            } => {
+                let has_texture = !texture.is_empty();
+                let atlas = atlas.filter(|s| !s.is_empty());
+                let frame = frame.filter(|s| !s.is_empty());
+                if has_texture && atlas.is_some() {
+                    anyhow::bail!("node {id}: 	exture and tlas are mutually exclusive");
                 }
-                NodeDraw::AnimatedSprite {
-                    id,
-                    atlas,
-                    animation,
-                    frame,
-                    pos,
-                    rotation,
-                    modulate,
-                    z_index,
-                } => {
-                    if atlas.is_empty() {
-                        continue;
-                    }
-                    let sidecar = self.resolve_path(&atlas);
-                    let atlas_obj = match self.atlas_cache.entry(sidecar.clone()) {
-                        std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
-                        std::collections::hash_map::Entry::Vacant(e) => {
-                            match pite_render::atlas::load_atlas(&sidecar) {
-                                Ok(a) => e.insert(a),
-                                Err(e) => {
-                                    tracing::error!(node = %id, "cannot load atlas {}: {e:#}", sidecar.display());
-                                    continue;
-                                }
-                            }
-                        }
-                    };
-                    let anim_name = if !animation.is_empty() {
-                        Some(animation.as_str())
-                    } else {
-                        atlas_obj.animation_names().into_iter().next()
-                    };
-                    if let Some(anim_name) = anim_name {
-                        if let Ok(anim) = atlas_obj.animation(anim_name) {
-                            if !anim.frames.is_empty() {
-                                let idx = (frame.max(0) as usize) % anim.frames.len();
-                                let frame_name = &anim.frames[idx];
-                                let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
-                                r.draw_sprite_tinted(
-                                    &sheet.to_string_lossy(),
-                                    Some(frame_name),
-                                    pos,
-                                    rotation as f64,
-                                    z_index,
-                                    modulate,
-                                )?;
-                            }
-                        }
-                    }
-                }
-                NodeDraw::Text {
-                    text,
-                    size,
-                    font,
-                    color,
-                    pos,
-                    extent: (w, h),
-                    z_index,
-                } => {
-                    let resolved = font
-                        .as_deref()
-                        .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
-                    let center = (pos.0 + w * 0.5, pos.1 + h * 0.5);
-                    r.draw_text_font(&text, center, size, color, resolved.as_deref(), z_index)?;
-                }
-                NodeDraw::PushClip(rect) => {
-                    r.push_clip_rect(rect);
-                }
-                NodeDraw::PopClip => {
-                    r.pop_clip_rect();
-                }
-                NodeDraw::Button {
-                    text,
-                    size,
-                    font,
-                    color,
-                    pos,
-                    extent: (w, h),
-                    z_index,
-                } => {
-                    let center = (pos.0 + w * 0.5, pos.1 + h * 0.5);
-                    r.draw_rect_layered(center, (w, h), color, z_index)?;
-                    if !text.is_empty() {
-                        let resolved = font
-                            .as_deref()
-                            .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
-                        r.draw_text_font(
-                            &text,
-                            center,
-                            size,
-                            [255, 255, 255, 255],
-                            resolved.as_deref(),
+                match (atlas, frame) {
+                    (Some(atlas), Some(frame)) => {
+                        let sidecar = self.resolve_path(&atlas);
+                        let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
+                        r.draw_sprite_tinted(
+                            &sheet.to_string_lossy(),
+                            Some(&frame),
+                            pos,
+                            rotation as f64,
                             z_index,
+                            modulate,
+                        )?;
+                    }
+                    (Some(_), None) => anyhow::bail!("node {id}: tlas requires a rame"),
+                    (None, Some(_)) => anyhow::bail!("node {id}: rame requires an tlas"),
+                    (None, None) if has_texture => {
+                        let resolved = self.resolve_path(&texture);
+                        r.draw_sprite_tinted(
+                            &resolved.to_string_lossy(),
+                            None,
+                            pos,
+                            rotation as f64,
+                            z_index,
+                            modulate,
+                        )?;
+                    }
+                    (None, None) => {}
+                }
+            }
+            NodeDraw::AnimatedSprite {
+                id,
+                atlas,
+                animation,
+                frame,
+                pos,
+                rotation,
+                modulate,
+                z_index,
+            } => {
+                if atlas.is_empty() {
+                    return Ok(());
+                }
+                let sidecar = self.resolve_path(&atlas);
+                let Some(atlas_obj) = self.cached_atlas(&id, &sidecar) else {
+                    return Ok(());
+                };
+                let anim_name = if !animation.is_empty() {
+                    Some(animation.as_str())
+                } else {
+                    atlas_obj.animation_names().into_iter().next()
+                };
+                if let Some(anim) = anim_name.and_then(|n| atlas_obj.animation(n).ok()) {
+                    if !anim.frames.is_empty() {
+                        let idx = (frame.max(0) as usize) % anim.frames.len();
+                        let frame_name = &anim.frames[idx];
+                        let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
+                        r.draw_sprite_tinted(
+                            &sheet.to_string_lossy(),
+                            Some(frame_name),
+                            pos,
+                            rotation as f64,
+                            z_index,
+                            modulate,
                         )?;
                     }
                 }
-                NodeDraw::TileMap { id, pos, z_index } => {
-                    let current_version = self.host.get_tilemap_version(&id);
-                    let needs_bake = match self.tilemap_cache.get(&id) {
-                        Some(b) => b.version != current_version,
-                        None => true,
-                    };
-
-                    if needs_bake {
-                        if let Some(doc) = self.host.get_tilemap_doc(&id) {
-                            let sidecar = self.resolve_path(&doc.atlas);
-                            let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
-                            let sheet_str = sheet.to_string_lossy().into_owned();
-
-                            let atlas_obj = match self.atlas_cache.entry(sidecar.clone()) {
-                                std::collections::hash_map::Entry::Occupied(e) => {
-                                    Some(&*e.into_mut())
-                                }
-                                std::collections::hash_map::Entry::Vacant(e) => {
-                                    match pite_render::atlas::load_atlas(&sidecar) {
-                                        Ok(a) => Some(&*e.insert(a)),
-                                        Err(err) => {
-                                            tracing::error!(
-                                                node = %id,
-                                                "cannot load atlas {}: {err:#}",
-                                                sidecar.display()
-                                            );
-                                            None
-                                        }
-                                    }
-                                }
-                            };
-
-                            let dirty_chunks = self.host.take_dirty_tile_chunks(&id);
-                            if let (Some(b), Some(dirty)) =
-                                (self.tilemap_cache.get_mut(&id), dirty_chunks)
-                            {
-                                if b.atlas_path == doc.atlas
-                                    && b.tile_size == doc.tile_size
-                                    && b.layers.len() == doc.layers.len()
-                                {
-                                    for (layer_idx, chunk_col, chunk_row) in dirty {
-                                        b.rebake_chunk(
-                                            &doc, layer_idx, chunk_col, chunk_row, atlas_obj,
-                                        );
-                                    }
-                                    b.version = current_version;
-                                } else {
-                                    let baked = BakedTileMap::bake(
-                                        &doc,
-                                        sheet_str,
-                                        current_version,
-                                        atlas_obj,
-                                    );
-                                    self.tilemap_cache.insert(id.clone(), baked);
-                                }
-                            } else {
-                                let baked =
-                                    BakedTileMap::bake(&doc, sheet_str, current_version, atlas_obj);
-                                self.tilemap_cache.insert(id.clone(), baked);
-                            }
-                        } else {
-                            self.tilemap_cache.remove(&id);
-                        }
-                    }
-
-                    if let Some(baked) = self.tilemap_cache.get(&id) {
-                        if baked.tile_size[0] == 0 || baked.tile_size[1] == 0 {
-                            continue;
-                        }
-                        let tile_w = baked.tile_size[0] as f64;
-                        let tile_h = baked.tile_size[1] as f64;
-                        let chunk_w = tile_w * CHUNK_SIZE as f64;
-                        let chunk_h = tile_h * CHUNK_SIZE as f64;
-                        let zoom = self.effective_zoom();
-                        let half_w = (self.viewport.0 as f64 / 2.0) / zoom;
-                        let half_h = (self.viewport.1 as f64 / 2.0) / zoom;
-                        let min_x = cam.0 - half_w;
-                        let max_x = cam.0 + half_w;
-                        let min_y = cam.1 - half_h;
-                        let max_y = cam.1 + half_h;
-
-                        let min_chunk_col = ((min_x - pos.0) / chunk_w).floor() as i32 - 1;
-                        let max_chunk_col = ((max_x - pos.0) / chunk_w).ceil() as i32 + 1;
-                        let min_chunk_row = ((min_y - pos.1) / chunk_h).floor() as i32 - 1;
-                        let max_chunk_row = ((max_y - pos.1) / chunk_h).ceil() as i32 + 1;
-
-                        let view_chunk_count = (max_chunk_col - min_chunk_col + 1).max(0) as usize
-                            * (max_chunk_row - min_chunk_row + 1).max(0) as usize;
-
-                        for (layer_idx, layer) in baked.layers.iter().enumerate() {
-                            if !layer.visible {
-                                continue;
-                            }
-                            let layer_z = z_index + layer_idx as i32;
-
-                            if view_chunk_count < layer.chunks.len() {
-                                for chunk_row in min_chunk_row..=max_chunk_row {
-                                    for chunk_col in min_chunk_col..=max_chunk_col {
-                                        if let Some(chunk) =
-                                            layer.chunks.get(&(chunk_col, chunk_row))
-                                        {
-                                            for tile in &chunk.tiles {
-                                                r.draw_sprite_uv(
-                                                    &baked.sheet_str,
-                                                    tile.uv,
-                                                    (tile_w as f32, tile_h as f32),
-                                                    (pos.0 + tile.local_x, pos.1 + tile.local_y),
-                                                    0.0,
-                                                    layer_z,
-                                                )?;
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                for (&(chunk_col, chunk_row), chunk) in &layer.chunks {
-                                    if chunk_col >= min_chunk_col
-                                        && chunk_col <= max_chunk_col
-                                        && chunk_row >= min_chunk_row
-                                        && chunk_row <= max_chunk_row
-                                    {
-                                        for tile in &chunk.tiles {
-                                            r.draw_sprite_uv(
-                                                &baked.sheet_str,
-                                                tile.uv,
-                                                (tile_w as f32, tile_h as f32),
-                                                (pos.0 + tile.local_x, pos.1 + tile.local_y),
-                                                0.0,
-                                                layer_z,
-                                            )?;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+            }
+            NodeDraw::Text {
+                text,
+                size,
+                font,
+                color,
+                pos,
+                extent: (w, h),
+                z_index,
+            } => {
+                let resolved = font
+                    .as_deref()
+                    .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
+                let center = (pos.0 + w * 0.5, pos.1 + h * 0.5);
+                r.draw_text_font(&text, center, size, color, resolved.as_deref(), z_index)?;
+            }
+            NodeDraw::PushClip(rect) => r.push_clip_rect(rect),
+            NodeDraw::PopClip => r.pop_clip_rect(),
+            NodeDraw::Button {
+                text,
+                size,
+                font,
+                color,
+                pos,
+                extent: (w, h),
+                z_index,
+            } => {
+                let center = (pos.0 + w * 0.5, pos.1 + h * 0.5);
+                r.draw_rect_layered(center, (w, h), color, z_index)?;
+                if !text.is_empty() {
+                    let resolved = font
+                        .as_deref()
+                        .map(|f| self.resolve_path(f).to_string_lossy().into_owned());
+                    r.draw_text_font(
+                        &text,
+                        center,
+                        size,
+                        [255, 255, 255, 255],
+                        resolved.as_deref(),
+                        z_index,
+                    )?;
                 }
             }
+            NodeDraw::TileMap { id, pos, z_index } => {
+                self.draw_tilemap(r, &id, pos, z_index, cam)?;
+            }
         }
+        Ok(())
+    }
+
+    fn draw_custom_scripts(
+        &mut self,
+        r: &mut dyn Renderer2D,
+        schemas: &SchemaRegistry,
+    ) -> Result<()> {
         let draw_targets: Vec<(usize, (f64, f64), i32)> = self.host.with_tree(|tree| {
             self.instances
                 .iter()
@@ -611,27 +476,21 @@ impl GameSession {
                     size,
                     color,
                     z_index,
-                } => {
-                    r.draw_rect_layered(pos, size, color, z_index)?;
-                }
+                } => r.draw_rect_layered(pos, size, color, z_index)?,
                 pite_script::DrawCommand::Line {
                     from,
                     to,
                     color,
                     thickness,
                     z_index,
-                } => {
-                    r.draw_line_layered(from, to, color, thickness, z_index)?;
-                }
+                } => r.draw_line_layered(from, to, color, thickness, z_index)?,
                 pite_script::DrawCommand::Text {
                     text,
                     pos,
                     size,
                     color,
                     z_index,
-                } => {
-                    r.draw_text_layered(&text, pos, size, color, z_index)?;
-                }
+                } => r.draw_text_layered(&text, pos, size, color, z_index)?,
                 pite_script::DrawCommand::Sprite {
                     texture,
                     pos,
@@ -649,7 +508,6 @@ impl GameSession {
                 }
             }
         }
-
         Ok(())
     }
 }

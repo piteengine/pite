@@ -9,6 +9,8 @@ pub use super::assets_fs::{
     AssetDndPayload, AssetModal, NewFileKind,
 };
 mod browser;
+mod browser_file;
+mod modal_actions;
 mod modals;
 
 use super::{EditorApp, Tab};
