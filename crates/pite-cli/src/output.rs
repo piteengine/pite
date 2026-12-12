@@ -17,7 +17,6 @@ use crate::ui::Ui;
 /// version changes when that command's data changes.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Machine-readable envelope printed by `main` when `--json` is set.
 #[derive(Debug, Serialize)]
 pub struct Envelope {
     pub schema_version: u32,
@@ -29,7 +28,6 @@ pub struct Envelope {
     pub error: Option<ErrorPayload>,
 }
 
-/// A failed command: the top-level message plus its `anyhow` causes.
 #[derive(Debug, Serialize)]
 pub struct ErrorPayload {
     pub message: String,
@@ -49,17 +47,14 @@ impl ErrorPayload {
     }
 }
 
-/// What a command hands back to `main`.
 #[derive(Debug)]
 pub struct Outcome {
-    /// Process exit status: 0 for success, 1 for a failed check/verification.
+    /// `0` for success, `1` for a failed check or verification.
     pub exit: u8,
-    /// Serializable payload for `--json`; `None` for commands without data.
     pub data: Option<Value>,
 }
 
 impl Outcome {
-    /// A successful command with a serializable payload.
     pub fn completed<T: Serialize>(data: T) -> Result<Self> {
         Ok(Self {
             exit: 0,
@@ -67,7 +62,6 @@ impl Outcome {
         })
     }
 
-    /// A command that finished but reports failure (e.g. strict check).
     pub fn failed<T: Serialize>(data: T) -> Result<Self> {
         Ok(Self {
             exit: 1,
@@ -75,7 +69,6 @@ impl Outcome {
         })
     }
 
-    /// A successful command with nothing to report in JSON.
     pub fn silent() -> Self {
         Self {
             exit: 0,
@@ -84,7 +77,6 @@ impl Outcome {
     }
 }
 
-/// Build the JSON envelope for a completed command.
 pub fn envelope(command: &str, outcome: &Outcome) -> Result<String> {
     let envelope = Envelope {
         schema_version: SCHEMA_VERSION,
@@ -96,7 +88,6 @@ pub fn envelope(command: &str, outcome: &Outcome) -> Result<String> {
     Ok(serde_json::to_string_pretty(&envelope)?)
 }
 
-/// Build the JSON envelope for a command that returned an error.
 pub fn error_envelope(command: &str, error: &anyhow::Error) -> Result<String> {
     let envelope = Envelope {
         schema_version: SCHEMA_VERSION,
@@ -108,7 +99,6 @@ pub fn error_envelope(command: &str, error: &anyhow::Error) -> Result<String> {
     Ok(serde_json::to_string_pretty(&envelope)?)
 }
 
-/// Build the JSON envelope for a usage problem that never reaches a command.
 pub fn usage_error_envelope(command: &str, message: &str) -> String {
     let envelope = Envelope {
         schema_version: SCHEMA_VERSION,
@@ -123,7 +113,6 @@ pub fn usage_error_envelope(command: &str, message: &str) -> String {
     serde_json::to_string_pretty(&envelope).unwrap_or_else(|_| "{}".to_string())
 }
 
-/// Human error rendering: colored label plus any `anyhow` causes.
 pub fn print_error(ui: &mut Ui, error: &anyhow::Error) {
     ui.error(error.to_string());
     for cause in error.chain().skip(1) {

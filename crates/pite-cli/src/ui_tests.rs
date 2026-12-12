@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for CLI terminal UI styling, tables, and snapshot rendering.
+
 use super::*;
 use crate::diagnostics::{Finding, Kind, Location, Severity};
 

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for diagnostic finding construction, spans, and JSON rendering.
+
 use pite_assets::{AssetError, SpriteSourceError};
 use pite_project::ManifestIssue;
 

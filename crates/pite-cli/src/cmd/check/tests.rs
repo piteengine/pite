@@ -554,7 +554,6 @@ fn check_warns_on_missing_and_stale_assets_manifest() {
         check_data.diagnostics
     );
 
-    // Now run with reimport_assets: true -> generates assets.pite.toml
     let mut ui2 = crate::ui::Ui::silent();
     let outcome2 = super::run(&mut ui2, Some(root.to_str().unwrap()), true, false).unwrap();
     let check_data2: super::report::CheckData =
@@ -569,7 +568,6 @@ fn check_warns_on_missing_and_stale_assets_manifest() {
     );
     assert!(root.join("assets.pite.toml").is_file());
 
-    // Modify asset content without reimporting -> stale
     let mut modified_png = png_bytes.to_vec();
     modified_png.extend_from_slice(b"extra bytes");
     std::fs::write(root.join("assets").join("hero.png"), &modified_png).unwrap();

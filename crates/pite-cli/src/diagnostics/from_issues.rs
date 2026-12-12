@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Adapts lower-crate manifest, asset, and atlas issues into structured CLI findings.
+
 use std::path::Path;
 
 use pite_assets::{AssetError, AtlasIssue, SpriteSourceError};

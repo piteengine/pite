@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Constructs project-level and asset-level diagnostic findings for `pite check`.
+
 use std::path::Path;
 
 use crate::text::Spans;
@@ -6,8 +8,6 @@ use crate::text::Spans;
 use super::{Finding, Kind, Location};
 
 impl Finding {
-    // ---- Project-level -------------------------------------------------
-
     pub fn animation_library_issue(
         file: impl Into<String>,
         message: impl Into<String>,
@@ -242,6 +242,4 @@ impl Finding {
                 .plain(" to automatically migrate to `.ptatlas`."),
         )
     }
-
-    // ---- Scene walk ----------------------------------------------------
 }

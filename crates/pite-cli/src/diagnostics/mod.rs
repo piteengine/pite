@@ -24,7 +24,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::text::Spans;
 
-/// How serious a finding is.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -32,7 +31,6 @@ pub enum Severity {
     Warning,
 }
 
-/// The project domain a finding belongs to.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
@@ -47,7 +45,6 @@ pub enum Kind {
     Reimport,
 }
 
-/// Where a finding points, when it points anywhere.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Location {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -82,7 +79,6 @@ impl Location {
     }
 }
 
-/// One check result: what went wrong, why it matters, and how to fix it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Finding {
     pub severity: Severity,

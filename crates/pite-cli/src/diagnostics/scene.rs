@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Constructs scene, node, and script diagnostic findings for `pite check`.
+
 use crate::text::Spans;
 
 use super::{Finding, Kind, Location};
@@ -325,6 +327,4 @@ impl Finding {
                 .plain("), or bring the field up to the current scene format."),
         )
     }
-
-    // ---- Structured lower-crate constructors ---------------------------
 }
