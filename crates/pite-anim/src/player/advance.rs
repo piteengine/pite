@@ -9,12 +9,13 @@ use crate::{
 };
 
 use super::{AnimationPlayerState, BlendState, MethodCall, PropUpdate, StepOutput, TimeSegment};
+
 impl AnimationPlayerState {
-    /// no valid clip to fade from.
     /// Configures the crossfade blend for a new `play` call.
     ///
     /// A negative `custom_blend` uses `default_blend_time`. Blending is skipped
     /// (and any active blend cleared) when the duration is zero or there is
+    /// no valid clip to fade from.
     pub(super) fn setup_blend(&mut self, lib: &AnimationLibrary, custom_blend: f64) {
         let blend_time = if custom_blend < 0.0 {
             self.default_blend_time
@@ -42,45 +43,35 @@ impl AnimationPlayerState {
     /// whether a non-looping clip reached its end.
     pub(super) fn advance_inner(
         &mut self,
-        clip: &AnimationClip,
+        loop_mode: LoopMode,
         len: f64,
         delta: f64,
         include_from: bool,
     ) -> (Vec<TimeSegment>, bool) {
+        let marker_if = |time: f64| {
+            if include_from {
+                vec![TimeSegment::marker(time)]
+            } else {
+                Vec::new()
+            }
+        };
+
         // Zero-length clip: only a boundary marker can be emitted.
         if len == 0.0 {
             self.time = 0.0;
-            let segments = if include_from {
-                vec![TimeSegment {
-                    from: 0.0,
-                    to: 0.0,
-                    include_from: true,
-                }]
-            } else {
-                Vec::new()
-            };
-            let finished = clip.loop_mode == LoopMode::None;
+            let finished = loop_mode == LoopMode::None;
             if finished {
                 self.playing = false;
             }
-            return (segments, finished);
+            return (marker_if(0.0), finished);
         }
 
         let remaining = delta * self.speed_scale * self.custom_speed * self.ping_pong_dir;
         if remaining == 0.0 {
-            let segments = if include_from {
-                vec![TimeSegment {
-                    from: self.time,
-                    to: self.time,
-                    include_from: true,
-                }]
-            } else {
-                Vec::new()
-            };
-            return (segments, false);
+            return (marker_if(self.time), false);
         }
 
-        match clip.loop_mode {
+        match loop_mode {
             LoopMode::None => self.advance_none(remaining, len, include_from),
             LoopMode::Loop => (self.advance_loop(remaining, len, include_from), false),
             LoopMode::PingPong => (self.advance_ping_pong(remaining, len, include_from), false),
@@ -155,11 +146,7 @@ impl AnimationPlayerState {
 
                 // Landing exactly on the wrap point still emits a zero-length marker.
                 if remaining == 0.0 {
-                    segments.push(TimeSegment {
-                        from: self.time,
-                        to: self.time,
-                        include_from: true,
-                    });
+                    segments.push(TimeSegment::marker(self.time));
                 }
             }
         }
@@ -295,13 +282,21 @@ pub(super) fn eval_clip_props(
     updates
 }
 
-/// Builds a [`MethodCall`] from the track's node and a keyframe.
-fn method_call_from(node: &str, kf: &MethodKeyframe) -> MethodCall {
-    MethodCall {
-        node: node.to_string(),
-        method: kf.method.clone(),
-        args: kf.args.clone(),
-    }
+/// Appends matching method calls from `iter` for segment `seg`.
+fn push_method_calls<'a>(
+    out: &mut Vec<MethodCall>,
+    node: &str,
+    seg: TimeSegment,
+    iter: impl Iterator<Item = &'a MethodKeyframe>,
+) {
+    out.extend(
+        iter.filter(|kf| seg.contains(kf.time))
+            .map(|kf| MethodCall {
+                node: node.to_string(),
+                method: kf.method.clone(),
+                args: kf.args.clone(),
+            }),
+    );
 }
 
 /// Collects all method keyframes crossed by `seg`, in traversal order.
@@ -315,46 +310,14 @@ pub(super) fn collect_method_calls(
     out: &mut Vec<MethodCall>,
 ) {
     let forward = seg.from <= seg.to;
-
     for track in &clip.tracks {
         let Track::Method { node, keyframes } = track else {
             continue;
         };
-
-        // `include_from` controls whether the segment start is inclusive.
-        let in_range = |kf: &MethodKeyframe| -> bool {
-            if forward {
-                let start_ok = if seg.include_from {
-                    kf.time >= seg.from
-                } else {
-                    kf.time > seg.from
-                };
-                start_ok && kf.time <= seg.to
-            } else {
-                let start_ok = if seg.include_from {
-                    kf.time <= seg.from
-                } else {
-                    kf.time < seg.from
-                };
-                start_ok && kf.time >= seg.to
-            }
-        };
-
         if forward {
-            out.extend(
-                keyframes
-                    .iter()
-                    .filter(|kf| in_range(kf))
-                    .map(|kf| method_call_from(node, kf)),
-            );
+            push_method_calls(out, node, seg, keyframes.iter());
         } else {
-            out.extend(
-                keyframes
-                    .iter()
-                    .rev()
-                    .filter(|kf| in_range(kf))
-                    .map(|kf| method_call_from(node, kf)),
-            );
+            push_method_calls(out, node, seg, keyframes.iter().rev());
         }
     }
 }

@@ -184,9 +184,9 @@ fn solve_bezier_y_at_t(
         let mut hi = 1.0_f64;
         for _ in 0..48 {
             let mid = 0.5 * (lo + hi);
+            u = mid;
             let x_mid = x_at(mid);
             if (x_mid - target_t).abs() <= X_TOL || (hi - lo) < 1e-9 {
-                u = mid;
                 break;
             }
             if x_mid < target_t {
@@ -194,7 +194,6 @@ fn solve_bezier_y_at_t(
             } else {
                 hi = mid;
             }
-            u = 0.5 * (lo + hi);
         }
     }
 

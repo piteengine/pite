@@ -56,6 +56,34 @@ pub(super) struct TimeSegment {
     include_from: bool,
 }
 
+impl TimeSegment {
+    pub(super) fn marker(time: f64) -> Self {
+        Self {
+            from: time,
+            to: time,
+            include_from: true,
+        }
+    }
+
+    pub(super) fn contains(self, time: f64) -> bool {
+        if self.from <= self.to {
+            let after_start = if self.include_from {
+                time >= self.from
+            } else {
+                time > self.from
+            };
+            after_start && time <= self.to
+        } else {
+            let before_start = if self.include_from {
+                time <= self.from
+            } else {
+                time < self.from
+            };
+            before_start && time >= self.to
+        }
+    }
+}
+
 /// Pure-Rust playback state machine for an [`AnimationLibrary`].
 #[derive(Clone, Debug)]
 pub struct AnimationPlayerState {
@@ -219,7 +247,7 @@ impl AnimationPlayerState {
         if !delta.is_finite() {
             return StepOutput::default();
         }
-        let Some(clip) = lib.clips.get(&self.current_animation).cloned() else {
+        let Some(clip) = lib.clips.get(&self.current_animation) else {
             return StepOutput::default();
         };
 
@@ -227,11 +255,12 @@ impl AnimationPlayerState {
         self.just_started = false;
 
         let len = clip.duration.max(0.0);
-        let (segments, finished_none) = self.advance_inner(&clip, len, delta, include_from);
+        let (segments, finished_none) =
+            self.advance_inner(clip.loop_mode, len, delta, include_from);
 
         let mut output = StepOutput::default();
         for seg in &segments {
-            collect_method_calls(&clip, *seg, &mut output.method_calls);
+            collect_method_calls(clip, *seg, &mut output.method_calls);
         }
 
         // Discrete tracks only update on frame boundaries that were actually crossed.
@@ -242,7 +271,7 @@ impl AnimationPlayerState {
                 Some(seg.from)
             }
         });
-        output.prop_updates = eval_clip_props(&clip, self.time, discrete_prev);
+        output.prop_updates = eval_clip_props(clip, self.time, discrete_prev);
 
         self.apply_blend(lib, delta, &mut output);
 

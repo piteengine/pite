@@ -64,6 +64,61 @@ enum RawTrack {
     },
 }
 
+impl RawTrack {
+    fn into_track(self) -> Track {
+        let mut track = match self {
+            Self::Property {
+                node,
+                property,
+                interpolation,
+                update_mode,
+                keyframes,
+            } => Track::Property {
+                target: TrackTarget::parse(node, &property),
+                interpolation,
+                update_mode,
+                keyframes,
+            },
+            Self::Bezier {
+                node,
+                property,
+                keyframes,
+            } => Track::Bezier {
+                target: TrackTarget::parse(node, &property),
+                keyframes,
+            },
+            Self::Method { node, keyframes } => Track::Method { node, keyframes },
+        };
+        sort_track_keyframes(&mut track);
+        track
+    }
+
+    fn from_track(track: &Track) -> Self {
+        let mut sorted = track.clone();
+        sort_track_keyframes(&mut sorted);
+        match sorted {
+            Track::Property {
+                target,
+                interpolation,
+                update_mode,
+                keyframes,
+            } => Self::Property {
+                property: target.property_path(),
+                node: target.node,
+                interpolation,
+                update_mode,
+                keyframes,
+            },
+            Track::Bezier { target, keyframes } => Self::Bezier {
+                property: target.property_path(),
+                node: target.node,
+                keyframes,
+            },
+            Track::Method { node, keyframes } => Self::Method { node, keyframes },
+        }
+    }
+}
+
 /// Loads an [`AnimationLibrary`] from a `.ptanim` TOML string, sorting keyframes by time.
 pub fn load_library(toml_str: &str) -> Result<AnimationLibrary, AnimFormatError> {
     let raw: RawLibrary = toml::from_str(toml_str)?;
@@ -72,49 +127,23 @@ pub fn load_library(toml_str: &str) -> Result<AnimationLibrary, AnimFormatError>
             raw.format_version,
         ));
     }
-    let mut clips = BTreeMap::new();
-    for (name, raw_clip) in raw.clips {
-        let tracks = raw_clip
-            .tracks
-            .into_iter()
-            .map(|rt| {
-                let mut track = match rt {
-                    RawTrack::Property {
-                        node,
-                        property,
-                        interpolation,
-                        update_mode,
-                        keyframes,
-                    } => Track::Property {
-                        target: TrackTarget::parse(node, &property),
-                        interpolation,
-                        update_mode,
-                        keyframes,
-                    },
-                    RawTrack::Bezier {
-                        node,
-                        property,
-                        keyframes,
-                    } => Track::Bezier {
-                        target: TrackTarget::parse(node, &property),
-                        keyframes,
-                    },
-                    RawTrack::Method { node, keyframes } => Track::Method { node, keyframes },
-                };
-                sort_track_keyframes(&mut track);
-                track
-            })
-            .collect();
-        clips.insert(
-            name,
-            AnimationClip {
+    let clips = raw
+        .clips
+        .into_iter()
+        .map(|(name, raw_clip)| {
+            let clip = AnimationClip {
                 duration: raw_clip.length,
                 loop_mode: raw_clip.loop_mode,
                 fps: raw_clip.fps,
-                tracks,
-            },
-        );
-    }
+                tracks: raw_clip
+                    .tracks
+                    .into_iter()
+                    .map(RawTrack::into_track)
+                    .collect(),
+            };
+            (name, clip)
+        })
+        .collect();
     Ok(AnimationLibrary {
         format_version: raw.format_version,
         clips,
@@ -123,46 +152,19 @@ pub fn load_library(toml_str: &str) -> Result<AnimationLibrary, AnimFormatError>
 
 /// Serializes an [`AnimationLibrary`] to a deterministic `.ptanim` TOML string.
 pub fn save_library(lib: &AnimationLibrary) -> Result<String, AnimFormatError> {
-    let mut clips = BTreeMap::new();
-    for (name, clip) in &lib.clips {
-        let tracks = clip
-            .tracks
-            .iter()
-            .map(|t| {
-                let mut sorted = t.clone();
-                sort_track_keyframes(&mut sorted);
-                match sorted {
-                    Track::Property {
-                        target,
-                        interpolation,
-                        update_mode,
-                        keyframes,
-                    } => RawTrack::Property {
-                        node: target.node.clone(),
-                        property: target.property_path(),
-                        interpolation,
-                        update_mode,
-                        keyframes,
-                    },
-                    Track::Bezier { target, keyframes } => RawTrack::Bezier {
-                        node: target.node.clone(),
-                        property: target.property_path(),
-                        keyframes,
-                    },
-                    Track::Method { node, keyframes } => RawTrack::Method { node, keyframes },
-                }
-            })
-            .collect();
-        clips.insert(
-            name.clone(),
-            RawClip {
+    let clips = lib
+        .clips
+        .iter()
+        .map(|(name, clip)| {
+            let raw_clip = RawClip {
                 length: clip.duration,
                 loop_mode: clip.loop_mode,
                 fps: clip.fps,
-                tracks,
-            },
-        );
-    }
+                tracks: clip.tracks.iter().map(RawTrack::from_track).collect(),
+            };
+            (name.clone(), raw_clip)
+        })
+        .collect();
     let raw = RawLibrary {
         format_version: lib.format_version,
         clips,
