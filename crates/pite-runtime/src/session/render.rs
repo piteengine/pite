@@ -437,10 +437,7 @@ impl GameSession {
                     if matches!(node.props.get("visible"), Some(PropValue::Bool(false))) {
                         return None;
                     }
-                    let origin = if schemas
-                        .inheritance_chain(&node.type_name)
-                        .contains(&"Node2D")
-                    {
+                    let origin = if schemas.is_subtype_of(&node.type_name, "Node2D") {
                         global_position(tree, &node.id)
                     } else {
                         (0.0, 0.0)

@@ -284,6 +284,41 @@ impl SchemaRegistry {
         self.schemas.iter()
     }
 
+    /// Walks the inheritance chain of `type_name` from leaf to root, returning the first match.
+    fn find_in_chain<'a, T>(
+        &'a self,
+        type_name: &'a str,
+        mut visit: impl FnMut(&'a str) -> Option<T>,
+    ) -> Option<T> {
+        let mut current = Some(type_name);
+        // Bounding by `schemas.len() + 1` prevents infinite loops without allocating a visited set.
+        for _ in 0..=self.schemas.len() {
+            let curr = current?;
+            if let Some(found) = visit(curr) {
+                return Some(found);
+            }
+            current = match self.get(curr) {
+                Some(schema) => schema.inherits.as_deref(),
+                None if curr != "Node" => Some("Node"),
+                None => None,
+            };
+        }
+        None
+    }
+
+    /// Returns `true` if `type_name` is `base` or inherits from `base`.
+    pub fn is_subtype_of(&self, type_name: &str, base: &str) -> bool {
+        self.find_in_chain(type_name, |curr| (curr == base).then_some(()))
+            .is_some()
+    }
+
+    /// Looks up the schema definition of property `key` on `type_name`, walking inherited types.
+    pub fn find_prop(&self, type_name: &str, key: &str) -> Option<&PropDef> {
+        self.find_in_chain(type_name, |curr| {
+            self.type_props(curr).iter().find(|p| p.key == key)
+        })
+    }
+
     /// Computes the inheritance chain for `type_name` from leaf to root.
     ///
     /// Unknown types fall through to `Node` (matching [`crate::inheritance_chain`]).
@@ -530,5 +565,26 @@ mod tests {
             .register(dialogue_schema("LoopNode", "LoopNode", "dialogue"))
             .unwrap_err();
         assert!(matches!(self_cycle, SchemaError::InheritanceCycle { .. }));
+    }
+
+    #[test]
+    fn is_subtype_of_and_find_prop_match_inheritance_and_shadowing() {
+        let mut reg = SchemaRegistry::new();
+        reg.register(dialogue_schema("DialogueBox", "Button", "dialogue"))
+            .unwrap();
+
+        assert!(reg.is_subtype_of("DialogueBox", "DialogueBox"));
+        assert!(reg.is_subtype_of("DialogueBox", "Button"));
+        assert!(reg.is_subtype_of("DialogueBox", "Control"));
+        assert!(reg.is_subtype_of("DialogueBox", "Node"));
+        assert!(!reg.is_subtype_of("DialogueBox", "Sprite2D"));
+        assert!(reg.is_subtype_of("UnknownCustom", "Node"));
+        assert!(!reg.is_subtype_of("UnknownCustom", "Node2D"));
+
+        // Leaf `color` shadows Button's `color`; `position` is inherited from Node2D.
+        let color = reg.find_prop("DialogueBox", "color").unwrap();
+        assert_eq!(color.default_value, PropValue::Color(200, 220, 255, 255));
+        assert!(reg.find_prop("DialogueBox", "position").is_some());
+        assert!(reg.find_prop("DialogueBox", "no_such_prop").is_none());
     }
 }

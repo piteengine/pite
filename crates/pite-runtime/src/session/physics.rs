@@ -18,9 +18,7 @@ pub(crate) fn prop_num_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> f
         return *n as f32;
     }
     schemas
-        .all_props(&node.type_name)
-        .into_iter()
-        .find(|p| p.key == key)
+        .find_prop(&node.type_name, key)
         .and_then(|p| match p.default_value {
             PropValue::Num(n) => Some(n as f32),
             PropValue::Int(n) => Some(n as f32),
@@ -37,9 +35,7 @@ pub(crate) fn prop_int_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> i
         return *n as i64;
     }
     schemas
-        .all_props(&node.type_name)
-        .into_iter()
-        .find(|p| p.key == key)
+        .find_prop(&node.type_name, key)
         .and_then(|p| match p.default_value {
             PropValue::Int(n) => Some(n),
             _ => None,
@@ -52,9 +48,7 @@ pub(crate) fn prop_bool_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> 
         return *b;
     }
     schemas
-        .all_props(&node.type_name)
-        .into_iter()
-        .find(|p| p.key == key)
+        .find_prop(&node.type_name, key)
         .map(|p| matches!(p.default_value, PropValue::Bool(true)))
         .unwrap_or(false)
 }

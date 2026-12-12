@@ -181,11 +181,7 @@ impl EditorApp {
                 .parent
                 .as_ref()
                 .and_then(|pid| t.get(pid))
-                .is_some_and(|p| {
-                    schemas
-                        .inheritance_chain(&p.type_name)
-                        .contains(&"Container")
-                });
+                .is_some_and(|p| schemas.is_subtype_of(&p.type_name, "Container"));
             let atlas_frame = if size_prop.is_none()
                 && (n.type_name == "Sprite2D" || n.type_name == "AnimatedSprite2D")
             {

@@ -18,11 +18,8 @@ impl ScriptHost {
         if let Some(val) = existing {
             return Some(val);
         }
-        let schemas = self.schema_registry();
-        schemas
-            .all_props(&type_name)
-            .into_iter()
-            .find(|p| p.key == key)
+        self.schema_registry()
+            .find_prop(&type_name, key)
             .map(|p| p.default_value.clone())
     }
 
@@ -76,9 +73,7 @@ impl ScriptHost {
             Ok(None) => T::default(),
             Err(type_name) => self
                 .schema_registry()
-                .all_props(&type_name)
-                .into_iter()
-                .find(|p| p.key == key)
+                .find_prop(&type_name, key)
                 .and_then(|p| extract(&p.default_value))
                 .unwrap_or_default(),
         }
@@ -166,10 +161,7 @@ impl ScriptHost {
     /// `type_name`. A prop that is schema-backed has its own typed accessor
     /// and must not go through the custom-prop API.
     fn is_schema_prop(&self, type_name: &str, key: &str) -> bool {
-        self.schema_registry()
-            .all_props(type_name)
-            .iter()
-            .any(|p| p.key == key)
+        self.schema_registry().find_prop(type_name, key).is_some()
     }
 
     /// Read a custom (non-schema) prop. `Ok(None)` when unset.

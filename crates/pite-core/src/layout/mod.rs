@@ -82,9 +82,7 @@ pub(super) fn prop_num(
         return *n as f64;
     }
     schemas
-        .all_props(&node.type_name)
-        .into_iter()
-        .find(|p| p.key == key)
+        .find_prop(&node.type_name, key)
         .and_then(|p| match p.default_value {
             PropValue::Num(n) => Some(n),
             PropValue::Int(n) => Some(n as f64),
@@ -110,9 +108,7 @@ pub(super) fn prop_int(
         return *n as i64;
     }
     schemas
-        .all_props(&node.type_name)
-        .into_iter()
-        .find(|p| p.key == key)
+        .find_prop(&node.type_name, key)
         .and_then(|p| match p.default_value {
             PropValue::Int(n) => Some(n),
             _ => None,
@@ -128,9 +124,7 @@ pub(super) fn prop_bool(tree: &NodeTree, schemas: &SchemaRegistry, id: &NodeId, 
         return *b;
     }
     schemas
-        .all_props(&node.type_name)
-        .into_iter()
-        .find(|p| p.key == key)
+        .find_prop(&node.type_name, key)
         .map(|p| matches!(p.default_value, PropValue::Bool(true)))
         .unwrap_or(false)
 }
@@ -165,9 +159,7 @@ pub(super) fn prop_vec2(
         return (*x, *y);
     }
     schemas
-        .all_props(&node.type_name)
-        .into_iter()
-        .find(|p| p.key == key)
+        .find_prop(&node.type_name, key)
         .and_then(|p| match p.default_value {
             PropValue::Vec2(x, y) => Some((x, y)),
             _ => None,
@@ -176,11 +168,11 @@ pub(super) fn prop_vec2(
 }
 
 pub(super) fn is_control(schemas: &SchemaRegistry, type_name: &str) -> bool {
-    schemas.inheritance_chain(type_name).contains(&"Control")
+    schemas.is_subtype_of(type_name, "Control")
 }
 
 pub(super) fn is_container(schemas: &SchemaRegistry, type_name: &str) -> bool {
-    schemas.inheritance_chain(type_name).contains(&"Container")
+    schemas.is_subtype_of(type_name, "Container")
 }
 
 pub(super) fn control_children(
