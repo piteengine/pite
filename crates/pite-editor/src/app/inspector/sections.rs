@@ -243,11 +243,7 @@ impl EditorApp {
                 if let Some(script) = &node.script {
                     let path_text = script.path.strip_prefix("res://").unwrap_or(&script.path);
                     let max_chars = ((full_w / 7.5) as usize).max(16);
-                    let display_text = if path_text.len() > max_chars {
-                        format!("…{}", &path_text[path_text.len() - (max_chars - 1)..])
-                    } else {
-                        path_text.to_string()
-                    };
+                    let display_text = truncate_left_chars(path_text, max_chars);
                     ui.painter().text(
                         btn_rect.center(),
                         egui::Align2::CENTER_CENTER,
@@ -299,5 +295,33 @@ impl EditorApp {
                     }
                 }
             });
+    }
+}
+
+fn truncate_left_chars(text: &str, max_chars: usize) -> String {
+    let char_count = text.chars().count();
+    if char_count <= max_chars {
+        return text.to_string();
+    }
+    let keep = max_chars.saturating_sub(1);
+    let tail: String = text.chars().skip(char_count - keep).collect();
+    format!("…{tail}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::truncate_left_chars;
+
+    #[test]
+    fn truncate_left_chars_handles_multibyte_utf8() {
+        assert_eq!(truncate_left_chars("short.py", 16), "short.py");
+        assert_eq!(
+            truncate_left_chars("scripts/プレイヤー_キャラクター_controller.py", 16),
+            "…ー_controller.py"
+        );
+        assert_eq!(
+            truncate_left_chars("日本語の長いスクリプト名.py", 6),
+            "…ト名.py"
+        );
     }
 }
