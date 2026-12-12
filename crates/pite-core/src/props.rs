@@ -90,6 +90,48 @@ pub enum PropValue {
 }
 
 impl PropValue {
+    /// Returns the value as a string slice if this is [`PropValue::Str`].
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            PropValue::Str(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Returns the value as `f64`, coercing [`PropValue::Int`] to `f64`.
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            PropValue::Num(n) => Some(*n),
+            PropValue::Int(i) => Some(*i as f64),
+            _ => None,
+        }
+    }
+
+    /// Returns the value as `i64`, truncating [`PropValue::Num`] to `i64`.
+    pub fn as_i64(&self) -> Option<i64> {
+        match self {
+            PropValue::Int(i) => Some(*i),
+            PropValue::Num(n) => Some(*n as i64),
+            _ => None,
+        }
+    }
+
+    /// Returns the value as `bool` if this is [`PropValue::Bool`].
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            PropValue::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
+    /// Returns the value as `(x, y)` if this is [`PropValue::Vec2`].
+    pub fn as_vec2(&self) -> Option<(f64, f64)> {
+        match self {
+            PropValue::Vec2(x, y) => Some((*x, *y)),
+            _ => None,
+        }
+    }
+
     /// Returns the value as [`Color`] if this is a [`PropValue::Color`] variant.
     pub fn as_color(&self) -> Option<Color> {
         match self {
@@ -214,6 +256,36 @@ impl Props {
     /// Retrieves a reference to a property value by key.
     pub fn get(&self, key: &str) -> Option<&PropValue> {
         self.0.get(key)
+    }
+
+    /// Retrieves a string property value by key.
+    pub fn get_str(&self, key: &str) -> Option<&str> {
+        self.get(key).and_then(PropValue::as_str)
+    }
+
+    /// Retrieves a numeric property value as `f64` (coercing `Int` to `f64`).
+    pub fn get_f64(&self, key: &str) -> Option<f64> {
+        self.get(key).and_then(PropValue::as_f64)
+    }
+
+    /// Retrieves an integer property value as `i64` (truncating `Num` to `i64`).
+    pub fn get_i64(&self, key: &str) -> Option<i64> {
+        self.get(key).and_then(PropValue::as_i64)
+    }
+
+    /// Retrieves a boolean property value by key.
+    pub fn get_bool(&self, key: &str) -> Option<bool> {
+        self.get(key).and_then(PropValue::as_bool)
+    }
+
+    /// Retrieves a 2D vector property value by key.
+    pub fn get_vec2(&self, key: &str) -> Option<(f64, f64)> {
+        self.get(key).and_then(PropValue::as_vec2)
+    }
+
+    /// Retrieves a color property value by key.
+    pub fn get_color(&self, key: &str) -> Option<Color> {
+        self.get(key).and_then(PropValue::as_color)
     }
 
     /// Inserts or updates a property value by key.

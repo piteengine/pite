@@ -309,38 +309,24 @@ impl GameSession {
                 tree.iter()
                     .filter(|n| n.type_name == "AnimatedSprite2D")
                     .filter_map(|n| {
-                        let playing = match n.props.get("playing") {
-                            Some(PropValue::Bool(b)) => *b,
-                            _ => false,
-                        };
+                        let playing = n.props.get_bool("playing").unwrap_or(false);
                         if !playing {
                             return None;
                         }
-                        let atlas = match n.props.get("atlas") {
-                            Some(PropValue::Str(s)) if !s.is_empty() => s.clone(),
-                            _ => return None,
-                        };
-                        let animation = match n.props.get("animation") {
-                            Some(PropValue::Str(s)) if !s.is_empty() => s.clone(),
-                            _ => match n.props.get("autoplay") {
-                                Some(PropValue::Str(s)) if !s.is_empty() => s.clone(),
-                                _ => return None,
-                            },
-                        };
-                        let frame = match n.props.get("frame") {
-                            Some(PropValue::Int(i)) => *i,
-                            Some(PropValue::Num(f)) => *f as i64,
-                            _ => 0,
-                        };
-                        let speed_scale = match n.props.get("speed_scale") {
-                            Some(PropValue::Num(f)) => *f,
-                            Some(PropValue::Int(i)) => *i as f64,
-                            _ => 1.0,
-                        };
-                        let loop_override = match n.props.get("_loop_override") {
-                            Some(PropValue::Bool(b)) => Some(*b),
-                            _ => None,
-                        };
+                        let atlas = n
+                            .props
+                            .get_str("atlas")
+                            .filter(|s| !s.is_empty())?
+                            .to_string();
+                        let animation = n
+                            .props
+                            .get_str("animation")
+                            .filter(|s| !s.is_empty())
+                            .or_else(|| n.props.get_str("autoplay").filter(|s| !s.is_empty()))?
+                            .to_string();
+                        let frame = n.props.get_i64("frame").unwrap_or(0);
+                        let speed_scale = n.props.get_f64("speed_scale").unwrap_or(1.0);
+                        let loop_override = n.props.get_bool("_loop_override");
                         Some((
                             n.id.to_string(),
                             atlas,

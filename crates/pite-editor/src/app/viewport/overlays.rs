@@ -166,26 +166,11 @@ pub(super) fn draw_collision_overlays(
         tree.iter()
             .filter(|n| n.type_name == "CollisionShape2D")
             .map(|n| {
-                let shape_type = match n.props.get("shape") {
-                    Some(PropValue::Str(s)) => s.clone(),
-                    _ => "box".to_string(),
-                };
-                let size = match n.props.get("size") {
-                    Some(PropValue::Vec2(w, h)) => (*w, *h),
-                    _ => (32.0, 32.0),
-                };
-                let radius = match n.props.get("radius") {
-                    Some(PropValue::Num(r)) => *r,
-                    _ => 16.0,
-                };
-                let height = match n.props.get("height") {
-                    Some(PropValue::Num(h)) => *h,
-                    _ => 32.0,
-                };
-                let disabled = match n.props.get("disabled") {
-                    Some(PropValue::Bool(b)) => *b,
-                    _ => false,
-                };
+                let shape_type = n.props.get_str("shape").unwrap_or("box").to_string();
+                let size = n.props.get_vec2("size").unwrap_or((32.0, 32.0));
+                let radius = n.props.get_f64("radius").unwrap_or(16.0);
+                let height = n.props.get_f64("height").unwrap_or(32.0);
+                let disabled = n.props.get_bool("disabled").unwrap_or(false);
                 let center = pite_core::global_position(tree, &n.id);
                 CollisionGizmo {
                     shape_type,

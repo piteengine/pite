@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::fmt;
 
-use crate::Props;
+use crate::{PropValue, Props, SchemaRegistry};
 
 /// Unique identifier for a node within a [`NodeTree`](crate::NodeTree).
 ///
@@ -104,6 +104,19 @@ impl Node {
             name: String::new(),
             ..Self::default()
         }
+    }
+
+    /// Returns the value of `key` on this node, or its schema default from `schemas` if unset.
+    pub fn prop_or_default<'a>(
+        &'a self,
+        key: &str,
+        schemas: &'a SchemaRegistry,
+    ) -> Option<&'a PropValue> {
+        self.props.get(key).or_else(|| {
+            schemas
+                .find_prop(&self.type_name, key)
+                .map(|p| &p.default_value)
+        })
     }
 }
 

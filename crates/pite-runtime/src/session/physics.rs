@@ -11,45 +11,20 @@ use super::GameSession;
 /// Read `key` from `node.props`, falling back to the type's schema default in `schemas`
 /// (and coercing integer literals to numbers).
 pub(crate) fn prop_num_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> f32 {
-    if let Some(PropValue::Num(n)) = node.props.get(key) {
-        return *n as f32;
-    }
-    if let Some(PropValue::Int(n)) = node.props.get(key) {
-        return *n as f32;
-    }
-    schemas
-        .find_prop(&node.type_name, key)
-        .and_then(|p| match p.default_value {
-            PropValue::Num(n) => Some(n as f32),
-            PropValue::Int(n) => Some(n as f32),
-            _ => None,
-        })
-        .unwrap_or(0.0)
+    node.prop_or_default(key, schemas)
+        .and_then(PropValue::as_f64)
+        .unwrap_or(0.0) as f32
 }
 
 pub(crate) fn prop_int_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> i64 {
-    if let Some(PropValue::Int(n)) = node.props.get(key) {
-        return *n;
-    }
-    if let Some(PropValue::Num(n)) = node.props.get(key) {
-        return *n as i64;
-    }
-    schemas
-        .find_prop(&node.type_name, key)
-        .and_then(|p| match p.default_value {
-            PropValue::Int(n) => Some(n),
-            _ => None,
-        })
+    node.prop_or_default(key, schemas)
+        .and_then(PropValue::as_i64)
         .unwrap_or(0)
 }
 
 pub(crate) fn prop_bool_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> bool {
-    if let Some(PropValue::Bool(b)) = node.props.get(key) {
-        return *b;
-    }
-    schemas
-        .find_prop(&node.type_name, key)
-        .map(|p| matches!(p.default_value, PropValue::Bool(true)))
+    node.prop_or_default(key, schemas)
+        .and_then(PropValue::as_bool)
         .unwrap_or(false)
 }
 

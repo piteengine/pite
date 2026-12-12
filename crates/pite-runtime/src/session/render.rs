@@ -90,118 +90,61 @@ pub(crate) fn extract_draw(
 ) -> Option<NodeDraw> {
     let role = render_role_in(schemas, &node.type_name)?;
     let pos = global_position(tree, &node.id);
-    let z_index = match node.props.get("z_index") {
-        Some(PropValue::Int(i)) => *i as i32,
-        Some(PropValue::Num(n)) => *n as i32,
-        _ => 0,
+    let z_index = node.props.get_i64("z_index").unwrap_or(0) as i32;
+    let non_empty_str = |key: &str| {
+        node.props
+            .get_str(key)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    let color_or = |key: &str, default: [u8; 4]| {
+        node.props
+            .get_color(key)
+            .map(pite_core::Color::to_array)
+            .unwrap_or(default)
     };
     match role {
-        RenderRole::Sprite => {
-            let prop = |key: &str| match node.props.get(key) {
-                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                _ => None,
-            };
-            let modulate = match node.props.get("modulate") {
-                Some(PropValue::Color(r, g, b, a)) => [*r, *g, *b, *a],
-                _ => [255, 255, 255, 255],
-            };
-            Some(NodeDraw::Sprite {
-                id: node.id.to_string(),
-                texture: prop("texture").unwrap_or_default(),
-                atlas: prop("atlas"),
-                frame: prop("frame"),
-                pos,
-                rotation: prop_num_in(schemas, node, "rotation"),
-                modulate,
-                z_index,
-            })
-        }
-        RenderRole::AnimatedSprite => {
-            let prop_str = |key: &str| match node.props.get(key) {
-                Some(PropValue::Str(s)) if !s.is_empty() => s.clone(),
-                _ => String::new(),
-            };
-            let frame = match node.props.get("frame") {
-                Some(PropValue::Int(i)) => *i,
-                Some(PropValue::Num(n)) => *n as i64,
-                _ => 0,
-            };
-            let modulate = match node.props.get("modulate") {
-                Some(PropValue::Color(r, g, b, a)) => [*r, *g, *b, *a],
-                _ => [255, 255, 255, 255],
-            };
-            Some(NodeDraw::AnimatedSprite {
-                id: node.id.to_string(),
-                atlas: prop_str("atlas"),
-                animation: prop_str("animation"),
-                frame,
-                pos,
-                rotation: prop_num_in(schemas, node, "rotation"),
-                modulate,
-                z_index,
-            })
-        }
+        RenderRole::Sprite => Some(NodeDraw::Sprite {
+            id: node.id.to_string(),
+            texture: non_empty_str("texture").unwrap_or_default(),
+            atlas: non_empty_str("atlas"),
+            frame: non_empty_str("frame"),
+            pos,
+            rotation: prop_num_in(schemas, node, "rotation"),
+            modulate: color_or("modulate", [255, 255, 255, 255]),
+            z_index,
+        }),
+        RenderRole::AnimatedSprite => Some(NodeDraw::AnimatedSprite {
+            id: node.id.to_string(),
+            atlas: non_empty_str("atlas").unwrap_or_default(),
+            animation: non_empty_str("animation").unwrap_or_default(),
+            frame: node.props.get_i64("frame").unwrap_or(0),
+            pos,
+            rotation: prop_num_in(schemas, node, "rotation"),
+            modulate: color_or("modulate", [255, 255, 255, 255]),
+            z_index,
+        }),
         RenderRole::Label => {
-            let text = match node.props.get("text") {
-                Some(PropValue::Str(s)) if !s.is_empty() => s.clone(),
-                _ => return None,
-            };
-            let size = match node.props.get("font_size") {
-                Some(PropValue::Num(s)) => *s as f32,
-                Some(PropValue::Int(s)) => *s as f32,
-                _ => 16.0,
-            };
-            let color = match node.props.get("color") {
-                Some(PropValue::Color(r, g, b, a)) => [*r, *g, *b, *a],
-                _ => [255, 255, 255, 255],
-            };
-            let font = match node.props.get("font") {
-                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                _ => None,
-            };
-            let extent = match node.props.get("size") {
-                Some(PropValue::Vec2(w, h)) => (*w, *h),
-                _ => (100.0, 40.0),
-            };
+            let text = non_empty_str("text")?;
             Some(NodeDraw::Text {
                 text,
-                size,
-                font,
-                color,
+                size: node.props.get_f64("font_size").unwrap_or(16.0) as f32,
+                font: non_empty_str("font"),
+                color: color_or("color", [255, 255, 255, 255]),
                 pos,
-                extent,
+                extent: node.props.get_vec2("size").unwrap_or((100.0, 40.0)),
                 z_index,
             })
         }
-        RenderRole::Button => {
-            let text = match node.props.get("text") {
-                Some(PropValue::Str(s)) => s.clone(),
-                _ => String::new(),
-            };
-            let size = match node.props.get("font_size") {
-                Some(PropValue::Num(s)) => *s as f32,
-                Some(PropValue::Int(s)) => *s as f32,
-                _ => 16.0,
-            };
-            let color = match node.props.get("color") {
-                Some(PropValue::Color(r, g, b, a)) => [*r, *g, *b, *a],
-                _ => [51, 65, 85, 255],
-            };
-            let font = match node.props.get("font") {
-                Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                _ => None,
-            };
-            let extent = button_size(node);
-            Some(NodeDraw::Button {
-                text,
-                size,
-                font,
-                color,
-                pos,
-                extent,
-                z_index,
-            })
-        }
+        RenderRole::Button => Some(NodeDraw::Button {
+            text: node.props.get_str("text").unwrap_or_default().to_string(),
+            size: node.props.get_f64("font_size").unwrap_or(16.0) as f32,
+            font: non_empty_str("font"),
+            color: color_or("color", [51, 65, 85, 255]),
+            pos,
+            extent: button_size(node),
+            z_index,
+        }),
         RenderRole::TileMap => Some(NodeDraw::TileMap {
             id: node.id.to_string(),
             pos,
@@ -442,10 +385,7 @@ impl GameSession {
                     } else {
                         (0.0, 0.0)
                     };
-                    let z_index = match node.props.get("z_index") {
-                        Some(PropValue::Int(z)) => *z as i32,
-                        _ => 0,
-                    };
+                    let z_index = node.props.get_i64("z_index").unwrap_or(0) as i32;
                     Some((idx, origin, z_index))
                 })
                 .collect()

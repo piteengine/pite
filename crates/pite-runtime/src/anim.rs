@@ -57,16 +57,20 @@ impl AnimationManager {
             tree.iter()
                 .filter(|n| n.type_name == "AnimationPlayer")
                 .map(|n| {
-                    let library_path = prop_str(n.props.get("library"));
-                    let autoplay = prop_str(n.props.get("autoplay"));
-                    let current_animation = prop_str(n.props.get("current_animation"));
-                    let speed_scale = prop_f64(n.props.get("speed_scale"), 1.0);
-                    let playing = matches!(n.props.get("playing"), Some(PropValue::Bool(true)));
-                    let process_mode = match prop_str(n.props.get("process_mode")).as_str() {
-                        "physics" => "physics".to_string(),
+                    let library_path = n.props.get_str("library").unwrap_or_default().to_string();
+                    let autoplay = n.props.get_str("autoplay").unwrap_or_default().to_string();
+                    let current_animation = n
+                        .props
+                        .get_str("current_animation")
+                        .unwrap_or_default()
+                        .to_string();
+                    let speed_scale = n.props.get_f64("speed_scale").unwrap_or(1.0);
+                    let playing = n.props.get_bool("playing").unwrap_or(false);
+                    let process_mode = match n.props.get_str("process_mode") {
+                        Some("physics") => "physics".to_string(),
                         _ => "process".to_string(),
                     };
-                    let blend_time = prop_f64(n.props.get("blend_time"), 0.0);
+                    let blend_time = n.props.get_f64("blend_time").unwrap_or(0.0);
                     CollectedAnimNode {
                         id: n.id.to_string(),
                         library_path,
@@ -294,7 +298,7 @@ impl AnimationManager {
     ) {
         let lib_prop = host.with_tree(|tree| {
             tree.get(&NodeId::from(node_id.to_string()))
-                .map(|n| prop_str(n.props.get("library")))
+                .map(|n| n.props.get_str("library").unwrap_or_default().to_string())
         });
         let Some(new_path) = lib_prop else {
             return;
@@ -327,10 +331,10 @@ impl AnimationManager {
         self.refresh_player_library(host, node_id, resolve_path);
         let props = host.with_tree(|tree| {
             tree.get(&NodeId::from(node_id.to_string())).map(|n| {
-                let speed_scale = prop_f64(n.props.get("speed_scale"), 1.0);
-                let blend_time = prop_f64(n.props.get("blend_time"), 0.0);
-                let process_mode = match prop_str(n.props.get("process_mode")).as_str() {
-                    "physics" => "physics".to_string(),
+                let speed_scale = n.props.get_f64("speed_scale").unwrap_or(1.0);
+                let blend_time = n.props.get_f64("blend_time").unwrap_or(0.0);
+                let process_mode = match n.props.get_str("process_mode") {
+                    Some("physics") => "physics".to_string(),
                     _ => "process".to_string(),
                 };
                 (speed_scale, blend_time, process_mode)
@@ -540,19 +544,4 @@ fn sync_player_to_host(
             animation_list,
         },
     );
-}
-
-fn prop_str(val: Option<&PropValue>) -> String {
-    match val {
-        Some(PropValue::Str(s)) => s.clone(),
-        _ => String::new(),
-    }
-}
-
-fn prop_f64(val: Option<&PropValue>, default: f64) -> f64 {
-    match val {
-        Some(PropValue::Num(n)) => *n,
-        Some(PropValue::Int(i)) => *i as f64,
-        _ => default,
-    }
 }

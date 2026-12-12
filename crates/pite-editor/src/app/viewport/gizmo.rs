@@ -173,10 +173,7 @@ impl EditorApp {
                 Some(PropValue::Num(r)) => *r,
                 _ => 0.0,
             };
-            let size_prop = match n.props.get("size") {
-                Some(PropValue::Vec2(w, h)) => Some((*w, *h)),
-                _ => None,
-            };
+            let size_prop = n.props.get_vec2("size");
             let in_container = n
                 .parent
                 .as_ref()
@@ -185,14 +182,16 @@ impl EditorApp {
             let atlas_frame = if size_prop.is_none()
                 && (n.type_name == "Sprite2D" || n.type_name == "AnimatedSprite2D")
             {
-                let atlas_res = match n.props.get("atlas") {
-                    Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                    _ => None,
-                };
-                let frame_name = match n.props.get("frame") {
-                    Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                    _ => None,
-                };
+                let atlas_res = n
+                    .props
+                    .get_str("atlas")
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string);
+                let frame_name = n
+                    .props
+                    .get_str("frame")
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string);
                 Some((atlas_res, frame_name))
             } else {
                 None

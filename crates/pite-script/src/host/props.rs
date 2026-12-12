@@ -80,47 +80,27 @@ impl ScriptHost {
     }
 
     pub fn get_f64(&self, node: &str, key: &str) -> f64 {
-        self.get_or_schema_default(node, key, |v| match v {
-            pite_core::PropValue::Num(f) => Some(*f),
-            pite_core::PropValue::Int(i) => Some(*i as f64),
-            _ => None,
-        })
+        self.get_or_schema_default(node, key, pite_core::PropValue::as_f64)
     }
 
     pub fn get_i64(&self, node: &str, key: &str) -> i64 {
-        self.get_or_schema_default(node, key, |v| match v {
-            pite_core::PropValue::Int(i) => Some(*i),
-            pite_core::PropValue::Num(f) => Some(*f as i64),
-            _ => None,
-        })
+        self.get_or_schema_default(node, key, pite_core::PropValue::as_i64)
     }
 
     pub fn get_bool(&self, node: &str, key: &str) -> bool {
-        self.get_or_schema_default(node, key, |v| match v {
-            pite_core::PropValue::Bool(b) => Some(*b),
-            _ => None,
-        })
+        self.get_or_schema_default(node, key, pite_core::PropValue::as_bool)
     }
 
     pub fn get_string(&self, node: &str, key: &str) -> String {
-        self.get_or_schema_default(node, key, |v| match v {
-            pite_core::PropValue::Str(s) => Some(s.clone()),
-            _ => None,
-        })
+        self.get_or_schema_default(node, key, |v| v.as_str().map(str::to_string))
     }
 
     pub fn get_color_tuple(&self, node: &str, key: &str) -> (u8, u8, u8, u8) {
-        self.get_or_schema_default(node, key, |v| match v {
-            pite_core::PropValue::Color(r, g, b, a) => Some((*r, *g, *b, *a)),
-            _ => None,
-        })
+        self.get_or_schema_default(node, key, |v| v.as_color().map(|c| (c.r, c.g, c.b, c.a)))
     }
 
     pub fn get_vec2(&self, node: &str, key: &str) -> Vec2 {
-        self.get_or_schema_default(node, key, |v| match v {
-            pite_core::PropValue::Vec2(x, y) => Some(Vec2 { x: *x, y: *y }),
-            _ => None,
-        })
+        self.get_or_schema_default(node, key, |v| v.as_vec2().map(|(x, y)| Vec2 { x, y }))
     }
 
     pub fn set_prop(&self, node: &str, key: &str, value: pite_core::PropValue) {
