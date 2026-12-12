@@ -100,41 +100,7 @@ impl EditorApp {
                 }
             }
             PropHintSpec::Bool => {
-                let b = match current {
-                    PropValue::Bool(v) => *v,
-                    _ => false,
-                };
-                let (icon, label_text, fg_color, bg_color, stroke_color) = if b {
-                    (
-                        regular::CHECK,
-                        "On",
-                        crate::theme::ACCENT,
-                        egui::Color32::from_rgb(18, 48, 44),
-                        egui::Stroke::new(1.0, crate::theme::ACCENT),
-                    )
-                } else {
-                    (
-                        regular::X,
-                        "Off",
-                        crate::theme::FAINT,
-                        egui::Color32::from_rgb(22, 26, 32),
-                        egui::Stroke::new(1.0, egui::Color32::from_rgb(42, 49, 56)),
-                    )
-                };
-
-                let btn = egui::Button::new(
-                    egui::RichText::new(format!("{icon} {label_text}"))
-                        .size(12.0)
-                        .color(fg_color),
-                )
-                .fill(bg_color)
-                .stroke(stroke_color);
-
-                if ui.add_sized(egui::vec2(available_w, ROW_H), btn).clicked() {
-                    Some(PropValue::Bool(!b))
-                } else {
-                    None
-                }
+                render_bool_toggle(ui, current.as_bool().unwrap_or(false), available_w)
             }
             PropHintSpec::Text => {
                 let mut s = match current {
@@ -189,57 +155,11 @@ impl EditorApp {
                 }
             }
             PropHintSpec::Color => {
-                let [r, g, b, a] = match current {
-                    PropValue::Color(r, g, b, a) => [*r, *g, *b, *a],
-                    _ => [255, 255, 255, 255],
-                };
-                let mut c = egui::Color32::from_rgba_unmultiplied(r, g, b, a);
-                let mut changed = false;
-
-                let (btn_rect, btn_resp) =
-                    ui.allocate_exact_size(egui::vec2(available_w, ROW_H), egui::Sense::click());
-                if ui.is_rect_visible(btn_rect) {
-                    ui.painter().rect_filled(btn_rect, 6.0, c);
-                    let border_stroke = if btn_resp.hovered() {
-                        egui::Stroke::new(1.0, crate::theme::TEXT)
-                    } else {
-                        egui::Stroke::new(1.0, egui::Color32::from_rgb(50, 60, 70))
-                    };
-                    ui.painter().rect_stroke(
-                        btn_rect,
-                        6.0,
-                        border_stroke,
-                        egui::StrokeKind::Inside,
-                    );
-
-                    let [rr, gg, bb, _] = c.to_srgba_unmultiplied();
-                    let hex_label = format!("#{:02x}{:02x}{:02x}", rr, gg, bb);
-                    let text_color = contrast_color(c);
-                    ui.painter().text(
-                        btn_rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        hex_label,
-                        egui::FontId::new(11.0, egui::FontFamily::Monospace),
-                        text_color,
-                    );
-                }
-
-                let popup_id = ui.make_persistent_id("color_picker_popup");
-                egui::Popup::menu(&btn_resp)
-                    .id(popup_id)
-                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                    .show(|ui| {
-                        if render_color_picker_popup(ui, &mut c) {
-                            changed = true;
-                        }
-                    });
-
-                if changed {
-                    let [r, g, b, a] = c.to_srgba_unmultiplied();
-                    Some(PropValue::Color(r, g, b, a))
-                } else {
-                    None
-                }
+                let rgba = current
+                    .as_color()
+                    .unwrap_or(pite_core::Color::WHITE)
+                    .to_array();
+                render_color_swatch_editor(ui, rgba, "color_picker_popup", available_w)
             }
             PropHintSpec::Asset { filter } => {
                 let filter_strs: Vec<&str> = filter.iter().map(|s| s.as_ref()).collect();
@@ -369,38 +289,7 @@ pub(super) fn render_custom_value_editor(
                 None
             }
         }
-        PropValue::Bool(b) => {
-            let v = *b;
-            let (icon, label_text, fg_color, bg_color, stroke_color) = if v {
-                (
-                    regular::CHECK,
-                    "On",
-                    crate::theme::ACCENT,
-                    egui::Color32::from_rgb(18, 48, 44),
-                    egui::Stroke::new(1.0, crate::theme::ACCENT),
-                )
-            } else {
-                (
-                    regular::X,
-                    "Off",
-                    crate::theme::FAINT,
-                    egui::Color32::from_rgb(22, 26, 32),
-                    egui::Stroke::new(1.0, egui::Color32::from_rgb(42, 49, 56)),
-                )
-            };
-            let btn = egui::Button::new(
-                egui::RichText::new(format!("{icon} {label_text}"))
-                    .size(12.0)
-                    .color(fg_color),
-            )
-            .fill(bg_color)
-            .stroke(stroke_color);
-            if ui.add_sized(egui::vec2(available_w, ROW_H), btn).clicked() {
-                Some(PropValue::Bool(!v))
-            } else {
-                None
-            }
-        }
+        PropValue::Bool(b) => render_bool_toggle(ui, *b, available_w),
         PropValue::Vec2(x, y) => {
             let mut v = (*x, *y);
             if render_vec2_editor(ui, &mut v, 1.0, available_w) {
@@ -410,47 +299,91 @@ pub(super) fn render_custom_value_editor(
             }
         }
         PropValue::Color(r, g, b, a) => {
-            // Custom prop that happened to parse as a hex color on load.
-            // Use the same picker as schema Color props.
-            let mut c = egui::Color32::from_rgba_unmultiplied(*r, *g, *b, *a);
-            let mut changed = false;
-            let (btn_rect, btn_resp) =
-                ui.allocate_exact_size(egui::vec2(available_w, ROW_H), egui::Sense::click());
-            if ui.is_rect_visible(btn_rect) {
-                ui.painter().rect_filled(btn_rect, 6.0, c);
-                ui.painter().rect_stroke(
-                    btn_rect,
-                    6.0,
-                    egui::Stroke::new(1.0, egui::Color32::from_rgb(50, 60, 70)),
-                    egui::StrokeKind::Inside,
-                );
-                let [rr, gg, bb, _] = c.to_srgba_unmultiplied();
-                let hex_label = format!("#{:02x}{:02x}{:02x}", rr, gg, bb);
-                ui.painter().text(
-                    btn_rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    hex_label,
-                    egui::FontId::new(11.0, egui::FontFamily::Monospace),
-                    contrast_color(c),
-                );
-            }
-            let popup_id = ui.make_persistent_id("custom_color_picker");
-            egui::Popup::menu(&btn_resp)
-                .id(popup_id)
-                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                .show(|ui| {
-                    if render_color_picker_popup(ui, &mut c) {
-                        changed = true;
-                    }
-                });
-            if changed {
-                let [r, g, b, a] = c.to_srgba_unmultiplied();
-                Some(PropValue::Color(r, g, b, a))
-            } else {
-                None
-            }
+            render_color_swatch_editor(ui, [*r, *g, *b, *a], "custom_color_picker", available_w)
         }
     }
+}
+
+fn render_bool_toggle(ui: &mut egui::Ui, current: bool, available_w: f32) -> Option<PropValue> {
+    let (icon, label_text, fg_color, bg_color, stroke_color) = if current {
+        (
+            regular::CHECK,
+            "On",
+            crate::theme::ACCENT,
+            egui::Color32::from_rgb(18, 48, 44),
+            egui::Stroke::new(1.0, crate::theme::ACCENT),
+        )
+    } else {
+        (
+            regular::X,
+            "Off",
+            crate::theme::FAINT,
+            egui::Color32::from_rgb(22, 26, 32),
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(42, 49, 56)),
+        )
+    };
+    let btn = egui::Button::new(
+        egui::RichText::new(format!("{icon} {label_text}"))
+            .size(12.0)
+            .color(fg_color),
+    )
+    .fill(bg_color)
+    .stroke(stroke_color);
+    ui.add_sized(egui::vec2(available_w, ROW_H), btn)
+        .clicked()
+        .then_some(PropValue::Bool(!current))
+}
+
+fn render_color_swatch_editor(
+    ui: &mut egui::Ui,
+    rgba: [u8; 4],
+    popup_id_salt: &str,
+    available_w: f32,
+) -> Option<PropValue> {
+    let mut c = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
+    let mut changed = false;
+
+    let (btn_rect, btn_resp) =
+        ui.allocate_exact_size(egui::vec2(available_w, ROW_H), egui::Sense::click());
+    if ui.is_rect_visible(btn_rect) {
+        ui.painter().rect_filled(btn_rect, 6.0, c);
+        let border_color = if btn_resp.hovered() {
+            crate::theme::TEXT
+        } else {
+            egui::Color32::from_rgb(50, 60, 70)
+        };
+        ui.painter().rect_stroke(
+            btn_rect,
+            6.0,
+            egui::Stroke::new(1.0, border_color),
+            egui::StrokeKind::Inside,
+        );
+
+        let [rr, gg, bb, _] = c.to_srgba_unmultiplied();
+        let hex_label = format!("#{:02x}{:02x}{:02x}", rr, gg, bb);
+        ui.painter().text(
+            btn_rect.center(),
+            egui::Align2::CENTER_CENTER,
+            hex_label,
+            egui::FontId::new(11.0, egui::FontFamily::Monospace),
+            contrast_color(c),
+        );
+    }
+
+    let popup_id = ui.make_persistent_id(popup_id_salt);
+    egui::Popup::menu(&btn_resp)
+        .id(popup_id)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            if render_color_picker_popup(ui, &mut c) {
+                changed = true;
+            }
+        });
+
+    changed.then(|| {
+        let [r, g, b, a] = c.to_srgba_unmultiplied();
+        PropValue::Color(r, g, b, a)
+    })
 }
 
 /// Schema default for a `[props]`-declared type. Used by the inspector's
