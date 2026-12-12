@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use eframe::egui;
 use egui_phosphor::regular;
 
+use crate::app::KEYS_MAP;
+
 use super::EditorApp;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -550,53 +552,8 @@ fn capture_input_chord(ui: &egui::Ui, ignore_mouse: bool, cancelled: &mut bool) 
 }
 
 fn pressed_canonical_key(input: &egui::InputState) -> Option<&'static str> {
-    const MAP: &[(egui::Key, &str)] = &[
-        (egui::Key::ArrowLeft, "ArrowLeft"),
-        (egui::Key::ArrowRight, "ArrowRight"),
-        (egui::Key::ArrowUp, "ArrowUp"),
-        (egui::Key::ArrowDown, "ArrowDown"),
-        (egui::Key::Space, "Space"),
-        (egui::Key::Enter, "Enter"),
-        (egui::Key::Tab, "Tab"),
-        (egui::Key::Backspace, "Backspace"),
-        (egui::Key::A, "A"),
-        (egui::Key::B, "B"),
-        (egui::Key::C, "C"),
-        (egui::Key::D, "D"),
-        (egui::Key::E, "E"),
-        (egui::Key::F, "F"),
-        (egui::Key::G, "G"),
-        (egui::Key::H, "H"),
-        (egui::Key::I, "I"),
-        (egui::Key::J, "J"),
-        (egui::Key::K, "K"),
-        (egui::Key::L, "L"),
-        (egui::Key::M, "M"),
-        (egui::Key::N, "N"),
-        (egui::Key::O, "O"),
-        (egui::Key::P, "P"),
-        (egui::Key::Q, "Q"),
-        (egui::Key::R, "R"),
-        (egui::Key::S, "S"),
-        (egui::Key::T, "T"),
-        (egui::Key::U, "U"),
-        (egui::Key::V, "V"),
-        (egui::Key::W, "W"),
-        (egui::Key::X, "X"),
-        (egui::Key::Y, "Y"),
-        (egui::Key::Z, "Z"),
-        (egui::Key::Num0, "0"),
-        (egui::Key::Num1, "1"),
-        (egui::Key::Num2, "2"),
-        (egui::Key::Num3, "3"),
-        (egui::Key::Num4, "4"),
-        (egui::Key::Num5, "5"),
-        (egui::Key::Num6, "6"),
-        (egui::Key::Num7, "7"),
-        (egui::Key::Num8, "8"),
-        (egui::Key::Num9, "9"),
-    ];
-    MAP.iter()
+    KEYS_MAP
+        .iter()
         .find(|(k, _)| input.key_pressed(*k))
         .map(|(_, name)| *name)
 }

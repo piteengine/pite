@@ -6,58 +6,10 @@ use std::time::Instant;
 use eframe::egui;
 use pite_runtime::{GameSession, SessionOptions};
 
+use crate::app::KEYS_MAP;
+
 use super::super::{EditorApp, Tab};
 use super::viewport_cursor;
-
-/// egui keys forwarded to the running scene, with the `pite.held` /
-/// `pite.pressed` names scripts use. Level-read each frame while playing.
-const GAME_KEYS: &[(egui::Key, &str)] = &[
-    (egui::Key::Space, "Space"),
-    (egui::Key::Enter, "Enter"),
-    (egui::Key::Escape, "Escape"),
-    (egui::Key::Tab, "Tab"),
-    (egui::Key::Backspace, "Backspace"),
-    (egui::Key::ArrowLeft, "ArrowLeft"),
-    (egui::Key::ArrowRight, "ArrowRight"),
-    (egui::Key::ArrowUp, "ArrowUp"),
-    (egui::Key::ArrowDown, "ArrowDown"),
-    (egui::Key::A, "A"),
-    (egui::Key::B, "B"),
-    (egui::Key::C, "C"),
-    (egui::Key::D, "D"),
-    (egui::Key::E, "E"),
-    (egui::Key::F, "F"),
-    (egui::Key::G, "G"),
-    (egui::Key::H, "H"),
-    (egui::Key::I, "I"),
-    (egui::Key::J, "J"),
-    (egui::Key::K, "K"),
-    (egui::Key::L, "L"),
-    (egui::Key::M, "M"),
-    (egui::Key::N, "N"),
-    (egui::Key::O, "O"),
-    (egui::Key::P, "P"),
-    (egui::Key::Q, "Q"),
-    (egui::Key::R, "R"),
-    (egui::Key::S, "S"),
-    (egui::Key::T, "T"),
-    (egui::Key::U, "U"),
-    (egui::Key::V, "V"),
-    (egui::Key::W, "W"),
-    (egui::Key::X, "X"),
-    (egui::Key::Y, "Y"),
-    (egui::Key::Z, "Z"),
-    (egui::Key::Num0, "0"),
-    (egui::Key::Num1, "1"),
-    (egui::Key::Num2, "2"),
-    (egui::Key::Num3, "3"),
-    (egui::Key::Num4, "4"),
-    (egui::Key::Num5, "5"),
-    (egui::Key::Num6, "6"),
-    (egui::Key::Num7, "7"),
-    (egui::Key::Num8, "8"),
-    (egui::Key::Num9, "9"),
-];
 
 impl EditorApp {
     pub(in super::super) fn toggle_play(&mut self) {
@@ -105,7 +57,7 @@ impl EditorApp {
         }
         let rect = self.viewport_rect;
         ctx.input(|i| {
-            for (key, name) in GAME_KEYS {
+            for (key, name) in KEYS_MAP {
                 pite_script::input_set_key(name, i.key_down(*key));
             }
             pite_script::input_set_key("Shift", i.modifiers.shift);
