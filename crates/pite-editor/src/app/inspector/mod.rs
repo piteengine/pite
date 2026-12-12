@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 mod atlas;
+mod atlas_canvas;
+mod atlas_lists;
 mod atlas_ui;
+mod custom_tilemap;
+mod inherited_props;
 mod props;
 mod sections;
 
