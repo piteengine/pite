@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders individual asset rows, drag sources, and context menus.
 use std::path::Path;
 
 use eframe::egui;

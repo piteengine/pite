@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders modal dialogs for adding, renaming, reparenting, and instancing scene nodes.
 use std::collections::HashSet;
 use std::path::PathBuf;
 

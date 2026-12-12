@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Persists editor preferences and renders the settings modal.
 use std::collections::HashSet;
 use std::path::PathBuf;
 

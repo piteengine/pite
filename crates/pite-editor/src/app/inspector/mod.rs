@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders the node and asset inspector panel.
 mod atlas;
 mod atlas_canvas;
 mod atlas_lists;

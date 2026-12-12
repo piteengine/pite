@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders the project asset tree and file action triggers.
 use std::path::Path;
 
 use eframe::egui;

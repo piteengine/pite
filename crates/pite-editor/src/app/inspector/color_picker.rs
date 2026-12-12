@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders RGBA color swatch editors and hex input popups.
 use eframe::egui;
 use egui_phosphor::regular;
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders the interactive sprite-sheet preview canvas and frame overlays.
 use eframe::egui;
 use pite_render::atlas::AtlasFrame;
 

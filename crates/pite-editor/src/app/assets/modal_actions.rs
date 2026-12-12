@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Executes confirmed asset modal operations against the project filesystem.
 use std::path::Path;
 
 use super::super::inspector::AtlasEditorState;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders schema-inherited node property editors and asset pickers.
 use std::collections::HashSet;
 
 use eframe::egui;

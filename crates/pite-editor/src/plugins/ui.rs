@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders custom `egui` panels and widgets contributed by editor plugins.
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Categorizes built-in and plugin node types for the Add Node dialog.
 use std::collections::{HashMap, HashSet};
 
 use pite_core::{NodeId, NodeSchema, SchemaRegistry};

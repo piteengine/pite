@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for code pane editing, completions, and editor plugin panels.
 
 use crate::app::*;
 

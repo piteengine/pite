@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders the scene hierarchy tree panel and node selection controls.
 mod modals;
 mod node_row;
 mod node_types;

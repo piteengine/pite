@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders shared property input widgets and reset buttons in the inspector.
 use std::f64::consts::PI;
 
 use eframe::egui;

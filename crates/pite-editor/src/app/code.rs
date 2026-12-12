@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders the integrated code editor pane, line gutter, and Pyright completions.
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 

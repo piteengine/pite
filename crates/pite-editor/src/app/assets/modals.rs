@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders modal dialogs for creating, renaming, and deleting project assets.
 use std::path::Path;
 
 use eframe::egui;

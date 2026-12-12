@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders frame and animation lists inside the atlas inspector.
 use std::time::Instant;
 
 use eframe::egui;

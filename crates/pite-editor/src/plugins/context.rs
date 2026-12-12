@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Implements the runtime host context passed to editor plugins.
 use std::sync::{Arc, Mutex};
 
 use pite_core::PropValue;

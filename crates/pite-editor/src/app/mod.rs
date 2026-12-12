@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Owns top-level editor application state, docking layout, and frame orchestration.
 mod animation;
 mod animation_curve;
 mod assets;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for Pyright LSP transport, diagnostics, and completion caching.
 use std::collections::{HashMap, VecDeque};
 use std::io::Cursor;
 #[cfg(unix)]

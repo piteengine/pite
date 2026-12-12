@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Coordinates the asset browser panel and asset creation/deletion modals.
 use std::path::{Path, PathBuf};
 
 use eframe::egui;

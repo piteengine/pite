@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders inspector sections for custom project properties and tilemap layers.
 use std::collections::HashSet;
 
 use eframe::egui;

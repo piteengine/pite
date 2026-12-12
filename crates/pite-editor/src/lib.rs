@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Visual desktop editor for the Pite game engine.
-//!
-//! Built on `egui` and `eframe`, providing an interactive 2D scene viewport,
-//! hierarchical scene tree, property inspector, asset manager, and integrated
-//! code editor with Pyright language server support.
+//! Hosts the interactive desktop scene, asset, inspector, and code editor.
 
 mod app;
 mod highlight;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders node-specific inspector sections such as scripts, physics, and signals.
 use eframe::egui;
 use egui_phosphor::regular;
 use pite_core::{Node, NodeId};

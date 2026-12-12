@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Renders atlas inspector controls and grid-slicing tools.
 use std::path::PathBuf;
 
 use eframe::egui;
