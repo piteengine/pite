@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Registers, configures, and removes physics bodies and colliders in [`PhysicsWorld`].
+
 use pite_core::NodeId;
 use rapier2d::prelude::*;
 
@@ -7,32 +9,31 @@ use crate::shape::ShapeConfig;
 use super::{ColliderProps, CollisionData, PhysicsWorld};
 
 impl PhysicsWorld {
+    fn register_body(&mut self, id: &NodeId, body: RigidBody) {
+        self.remove_node(id);
+        let handle = self.rigid_body_set.insert(body);
+        self.node_to_body.insert(id.clone(), handle);
+        self.body_to_node.insert(handle, id.clone());
+    }
+
     pub fn add_static_body(&mut self, id: NodeId, position: (f32, f32), rotation: f32) {
-        self.remove_node(&id);
         let rb = RigidBodyBuilder::fixed()
             .translation(Vector::new(position.0, position.1))
             .rotation(rotation)
             .build();
-        let handle = self.rigid_body_set.insert(rb);
-        self.node_to_body.insert(id.clone(), handle);
-        self.body_to_node.insert(handle, id.clone());
+        self.register_body(&id, rb);
         self.static_nodes.insert(id);
     }
 
-    /// Add a CharacterBody2D (kinematic position-based) to the physics world.
     pub fn add_character_body(&mut self, id: NodeId, position: (f32, f32), rotation: f32) {
-        self.remove_node(&id);
         let rb = RigidBodyBuilder::kinematic_position_based()
             .translation(Vector::new(position.0, position.1))
             .rotation(rotation)
             .build();
-        let handle = self.rigid_body_set.insert(rb);
-        self.node_to_body.insert(id.clone(), handle);
-        self.body_to_node.insert(handle, id.clone());
+        self.register_body(&id, rb);
         self.character_nodes.insert(id);
     }
 
-    /// Add a RigidBody2D (dynamic) to the physics world.
     pub fn add_rigid_body(
         &mut self,
         id: NodeId,
@@ -42,7 +43,6 @@ impl PhysicsWorld {
         gravity_scale: f32,
         lock_rotation: bool,
     ) {
-        self.remove_node(&id);
         let mut builder = RigidBodyBuilder::dynamic()
             .translation(Vector::new(position.0, position.1))
             .rotation(rotation)
@@ -51,26 +51,19 @@ impl PhysicsWorld {
         if lock_rotation {
             builder = builder.lock_rotations();
         }
-        let handle = self.rigid_body_set.insert(builder.build());
-        self.node_to_body.insert(id.clone(), handle);
-        self.body_to_node.insert(handle, id.clone());
+        self.register_body(&id, builder.build());
         self.rigid_nodes.insert(id);
     }
 
-    /// Add an Area2D to the physics world.
     pub fn add_area(&mut self, id: NodeId, position: (f32, f32), rotation: f32) {
-        self.remove_node(&id);
         let rb = RigidBodyBuilder::fixed()
             .translation(Vector::new(position.0, position.1))
             .rotation(rotation)
             .build();
-        let handle = self.rigid_body_set.insert(rb);
-        self.node_to_body.insert(id.clone(), handle);
-        self.body_to_node.insert(handle, id.clone());
+        self.register_body(&id, rb);
         self.area_nodes.insert(id);
     }
 
-    /// Attach a CollisionShape2D collider to a parent body or area.
     pub fn attach_shape(
         &mut self,
         body_id: &NodeId,
@@ -104,7 +97,6 @@ impl PhysicsWorld {
                 collider_builder = collider_builder.sensor(true);
             }
 
-            // Set collision filter groups
             let memberships = Group::from_bits_truncate(collision.layer);
             let filter = Group::from_bits_truncate(collision.mask);
             collider_builder = collider_builder.collision_groups(InteractionGroups::new(
@@ -140,7 +132,6 @@ impl PhysicsWorld {
         }
     }
 
-    /// Add static merged colliders for a TileMap2D layer.
     pub fn add_tilemap_colliders(
         &mut self,
         tilemap_node_id: &NodeId,
@@ -181,7 +172,6 @@ impl PhysicsWorld {
         }
     }
 
-    /// Remove a node (body or shape) from the physics world.
     pub fn remove_node(&mut self, id: &NodeId) {
         if let Some(body_handle) = self.node_to_body.remove(id) {
             self.body_to_node.remove(&body_handle);

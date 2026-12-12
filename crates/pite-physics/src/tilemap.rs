@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Tilemap collision meshing: greedy 2D rectangle merger for Rapier2D static colliders.
-//!
-//! Coalesces adjacent solid grid cells into maximum rectangular bounding boxes,
-//! eliminating internal edge catching for character controllers (`move_and_slide()`)
-//! and reducing collider counts by an order of magnitude.
+//! Coalesces contiguous solid tilemap cells into minimal non-overlapping rectangles.
 
 use std::collections::HashSet;
 
-/// A merged 2D rectangle of cells: `(col, row, width, height)` in cell units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MergedTileRect {
     pub col: i32,
@@ -16,8 +11,6 @@ pub struct MergedTileRect {
     pub height: u32,
 }
 
-/// Greedily merges contiguous 2D grid cells into a minimal set of non-overlapping
-/// rectangles, preventing internal collision edge catching in Rapier2D.
 pub fn merge_tile_cells(cells: &[(i32, i32)]) -> Vec<MergedTileRect> {
     if cells.is_empty() {
         return Vec::new();
@@ -25,51 +18,48 @@ pub fn merge_tile_cells(cells: &[(i32, i32)]) -> Vec<MergedTileRect> {
 
     let mut unvisited: HashSet<(i32, i32)> = cells.iter().copied().collect();
     let mut sorted_cells: Vec<(i32, i32)> = cells.to_vec();
-    // Sort primarily by row (Y), secondarily by col (X)
-    sorted_cells.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    sorted_cells.sort_by_key(|&(col, row)| (row, col));
     sorted_cells.dedup();
 
     let mut rects = Vec::new();
-
-    for &(x, y) in &sorted_cells {
-        if !unvisited.contains(&(x, y)) {
-            continue;
+    for &(col, row) in &sorted_cells {
+        if unvisited.contains(&(col, row)) {
+            rects.push(consume_greedy_rect(&mut unvisited, col, row));
         }
-
-        // 1. Expand width to the right as far as possible
-        let mut w = 1;
-        while unvisited.contains(&(x + w, y)) {
-            w += 1;
-        }
-
-        // 2. Expand height downwards as far as possible
-        let mut h = 1;
-        'outer: loop {
-            let next_y = y + h;
-            for dx in 0..w {
-                if !unvisited.contains(&(x + dx, next_y)) {
-                    break 'outer;
-                }
-            }
-            h += 1;
-        }
-
-        // 3. Mark all cells in this rectangle as visited
-        for dy in 0..h {
-            for dx in 0..w {
-                unvisited.remove(&(x + dx, y + dy));
-            }
-        }
-
-        rects.push(MergedTileRect {
-            col: x,
-            row: y,
-            width: w as u32,
-            height: h as u32,
-        });
     }
-
     rects
+}
+
+fn consume_greedy_rect(unvisited: &mut HashSet<(i32, i32)>, col: i32, row: i32) -> MergedTileRect {
+    let width = expand_width(unvisited, col, row);
+    let height = expand_height(unvisited, col, row, width);
+    for dy in 0..height {
+        for dx in 0..width {
+            unvisited.remove(&(col + dx, row + dy));
+        }
+    }
+    MergedTileRect {
+        col,
+        row,
+        width: width as u32,
+        height: height as u32,
+    }
+}
+
+fn expand_width(unvisited: &HashSet<(i32, i32)>, col: i32, row: i32) -> i32 {
+    let mut width = 1;
+    while unvisited.contains(&(col + width, row)) {
+        width += 1;
+    }
+    width
+}
+
+fn expand_height(unvisited: &HashSet<(i32, i32)>, col: i32, row: i32, width: i32) -> i32 {
+    let mut height = 1;
+    while (0..width).all(|dx| unvisited.contains(&(col + dx, row + height))) {
+        height += 1;
+    }
+    height
 }
 
 #[cfg(test)]
@@ -94,7 +84,6 @@ mod tests {
 
     #[test]
     fn test_contiguous_rectangle() {
-        // 3x2 rectangle
         let cells = vec![(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)];
         let merged = merge_tile_cells(&cells);
         assert_eq!(
@@ -110,9 +99,6 @@ mod tests {
 
     #[test]
     fn test_l_shape() {
-        // L-shape:
-        // [X, X, X]
-        // [X, ., .]
         let cells = vec![(0, 0), (1, 0), (2, 0), (0, 1)];
         let merged = merge_tile_cells(&cells);
         assert_eq!(

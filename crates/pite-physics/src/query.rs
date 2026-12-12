@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Represents spatial raycast query hits against physics colliders.
 use pite_core::NodeId;
 
 #[derive(Debug, Clone, PartialEq)]

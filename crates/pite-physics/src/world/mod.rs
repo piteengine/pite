@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Manages the Rapier2D physics simulation, bodies, colliders, and queries.
+
 mod bodies;
 #[cfg(test)]
 mod tests;
@@ -14,19 +16,20 @@ use crate::character::CharacterMoveResult;
 use crate::query::RaycastHit;
 use crate::shape::ShapeConfig;
 
-/// Physics events dispatched when bodies enter or exit trigger areas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhysicsEvent {
-    /// A physics body entered an Area2D trigger zone.
-    BodyEntered { area_id: NodeId, body_id: NodeId },
-    /// A physics body exited an Area2D trigger zone.
-    BodyExited { area_id: NodeId, body_id: NodeId },
-    /// An Area2D overlapped with another Area2D trigger zone.
+    BodyEntered {
+        area_id: NodeId,
+        body_id: NodeId,
+    },
+    BodyExited {
+        area_id: NodeId,
+        body_id: NodeId,
+    },
     AreaEntered {
         area_id: NodeId,
         other_area_id: NodeId,
     },
-    /// An Area2D stopped overlapping with another Area2D trigger zone.
     AreaExited {
         area_id: NodeId,
         other_area_id: NodeId,
@@ -64,9 +67,8 @@ impl EventHandler for PhysicsEventCollector {
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
-/// 2D physics simulation world managing Rapier rigid bodies, colliders, and collision events.
 pub struct PhysicsWorld {
-    /// Global gravity vector applied to dynamic rigid bodies (pixels per second squared).
+    /// Pixels per second squared.
     pub gravity: Vector,
     integration_parameters: IntegrationParameters,
     physics_pipeline: PhysicsPipeline,
@@ -82,17 +84,14 @@ pub struct PhysicsWorld {
     character_controller: KinematicCharacterController,
     event_collector: PhysicsEventCollector,
 
-    // Node <-> Handle mappings
     pub(super) node_to_body: HashMap<NodeId, RigidBodyHandle>,
     pub(super) body_to_node: HashMap<RigidBodyHandle, NodeId>,
     node_to_collider: HashMap<NodeId, ColliderHandle>,
     pub(super) collider_to_node: HashMap<ColliderHandle, NodeId>,
     collider_to_body: HashMap<ColliderHandle, NodeId>,
 
-    // Shape configs and offsets
     shape_configs: HashMap<NodeId, (ShapeConfig, Vector)>,
 
-    // Body kinds & tags
     pub(super) area_nodes: HashSet<NodeId>,
     pub(super) character_nodes: HashSet<NodeId>,
     pub(super) rigid_nodes: HashSet<NodeId>,
@@ -137,15 +136,13 @@ impl Default for ColliderProps {
 }
 
 impl PhysicsWorld {
-    /// Return `true` when the physics world contains no rigid bodies or colliders.
     pub fn is_empty(&self) -> bool {
         self.rigid_body_set.is_empty() && self.collider_set.is_empty()
     }
 
-    /// Creates a new 2D physics world initialized with 60 Hz fixed timestep and downward gravity.
     pub fn new() -> Self {
         let character_controller = KinematicCharacterController {
-            up: Vector::new(0.0, -1.0), // Standard 2D coordinate system: -Y is up
+            up: Vector::new(0.0, -1.0),
             offset: CharacterLength::Absolute(0.01),
             slide: true,
             ..Default::default()
@@ -187,8 +184,6 @@ impl PhysicsWorld {
         }
     }
 
-    /// Add a StaticBody2D to the physics world.
-    /// Step the simulation by the fixed timestep.
     pub fn step(&mut self) {
         let physics_hooks = ();
         self.physics_pipeline.step(
@@ -208,7 +203,6 @@ impl PhysicsWorld {
         );
     }
 
-    /// Execute `move_and_slide` for a `CharacterBody2D`.
     pub fn move_and_slide(
         &mut self,
         character_id: &NodeId,
@@ -230,7 +224,6 @@ impl PhysicsWorld {
         };
 
         let Some(collider_handle) = first_collider else {
-            // No colliders attached: simply move without collision
             let movement = (desired_velocity.0 * dt, desired_velocity.1 * dt);
             if let Some(b) = self.rigid_body_set.get_mut(body_handle) {
                 b.set_translation(
@@ -309,7 +302,6 @@ impl PhysicsWorld {
             is_on_floor = true;
         }
 
-        // Apply effective translation to character rigid body
         let actual_translation = movement.translation;
         let new_pos = Vector::new(
             rb_pos.x + actual_translation.x,
@@ -334,54 +326,53 @@ impl PhysicsWorld {
         }
     }
 
-    /// Apply an impulse to a RigidBody2D.
-    pub fn apply_impulse(&mut self, id: &NodeId, impulse: (f32, f32)) {
-        if let Some(&body_handle) = self.node_to_body.get(id) {
+    pub fn apply_impulse(&mut self, body_id: &NodeId, impulse: (f32, f32)) {
+        if let Some(&body_handle) = self.node_to_body.get(body_id) {
             if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
                 body.apply_impulse(Vector::new(impulse.0, impulse.1), true);
             }
         }
     }
 
-    /// Apply a continuous force to a RigidBody2D.
-    pub fn apply_force(&mut self, id: &NodeId, force: (f32, f32)) {
-        if let Some(&body_handle) = self.node_to_body.get(id) {
+    pub fn apply_force(&mut self, body_id: &NodeId, force: (f32, f32)) {
+        if let Some(&body_handle) = self.node_to_body.get(body_id) {
             if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
                 body.add_force(Vector::new(force.0, force.1), true);
             }
         }
     }
 
-    pub fn is_rigid_body(&self, id: &NodeId) -> bool {
-        self.rigid_nodes.contains(id)
+    pub fn is_rigid_body(&self, body_id: &NodeId) -> bool {
+        self.rigid_nodes.contains(body_id)
     }
 
-    /// Retrieve the current global position of a body.
-    pub fn get_body_position(&self, id: &NodeId) -> Option<(f64, f64)> {
-        let handle = self.node_to_body.get(id)?;
+    pub fn get_body_position(&self, body_id: &NodeId) -> Option<(f64, f64)> {
+        let handle = self.node_to_body.get(body_id)?;
         let body = self.rigid_body_set.get(*handle)?;
         let t = body.translation();
         Some((t.x as f64, t.y as f64))
     }
 
-    /// Set the position of a body.
-    pub fn set_body_position(&mut self, id: &NodeId, pos: (f64, f64)) {
-        if let Some(&handle) = self.node_to_body.get(id) {
+    pub fn set_body_position(&mut self, body_id: &NodeId, pos: (f64, f64)) {
+        if let Some(&handle) = self.node_to_body.get(body_id) {
             if let Some(body) = self.rigid_body_set.get_mut(handle) {
                 body.set_translation(Vector::new(pos.0 as f32, pos.1 as f32), true);
             }
         }
     }
 
-    /// Retrieve the current rotation of a body.
-    pub fn get_body_rotation(&self, id: &NodeId) -> Option<f64> {
-        let handle = self.node_to_body.get(id)?;
+    pub fn get_body_rotation(&self, body_id: &NodeId) -> Option<f64> {
+        let handle = self.node_to_body.get(body_id)?;
         let body = self.rigid_body_set.get(*handle)?;
         Some(body.rotation().angle() as f64)
     }
 
-    /// Perform a 2D raycast query.
-    pub fn raycast(&self, from: (f32, f32), to: (f32, f32), mask: u32) -> Option<RaycastHit> {
+    pub fn raycast(
+        &self,
+        from: (f32, f32),
+        to: (f32, f32),
+        collision_mask: u32,
+    ) -> Option<RaycastHit> {
         let ray_origin = Vector::new(from.0, from.1);
         let dir = Vector::new(to.0 - from.0, to.1 - from.1);
         let max_toi = dir.length();
@@ -393,7 +384,7 @@ impl PhysicsWorld {
 
         let groups = InteractionGroups::new(
             Group::all(),
-            Group::from_bits_truncate(mask),
+            Group::from_bits_truncate(collision_mask),
             InteractionTestMode::And,
         );
         let filter = QueryFilter::default().groups(groups);
@@ -421,7 +412,6 @@ impl PhysicsWorld {
         })
     }
 
-    /// Drain queued collision events (body/area enter and exit).
     pub fn drain_events(&mut self) -> Vec<PhysicsEvent> {
         let mut raw_events = Vec::new();
         if let Ok(mut lock) = self.event_collector.events.lock() {
