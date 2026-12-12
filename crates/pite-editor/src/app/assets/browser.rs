@@ -228,54 +228,20 @@ impl EditorApp {
                 }
             }
 
-            let is_target = has_dnd && !is_source && row_resp.contains_pointer();
-            if is_target {
-                if is_valid_drop_target {
-                    self.hovered_asset_folder = Some(full.clone());
-                    ui.painter().rect_filled(
-                        rect,
-                        2.0,
-                        egui::Color32::from_rgba_unmultiplied(11, 147, 135, 45),
-                    );
-                    ui.painter().rect_stroke(
-                        rect,
-                        2.0,
-                        egui::Stroke::new(1.5, egui::Color32::from_rgb(11, 147, 135)),
-                        egui::StrokeKind::Middle,
-                    );
-                } else {
-                    ui.painter().rect_filled(
-                        rect,
-                        2.0,
-                        egui::Color32::from_rgba_unmultiplied(220, 80, 80, 30),
-                    );
-                    ui.painter().rect_stroke(
-                        rect,
-                        2.0,
-                        egui::Stroke::new(1.5, egui::Color32::from_rgb(220, 80, 80)),
-                        egui::StrokeKind::Middle,
-                    );
-                }
-            } else if is_source && has_dnd {
-                ui.painter().rect_filled(
-                    rect,
-                    2.0,
-                    egui::Color32::from_rgba_unmultiplied(255, 255, 255, 12),
-                );
-            } else if selected {
-                ui.painter()
-                    .rect_filled(rect, 2.0, ui.visuals().selection.bg_fill);
-            } else if row_resp.hovered() && !has_dnd {
-                ui.painter()
-                    .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+            let (hovered_drop, fg) = paint_asset_row_bg(
+                ui,
+                rect,
+                &row_resp,
+                has_dnd,
+                is_source,
+                is_valid_drop_target,
+                selected,
+            );
+            if hovered_drop {
+                self.hovered_asset_folder = Some(full.clone());
             }
 
             let p = ui.painter();
-            let fg = if selected {
-                crate::theme::TEXT
-            } else {
-                crate::theme::FAINT
-            };
 
             // Caret expand/collapse arrow
             let caret_icon = if open {
@@ -388,4 +354,59 @@ impl EditorApp {
             self.show_asset_file_row(ui, root, dir, &file);
         }
     }
+}
+
+/// Paints the background/drop-target highlight for an asset tree row and returns
+/// `(hovered_valid_drop_target, foreground_color)`.
+pub(super) fn paint_asset_row_bg(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    row_resp: &egui::Response,
+    has_dnd: bool,
+    is_source: bool,
+    is_valid_drop_target: bool,
+    selected: bool,
+) -> (bool, egui::Color32) {
+    let mut hovered_drop_target = false;
+    let is_target = has_dnd && !is_source && row_resp.contains_pointer();
+    if is_target {
+        let (fill, stroke) = if is_valid_drop_target {
+            hovered_drop_target = true;
+            (
+                egui::Color32::from_rgba_unmultiplied(11, 147, 135, 45),
+                egui::Color32::from_rgb(11, 147, 135),
+            )
+        } else {
+            (
+                egui::Color32::from_rgba_unmultiplied(220, 80, 80, 30),
+                egui::Color32::from_rgb(220, 80, 80),
+            )
+        };
+        ui.painter().rect_filled(rect, 2.0, fill);
+        ui.painter().rect_stroke(
+            rect,
+            2.0,
+            egui::Stroke::new(1.5, stroke),
+            egui::StrokeKind::Middle,
+        );
+    } else if is_source && has_dnd {
+        ui.painter().rect_filled(
+            rect,
+            2.0,
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 12),
+        );
+    } else if selected {
+        ui.painter()
+            .rect_filled(rect, 2.0, ui.visuals().selection.bg_fill);
+    } else if row_resp.hovered() && !has_dnd {
+        ui.painter()
+            .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+    }
+
+    let fg = if selected {
+        crate::theme::TEXT
+    } else {
+        crate::theme::FAINT
+    };
+    (hovered_drop_target, fg)
 }

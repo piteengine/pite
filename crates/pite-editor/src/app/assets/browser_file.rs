@@ -100,54 +100,20 @@ impl EditorApp {
             }
         }
 
-        let is_target = has_dnd && !is_source && row_resp.contains_pointer();
-        if is_target {
-            if is_valid_drop_target {
-                self.hovered_asset_folder = Some(dir.to_string());
-                ui.painter().rect_filled(
-                    rect,
-                    2.0,
-                    egui::Color32::from_rgba_unmultiplied(11, 147, 135, 45),
-                );
-                ui.painter().rect_stroke(
-                    rect,
-                    2.0,
-                    egui::Stroke::new(1.5, egui::Color32::from_rgb(11, 147, 135)),
-                    egui::StrokeKind::Middle,
-                );
-            } else {
-                ui.painter().rect_filled(
-                    rect,
-                    2.0,
-                    egui::Color32::from_rgba_unmultiplied(220, 80, 80, 30),
-                );
-                ui.painter().rect_stroke(
-                    rect,
-                    2.0,
-                    egui::Stroke::new(1.5, egui::Color32::from_rgb(220, 80, 80)),
-                    egui::StrokeKind::Middle,
-                );
-            }
-        } else if is_source && has_dnd {
-            ui.painter().rect_filled(
-                rect,
-                2.0,
-                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 12),
-            );
-        } else if selected {
-            ui.painter()
-                .rect_filled(rect, 2.0, ui.visuals().selection.bg_fill);
-        } else if row_resp.hovered() && !has_dnd {
-            ui.painter()
-                .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+        let (hovered_drop, fg) = super::browser::paint_asset_row_bg(
+            ui,
+            rect,
+            &row_resp,
+            has_dnd,
+            is_source,
+            is_valid_drop_target,
+            selected,
+        );
+        if hovered_drop {
+            self.hovered_asset_folder = Some(dir.to_string());
         }
 
         let p = ui.painter();
-        let fg = if selected {
-            crate::theme::TEXT
-        } else {
-            crate::theme::FAINT
-        };
 
         let f_rect = egui::Rect::from_min_size(
             egui::Pos2::new(rect.left() + 16.0, rect.center().y - 8.0),
