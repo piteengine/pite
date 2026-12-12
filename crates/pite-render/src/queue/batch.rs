@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Builds z-sorted sprite batches and encodes GPU render passes.
+
 use anyhow::Result;
 
 use crate::atlas::{self, Atlas};

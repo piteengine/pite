@@ -8,27 +8,21 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use fontdue::{Font, FontSettings};
 
-/// Bundled default font bytes (Inter Regular).
+/// Inter Regular.
 pub const FONT_BYTES: &[u8] = include_bytes!("../fonts/Inter-Regular.ttf");
 
-/// Rasterized text raster image buffer in RGBA8 format.
 pub struct BakedText {
-    /// Contiguous RGBA8 pixel bytes.
     pub rgba: Vec<u8>,
-    /// Pixel width.
     pub w: u32,
-    /// Pixel height.
     pub h: u32,
 }
 
-/// Font renderer and text rasterizer backed by `fontdue`.
 pub struct TextAtlas {
     font: Arc<Font>,
     custom_fonts: HashMap<String, Option<Arc<Font>>>,
 }
 
 impl TextAtlas {
-    /// Creates a text rasterizer initialized with the bundled Inter font.
     pub fn new() -> Result<Self> {
         let font = Font::from_bytes(FONT_BYTES, FontSettings::default())
             .map(Arc::new)
@@ -40,7 +34,6 @@ impl TextAtlas {
         })
     }
 
-    /// Drops a cached custom font so the next frame reloads it from disk/VFS.
     pub fn invalidate_font(&mut self, path: &str) {
         self.custom_fonts.remove(path);
     }
@@ -68,17 +61,14 @@ impl TextAtlas {
             .unwrap_or(&self.font)
     }
 
-    /// Checks if the loaded font contains a glyph for the given character.
     pub fn has_glyph(&self, ch: char) -> bool {
         self.font.lookup_glyph_index(ch) != 0
     }
 
-    /// Bakes a string into an RGBA8 pixel bitmap using the bundled Inter font.
     pub fn bake(&self, text: &str, px: f32, color: [u8; 4]) -> BakedText {
         Self::bake_with(&self.font, text, px, color)
     }
 
-    /// Bakes a string into an RGBA8 pixel bitmap using `font_path` (or bundled Inter as fallback).
     pub fn bake_with_font(
         &mut self,
         text: &str,
@@ -92,8 +82,7 @@ impl TextAtlas {
         }
     }
 
-    /// Bakes a string using an ordered fallback chain of font paths, ending with bundled Inter.
-    /// Each character selects the first font in the chain containing a non-zero glyph ID.
+    /// Each character uses the first font in `chain` containing its glyph, falling back to Inter.
     pub fn bake_with_chain(
         &mut self,
         text: &str,

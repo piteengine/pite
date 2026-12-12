@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! 2D hardware-accelerated rendering subsystem for the Pite game engine.
-//!
-//! Defines the `Renderer2D` trait and provides a pure-Rust `wgpu` implementation
-//! supporting batched sprite quad rendering, texture atlas sampling, font
-//! rasterization, and viewport projections.
+//! Provides 2D batched sprite, text, and shape rendering over `wgpu`.
 
 use anyhow::Result;
 

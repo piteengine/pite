@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Delegates `Renderer2D` queue, camera, and cache methods to `self.shared`.
 
-/// Delegates all [`Renderer2D`] queue/camera/cache methods to `self.shared`,
-/// leaving only `end_frame` to the concrete renderer target.
 macro_rules! delegate_renderer2d_to_shared {
     () => {
         fn begin_frame(&mut self) -> anyhow::Result<()> {

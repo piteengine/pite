@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for sprite batching, texture eviction, and clip-rect rendering.
+
 use std::collections::HashMap;
 
 use super::*;
@@ -85,9 +87,6 @@ fn z_index_and_consecutive_batching_preserves_draw_order() {
 
     let (batches, instances) = build_groups(sprites, &sizes, (0.0, 0.0), 1.0, (200, 100));
 
-    // Grouping by texture within z_index reduces batches from 4 to 3:
-    // z = -1: [tex_b (inst 0)]
-    // z =  0: [tex_a (inst 1, 2)], [tex_b (inst 3)]
     assert_eq!(batches.len(), 3);
     assert_eq!(batches[0].texture_id, 1);
     assert_eq!(batches[0].instance_range, 0..1);
@@ -200,13 +199,11 @@ fn push_clip_rect_splits_batches_and_clips_offscreen_pixels() {
         .unwrap();
     r.pop_clip_rect();
     let px = r.render_to_rgba().unwrap();
-    // Corner (0, 0) is outside clip [-16..16] -> background clear, not green
     assert!(
         px[1] < 100,
         "corner pixel should be clipped, got {:?}",
         &px[..4]
     );
-    // Center (32, 32) is inside clip -> green
     let mid = (32 * 64 + 32) * 4;
     assert!(
         px[mid + 1] > 200,

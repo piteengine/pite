@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Sprite-sheet atlases: frame metadata from a TOML sidecar (`.ptatlas`) plus
-//! the UV math the sprite pipeline needs.
-//!
-//! The frame table lives here because the renderer owns UVs and batches by
-//! texture key — one sheet means one texture, so every frame of it lands in
-//! the same draw call. `pite-assets` reuses [`parse_atlas`] to validate the
-//! same files for `check`.
+//! Parses, validates, and slices sprite-sheet atlas sidecars.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -13,13 +7,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-/// Current format version for `.ptatlas` files.
 pub const FORMAT_VERSION: u32 = 1;
 
-/// Sidecar suffix appended to a sheet's file stem.
 pub const SIDECAR_EXT: &str = "ptatlas";
 
-/// One frame inside the sheet, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AtlasFrame {
     pub x: u32,
@@ -49,7 +40,6 @@ impl AtlasFrame {
     }
 }
 
-/// One animation sequence inside the sheet.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AtlasAnimation {
     pub frames: Vec<String>,
@@ -57,7 +47,6 @@ pub struct AtlasAnimation {
     pub looping: bool,
 }
 
-/// A parsed sheet: its texture file plus named frames and animations.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Atlas {
     pub texture: String,
@@ -328,19 +317,16 @@ pub fn serialize_atlas(atlas: &Atlas) -> Result<String> {
     Ok(text)
 }
 
-/// Validate and write `atlas` to `path` as `.ptatlas` TOML.
 pub fn save_atlas(path: &Path, atlas: &Atlas) -> Result<()> {
     let text = serialize_atlas(atlas)?;
     std::fs::write(path, text).with_context(|| format!("cannot write atlas {}", path.display()))
 }
 
-/// Read image dimensions `(width, height)` from a sheet PNG without decoding full pixel buffers.
 pub fn sheet_dimensions(path: &Path) -> Result<(u32, u32)> {
     image::image_dimensions(path)
         .with_context(|| format!("cannot read image dimensions of {}", path.display()))
 }
 
-/// Decode a sheet image into `(width, height, rgba8)` for editor canvas preview and slicing.
 pub fn load_sheet_rgba(path: &Path) -> Result<(u32, u32, Vec<u8>)> {
     let img = image::open(path)
         .with_context(|| format!("cannot load sheet image {}", path.display()))?
@@ -349,7 +335,6 @@ pub fn load_sheet_rgba(path: &Path) -> Result<(u32, u32, Vec<u8>)> {
     Ok((w, h, img.into_raw()))
 }
 
-/// Parameters for cutting a uniform grid of frames from a sprite sheet.
 #[derive(Debug, Clone)]
 pub struct GridSliceSpec {
     pub sheet_size: (u32, u32),
