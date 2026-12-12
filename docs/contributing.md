@@ -22,6 +22,13 @@ We welcome contributions across all areas of the project—code, documentation, 
 - Never commit credentials, local filesystem paths, or build artifacts (`target/`, `_cache/`).
 - Follow [How to create a PR](developer/pr-guide.md) guide for complete instructions.
 
+## Code Style Guide
+
+- **Code over comments:** Avoid `//` comments. If a block of code needs a comment to explain what it does, refactor it—extract a well-named helper, simplify control flow, or use clearer types and variable names—until it reads cleanly on its own.
+- **Module headers:** Every `.rs` file must begin (immediately after the SPDX header) with a short `//!` doc comment stating what the module was created for, not a list of its items (lists drift).
+- **Minimal public docs:** Give public types, functions, and parameters descriptive names so they are self-documenting without `///` comments. Add `///` only for non-obvious contracts, units, or edge cases that cannot be conveyed by names and types alone.
+- **Single responsibility and abstraction:** Keep functions small, single-purpose, and at one level of abstraction with shallow nesting. Follow Command-Query Separation and share helpers instead of duplicating logic.
+
 ## Continuous Integration
 
 Every pull request must pass the full workspace verification suite:
