@@ -3,6 +3,7 @@ mod atlas;
 mod atlas_canvas;
 mod atlas_lists;
 mod atlas_ui;
+mod color_picker;
 mod custom_tilemap;
 mod inherited_props;
 mod props;
