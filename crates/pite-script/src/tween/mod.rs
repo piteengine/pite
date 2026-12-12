@@ -10,7 +10,7 @@ pub use curve::{eval_curve, EaseType, TransType, TweenValue};
 pub(crate) use py_api::create_tween;
 pub use py_api::{PyPropertyTweener, PyTween};
 
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use pyo3::prelude::*;
 
@@ -30,7 +30,7 @@ pub(super) enum TweenStep {
         done: bool,
     },
     Callback {
-        func: Py<PyAny>,
+        func: Arc<Py<PyAny>>,
         delay: f64,
         elapsed: f64,
         done: bool,
@@ -135,7 +135,7 @@ pub fn tween_clear() {
 /// Advance all active tweens by `delta` seconds, updating `host`'s `NodeTree` in one write lock
 /// and firing any completed callbacks under a single GIL acquisition. Returns error messages.
 pub fn tween_tick(host: &ScriptHost, delta: f64) -> Vec<String> {
-    let mut callbacks_to_run: Vec<Py<PyAny>> = Vec::new();
+    let mut callbacks_to_run: Vec<Arc<Py<PyAny>>> = Vec::new();
     let mut reg = lock_tweens();
 
     if reg.tweens.is_empty() {
@@ -148,7 +148,6 @@ pub fn tween_tick(host: &ScriptHost, delta: f64) -> Vec<String> {
                 continue;
             }
             if tween.groups.is_empty() {
-                tween.killed = true;
                 continue;
             }
             while tween.current_group < tween.groups.len() {
@@ -209,9 +208,7 @@ pub fn tween_tick(host: &ScriptHost, delta: f64) -> Vec<String> {
                             *elapsed += delta;
                             if *elapsed >= *delay {
                                 *done = true;
-                                Python::attach(|py| {
-                                    callbacks_to_run.push(func.clone_ref(py));
-                                });
+                                callbacks_to_run.push(Arc::clone(func));
                             }
                         }
                         TweenStep::Interval {
@@ -252,7 +249,7 @@ pub fn tween_tick(host: &ScriptHost, delta: f64) -> Vec<String> {
                 } else {
                     tween.killed = true;
                     if let Some(cb) = tween.on_finished.take() {
-                        callbacks_to_run.push(cb);
+                        callbacks_to_run.push(Arc::new(cb));
                     }
                 }
             }

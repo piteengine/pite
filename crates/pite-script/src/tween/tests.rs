@@ -187,3 +187,51 @@ assert not t3.is_running()
     }
     tween_clear();
 }
+
+#[test]
+fn empty_tween_survives_tick_until_steps_added() {
+    let _guard = crate::host::HOST_SERIAL.lock().unwrap();
+    crate::ensure_python_init();
+    tween_clear();
+
+    let tree = pite_core::NodeTree::new();
+    let host = std::sync::Arc::new(ScriptHost::new(tree));
+    let tw = create_tween();
+
+    assert!(tween_tick(&host, 0.016).is_empty());
+    {
+        let reg = lock_tweens();
+        assert!(reg.tweens.iter().any(|t| t.id == tw.id && !t.killed));
+    }
+
+    let called = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let called_clone = called.clone();
+    let cb: Py<PyAny> = Python::attach(|py| {
+        pyo3::types::PyCFunction::new_closure(
+            py,
+            None,
+            None,
+            move |_args: &Bound<'_, pyo3::types::PyTuple>,
+                  _kwargs: Option<&Bound<'_, pyo3::types::PyDict>>| {
+                called_clone.store(true, std::sync::atomic::Ordering::SeqCst);
+            },
+        )
+        .unwrap()
+        .into_any()
+        .unbind()
+    });
+    {
+        let mut reg = lock_tweens();
+        let entry = reg.tweens.iter_mut().find(|t| t.id == tw.id).unwrap();
+        entry.push_step(TweenStep::Callback {
+            func: std::sync::Arc::new(cb),
+            delay: 0.0,
+            elapsed: 0.0,
+            done: false,
+        });
+    }
+
+    assert!(tween_tick(&host, 0.016).is_empty());
+    assert!(called.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(lock_tweens().tweens.is_empty());
+}

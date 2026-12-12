@@ -66,7 +66,7 @@ impl PyTween {
             return Ok(self.clone());
         };
         entry.push_step(TweenStep::Callback {
-            func,
+            func: std::sync::Arc::new(func),
             delay: delay.max(0.0),
             elapsed: 0.0,
             done: false,
