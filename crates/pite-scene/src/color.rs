@@ -13,25 +13,12 @@ use pite_core::Color;
 /// Parse `#RGB`, `#RRGGBB`, or `#RRGGBBAA` (case-insensitive, `#` optional).
 /// Returns `None` for other lengths or non-hex characters.
 pub fn parse_hex_color(s: &str) -> Option<Color> {
-    let hex = s.strip_prefix('#').unwrap_or(s);
-    let byte = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
-    let nibble = |i: usize| u8::from_str_radix(hex.get(i..i + 1)?, 16).ok();
-    match hex.len() {
-        3 => Some(Color::new(
-            nibble(0)? * 17,
-            nibble(1)? * 17,
-            nibble(2)? * 17,
-            255,
-        )),
-        6 => Some(Color::new(byte(0)?, byte(2)?, byte(4)?, 255)),
-        8 => Some(Color::new(byte(0)?, byte(2)?, byte(4)?, byte(6)?)),
-        _ => None,
-    }
+    Color::from_hex(s)
 }
 
 /// Canonical lowercase `#rrggbbaa` (always 8 digits, alpha included).
 pub fn format_hex_color(c: Color) -> String {
-    format!("#{:02x}{:02x}{:02x}{:02x}", c.r, c.g, c.b, c.a)
+    c.to_hex()
 }
 
 #[cfg(test)]

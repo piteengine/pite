@@ -3,21 +3,13 @@ use eframe::egui;
 use egui_phosphor::regular;
 
 pub(super) fn parse_hex_color(hex: &str) -> Option<egui::Color32> {
-    let s = hex.trim().strip_prefix('#').unwrap_or(hex.trim());
-    let r = u8::from_str_radix(s.get(0..2)?, 16).ok()?;
-    let g = u8::from_str_radix(s.get(2..4)?, 16).ok()?;
-    let b = u8::from_str_radix(s.get(4..6)?, 16).ok()?;
-    let a = if s.len() >= 8 {
-        u8::from_str_radix(s.get(6..8)?, 16).ok()?
-    } else {
-        255
-    };
-    Some(egui::Color32::from_rgba_unmultiplied(r, g, b, a))
+    pite_core::Color::from_hex(hex.trim())
+        .map(|c| egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a))
 }
 
 pub(super) fn format_hex_color(c: egui::Color32) -> String {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
-    format!("#{:02x}{:02x}{:02x}{:02x}", r, g, b, a)
+    pite_core::Color::new(r, g, b, a).to_hex()
 }
 
 pub(super) fn contrast_color(c: egui::Color32) -> egui::Color32 {

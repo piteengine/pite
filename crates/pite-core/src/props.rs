@@ -47,6 +47,39 @@ impl Color {
     pub const fn to_array(self) -> [u8; 4] {
         [self.r, self.g, self.b, self.a]
     }
+
+    /// Parses `#RGB`, `#RRGGBB`, or `#RRGGBBAA` (case-insensitive, `#` optional).
+    pub fn from_hex(s: &str) -> Option<Self> {
+        let hex = s.strip_prefix('#').unwrap_or(s);
+        let byte = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
+        let nibble = |i: usize| u8::from_str_radix(hex.get(i..i + 1)?, 16).ok();
+        match hex.len() {
+            3 => Some(Self::new(
+                nibble(0)? * 17,
+                nibble(1)? * 17,
+                nibble(2)? * 17,
+                255,
+            )),
+            6 => Some(Self::new(byte(0)?, byte(2)?, byte(4)?, 255)),
+            8 => Some(Self::new(byte(0)?, byte(2)?, byte(4)?, byte(6)?)),
+            _ => None,
+        }
+    }
+
+    /// Formats as lowercase `#rrggbbaa`.
+    pub fn to_hex(self) -> String {
+        self.to_string()
+    }
+}
+
+impl fmt::Display for Color {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "#{:02x}{:02x}{:02x}{:02x}",
+            self.r, self.g, self.b, self.a
+        )
+    }
 }
 
 impl Default for Color {

@@ -154,8 +154,8 @@ impl TweenValue {
             return Ok(Self::Color(r, g, b, a));
         }
         if let Ok(s) = obj.extract::<String>() {
-            if let Some(c) = parse_hex_color(&s) {
-                return Ok(Self::Color(c.0, c.1, c.2, c.3));
+            if let Some(c) = pite_core::Color::from_hex(&s) {
+                return Ok(Self::Color(c.r, c.g, c.b, c.a));
             }
             return Err(pyo3::exceptions::PyValueError::new_err(format!(
                 "invalid color string {s:?} for tween"
@@ -193,15 +193,5 @@ impl TweenValue {
             Self::Vec2(x, y) => pite_core::PropValue::Vec2(x, y),
             Self::Color(r, g, b, a) => pite_core::PropValue::Color(r, g, b, a),
         }
-    }
-}
-
-fn parse_hex_color(s: &str) -> Option<(u8, u8, u8, u8)> {
-    let hex = s.strip_prefix('#')?;
-    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
-    match hex.len() {
-        6 => Some((byte(0)?, byte(2)?, byte(4)?, 255)),
-        8 => Some((byte(0)?, byte(2)?, byte(4)?, byte(6)?)),
-        _ => None,
     }
 }
