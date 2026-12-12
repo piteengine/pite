@@ -321,7 +321,7 @@ impl ScriptHost {
                 .map_err(|_| anyhow::anyhow!("{node_path}: method {method:?} not found"))?;
             let mut py_args = Vec::with_capacity(args.len());
             for arg in args {
-                py_args.push(crate::python::prop_value_to_py(py, arg)?);
+                py_args.push(crate::host::proxy::prop_val_to_py(py, arg)?);
             }
             let tuple = PyTuple::new(py, py_args).map_err(|e| anyhow::anyhow!("{e}"))?;
             if let Err(e) = callable.call(tuple, None) {
