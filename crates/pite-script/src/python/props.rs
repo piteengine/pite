@@ -299,15 +299,7 @@ macro_rules! pite_props {
                     // the same object we're about to mutate (`self.position =
                     // self.position`), so we must not hold a mutable borrow
                     // while extracting.
-                    let (x, y) = if let Ok(other) = val.extract::<$crate::vec2::Vec2>() {
-                        (other.x(), other.y())
-                    } else if let Ok(t) = val.extract::<(f64, f64)>() {
-                        t
-                    } else {
-                        return Err(::pyo3::exceptions::PyTypeError::new_err(
-                            concat!(stringify!($key), " must be Vec2 or (x, y) tuple"),
-                        ));
-                    };
+                    let (x, y) = $crate::python::extract_vec2_from_py(val)?;
                     let obj = slf.borrow().$key.clone_ref(py);
                     if obj.borrow(py).target.is_none() {
                         if let Ok((host, node)) =

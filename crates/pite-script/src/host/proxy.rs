@@ -12,11 +12,8 @@ pub struct NodeProxy {
     target: String,
 }
 
-#[pymethods]
 impl NodeProxy {
-    #[getter]
-    fn position(&self) -> PyResult<crate::vec2::Vec2> {
-        use pite_core::PropValue;
+    fn with_target<R>(&self, read: impl FnOnce(&pite_core::Node) -> R) -> PyResult<R> {
         self.host.with_tree(|tree| {
             let node = tree
                 .get(&NodeId::from(self.target.clone()))
@@ -26,131 +23,77 @@ impl NodeProxy {
                         self.target
                     ))
                 })?;
-            match node.props.get("position") {
-                Some(PropValue::Vec2(x, y)) => Ok(crate::vec2::Vec2::new(*x, *y)),
-                _ => Ok(crate::vec2::Vec2::new(0.0, 0.0)),
-            }
+            Ok(read(node))
         })
+    }
+
+    fn set_prop(&self, key: &str, value: pite_core::PropValue) {
+        self.host.with_tree_mut(|tree| {
+            if let Some(node) = tree.get_mut(&NodeId::from(self.target.clone())) {
+                node.props.insert(key.to_string(), value);
+            }
+        });
+    }
+
+    fn vec2_prop(&self, key: &str) -> PyResult<crate::vec2::Vec2> {
+        self.with_target(|node| match node.props.get(key) {
+            Some(pite_core::PropValue::Vec2(x, y)) => crate::vec2::Vec2::new(*x, *y),
+            _ => crate::vec2::Vec2::new(0.0, 0.0),
+        })
+    }
+}
+
+#[pymethods]
+impl NodeProxy {
+    #[getter]
+    fn position(&self) -> PyResult<crate::vec2::Vec2> {
+        self.vec2_prop("position")
     }
 
     #[setter]
     fn set_position(&self, val: &Bound<'_, PyAny>) -> PyResult<()> {
-        let (x, y) = if let Ok(v) = val.extract::<crate::vec2::Vec2>() {
-            (v.x, v.y)
-        } else if let Ok(t) = val.extract::<(f64, f64)>() {
-            t
-        } else {
-            return Err(pyo3::exceptions::PyTypeError::new_err(
-                "position must be Vec2 or (x, y) tuple",
-            ));
-        };
-        use pite_core::PropValue;
-        self.host.with_tree_mut(|tree| {
-            if let Some(node) = tree.get_mut(&NodeId::from(self.target.clone())) {
-                node.props
-                    .insert("position".to_string(), PropValue::Vec2(x, y));
-            }
-        });
+        let (x, y) = crate::python::extract_vec2_from_py(val)?;
+        self.set_prop("position", pite_core::PropValue::Vec2(x, y));
         Ok(())
     }
 
     #[getter]
     fn text(&self) -> PyResult<String> {
-        use pite_core::PropValue;
-        self.host.with_tree(|tree| {
-            let node = tree
-                .get(&NodeId::from(self.target.clone()))
-                .ok_or_else(|| {
-                    pyo3::exceptions::PyKeyError::new_err(format!(
-                        "node {:?} no longer exists",
-                        self.target
-                    ))
-                })?;
-            match node.props.get("text") {
-                Some(PropValue::Str(s)) => Ok(s.clone()),
-                _ => Ok(String::new()),
-            }
+        self.with_target(|node| match node.props.get("text") {
+            Some(pite_core::PropValue::Str(s)) => s.clone(),
+            _ => String::new(),
         })
     }
 
     #[setter]
     fn set_text(&self, text: String) {
-        use pite_core::PropValue;
-        self.host.with_tree_mut(|tree| {
-            if let Some(node) = tree.get_mut(&NodeId::from(self.target.clone())) {
-                node.props.insert("text".to_string(), PropValue::Str(text));
-            }
-        });
+        self.set_prop("text", pite_core::PropValue::Str(text));
     }
 
     #[getter]
     fn size(&self) -> PyResult<crate::vec2::Vec2> {
-        use pite_core::PropValue;
-        self.host.with_tree(|tree| {
-            let node = tree
-                .get(&NodeId::from(self.target.clone()))
-                .ok_or_else(|| {
-                    pyo3::exceptions::PyKeyError::new_err(format!(
-                        "node {:?} no longer exists",
-                        self.target
-                    ))
-                })?;
-            match node.props.get("size") {
-                Some(PropValue::Vec2(w, h)) => Ok(crate::vec2::Vec2::new(*w, *h)),
-                _ => Ok(crate::vec2::Vec2::new(0.0, 0.0)),
-            }
-        })
+        self.vec2_prop("size")
     }
 
     #[setter]
     fn set_size(&self, val: &Bound<'_, PyAny>) -> PyResult<()> {
-        let (w, h) = if let Ok(v) = val.extract::<crate::vec2::Vec2>() {
-            (v.x, v.y)
-        } else if let Ok(t) = val.extract::<(f64, f64)>() {
-            t
-        } else {
-            return Err(pyo3::exceptions::PyTypeError::new_err(
-                "size must be Vec2 or (w, h) tuple",
-            ));
-        };
-        use pite_core::PropValue;
-        self.host.with_tree_mut(|tree| {
-            if let Some(node) = tree.get_mut(&NodeId::from(self.target.clone())) {
-                node.props.insert("size".to_string(), PropValue::Vec2(w, h));
-            }
-        });
+        let (w, h) = crate::python::extract_vec2_from_py(val)?;
+        self.set_prop("size", pite_core::PropValue::Vec2(w, h));
         Ok(())
     }
 
     #[getter]
     fn color(&self) -> PyResult<(u8, u8, u8, u8)> {
-        use pite_core::PropValue;
-        self.host.with_tree(|tree| {
-            let node = tree
-                .get(&NodeId::from(self.target.clone()))
-                .ok_or_else(|| {
-                    pyo3::exceptions::PyKeyError::new_err(format!(
-                        "node {:?} no longer exists",
-                        self.target
-                    ))
-                })?;
-            match node.props.get("color") {
-                Some(PropValue::Color(r, g, b, a)) => Ok((*r, *g, *b, *a)),
-                _ => Ok((255, 255, 255, 255)),
-            }
+        self.with_target(|node| match node.props.get("color") {
+            Some(pite_core::PropValue::Color(r, g, b, a)) => (*r, *g, *b, *a),
+            _ => (255, 255, 255, 255),
         })
     }
 
     #[setter]
     fn set_color(&self, val: &Bound<'_, PyAny>) -> PyResult<()> {
         let c = crate::python::extract_color_from_py(val)?;
-        use pite_core::PropValue;
-        self.host.with_tree_mut(|tree| {
-            if let Some(node) = tree.get_mut(&NodeId::from(self.target.clone())) {
-                node.props
-                    .insert("color".to_string(), PropValue::Color(c.r, c.g, c.b, c.a));
-            }
-        });
+        self.set_prop("color", pite_core::PropValue::Color(c.r, c.g, c.b, c.a));
         Ok(())
     }
 
@@ -187,11 +130,7 @@ impl NodeProxy {
             let schema_props = schemas.all_props(&type_name);
             if let Some(prop_schema) = schema_props.iter().find(|p| p.key == name) {
                 let prop_val = prop_val_from_py(&prop_schema.hint, &val)?;
-                self.host.with_tree_mut(|tree| {
-                    if let Some(node) = tree.get_mut(&NodeId::from(self.target.clone())) {
-                        node.props.insert(name.clone(), prop_val);
-                    }
-                });
+                self.set_prop(&name, prop_val);
                 return Ok(());
             }
         }
@@ -282,15 +221,7 @@ pub(crate) fn prop_val_from_py(
         pite_core::PropHintSpec::Int { .. } => Ok(pite_core::PropValue::Int(val.extract::<i64>()?)),
         pite_core::PropHintSpec::Bool => Ok(pite_core::PropValue::Bool(val.extract::<bool>()?)),
         pite_core::PropHintSpec::Vec2 { .. } => {
-            let (x, y) = if let Ok(v) = val.extract::<crate::vec2::Vec2>() {
-                (v.x(), v.y())
-            } else if let Ok(t) = val.extract::<(f64, f64)>() {
-                t
-            } else {
-                return Err(pyo3::exceptions::PyTypeError::new_err(
-                    "expected Vec2 or (x, y)",
-                ));
-            };
+            let (x, y) = crate::python::extract_vec2_from_py(val)?;
             Ok(pite_core::PropValue::Vec2(x, y))
         }
         _ => Ok(pite_core::PropValue::Str(val.extract::<String>()?)),

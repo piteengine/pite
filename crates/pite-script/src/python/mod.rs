@@ -93,3 +93,16 @@ pub(crate) fn extract_color_from_py(val: &Bound<'_, PyAny>) -> PyResult<pite_cor
         ))
     }
 }
+
+/// Extracts `(x, y)` from a Python [`crate::vec2::Vec2`] or `(x, y)` tuple.
+pub(crate) fn extract_vec2_from_py(val: &Bound<'_, PyAny>) -> PyResult<(f64, f64)> {
+    if let Ok(v) = val.extract::<crate::vec2::Vec2>() {
+        Ok((v.x(), v.y()))
+    } else if let Ok(t) = val.extract::<(f64, f64)>() {
+        Ok(t)
+    } else {
+        Err(pyo3::exceptions::PyTypeError::new_err(
+            "expected Vec2 or (x, y) tuple",
+        ))
+    }
+}
