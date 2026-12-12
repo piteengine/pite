@@ -166,56 +166,49 @@ impl PyEditorUI {
     }
 
     fn collapsing(&self, py: Python<'_>, title: &str, callback: Py<PyAny>) -> PyResult<()> {
-        with_scoped_ui(self.token, |ui| {
-            let mut inner_err: Option<PyErr> = None;
-            ui.collapsing(title, |inner| {
-                UI_IN_USE.with(|c| c.set(false));
-                let (_guard, inner_ui) = EditorUiScope::enter(inner);
-                if let Err(e) = callback.call1(py, (inner_ui,)) {
-                    inner_err = Some(e);
-                }
-                UI_IN_USE.with(|c| c.set(true));
-            });
-            if let Some(e) = inner_err {
-                return Err(e);
-            }
-            Ok(())
-        })
+        call_nested_ui(self.token, py, NestedLayout::Collapsing(title), &callback)
     }
 
     fn horizontal(&self, py: Python<'_>, callback: Py<PyAny>) -> PyResult<()> {
-        with_scoped_ui(self.token, |ui| {
-            let mut inner_err: Option<PyErr> = None;
-            ui.horizontal(|inner| {
-                UI_IN_USE.with(|c| c.set(false));
-                let (_guard, inner_ui) = EditorUiScope::enter(inner);
-                if let Err(e) = callback.call1(py, (inner_ui,)) {
-                    inner_err = Some(e);
-                }
-                UI_IN_USE.with(|c| c.set(true));
-            });
-            if let Some(e) = inner_err {
-                return Err(e);
-            }
-            Ok(())
-        })
+        call_nested_ui(self.token, py, NestedLayout::Horizontal, &callback)
     }
 
     fn vertical(&self, py: Python<'_>, callback: Py<PyAny>) -> PyResult<()> {
-        with_scoped_ui(self.token, |ui| {
-            let mut inner_err: Option<PyErr> = None;
-            ui.vertical(|inner| {
-                UI_IN_USE.with(|c| c.set(false));
-                let (_guard, inner_ui) = EditorUiScope::enter(inner);
-                if let Err(e) = callback.call1(py, (inner_ui,)) {
-                    inner_err = Some(e);
-                }
-                UI_IN_USE.with(|c| c.set(true));
-            });
-            if let Some(e) = inner_err {
-                return Err(e);
-            }
-            Ok(())
-        })
+        call_nested_ui(self.token, py, NestedLayout::Vertical, &callback)
     }
+}
+
+enum NestedLayout<'a> {
+    Collapsing(&'a str),
+    Horizontal,
+    Vertical,
+}
+
+fn call_nested_ui(
+    token: u64,
+    py: Python<'_>,
+    layout: NestedLayout<'_>,
+    callback: &Py<PyAny>,
+) -> PyResult<()> {
+    with_scoped_ui(token, |ui| {
+        let mut err = None;
+        let run = |inner: &mut egui::Ui| {
+            UI_IN_USE.with(|c| c.set(false));
+            let (_guard, inner_ui) = EditorUiScope::enter(inner);
+            err = callback.call1(py, (inner_ui,)).err();
+            UI_IN_USE.with(|c| c.set(true));
+        };
+        match layout {
+            NestedLayout::Collapsing(title) => {
+                ui.collapsing(title, run);
+            }
+            NestedLayout::Horizontal => {
+                ui.horizontal(run);
+            }
+            NestedLayout::Vertical => {
+                ui.vertical(run);
+            }
+        }
+        err.map_or(Ok(()), Err)
+    })
 }
