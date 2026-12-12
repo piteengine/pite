@@ -237,27 +237,16 @@ fn download(
                 .all(|&p| pite_export::player::find_cached_player(p).is_none());
         if all_missing {
             pite_export::player::download_and_extract_allplatforms(ui)?;
-            for &p in &platforms {
-                let path = pite_export::player::ensure_player_binary(p, ui)?;
-                ui.verbose_note(Spans::new().plain("  ").strong(path.display().to_string()));
-                artifacts.push(Artifact {
-                    kind: "player",
-                    platform: p.to_string(),
-                    status: "ready",
-                    detail: path.display().to_string(),
-                });
-            }
-        } else {
-            for &p in &platforms {
-                let path = pite_export::player::ensure_player_binary(p, ui)?;
-                ui.verbose_note(Spans::new().plain("  ").strong(path.display().to_string()));
-                artifacts.push(Artifact {
-                    kind: "player",
-                    platform: p.to_string(),
-                    status: "ready",
-                    detail: path.display().to_string(),
-                });
-            }
+        }
+        for &p in &platforms {
+            let path = pite_export::player::ensure_player_binary(p, ui)?;
+            ui.verbose_note(Spans::new().plain("  ").strong(path.display().to_string()));
+            artifacts.push(Artifact {
+                kind: "player",
+                platform: p.to_string(),
+                status: "ready",
+                detail: path.display().to_string(),
+            });
         }
     }
 
