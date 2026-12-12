@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::path::{Path, PathBuf};
+
 use super::*;
+use crate::ScriptBackend;
 
 fn fixture(dir: &Path, name: &str, text: &str) -> String {
     let path = dir.join(name);
