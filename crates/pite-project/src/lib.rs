@@ -150,25 +150,56 @@ pub struct VendorEntry {
     pub direct: bool,
 }
 
-/// Loads and parses a `pite.toml` manifest from the given directory.
-pub fn load_manifest(dir: &Path) -> Result<PiteManifest> {
-    let path = dir.join(MANIFEST_FILE);
-    let text = pite_core::vfs::read_to_string(&path).map_err(|source| ProjectError::Io {
-        path: path.clone(),
+pub(crate) fn load_toml_vfs<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let text = pite_core::vfs::read_to_string(path).map_err(|source| ProjectError::Io {
+        path: path.to_path_buf(),
         source,
     })?;
-    toml::from_str(&text).map_err(|source| ProjectError::TomlParse { path, source })
+    toml::from_str(&text).map_err(|source| ProjectError::TomlParse {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+pub(crate) fn load_toml_fs<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let text = std::fs::read_to_string(path).map_err(|source| ProjectError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    toml::from_str(&text).map_err(|source| ProjectError::TomlParse {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+pub(crate) fn save_toml<T: serde::Serialize>(path: &Path, value: &T) -> Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|source| ProjectError::Io {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    let mut text = toml::to_string_pretty(value)?;
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    std::fs::write(path, text).map_err(|source| ProjectError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// Loads and parses a `pite.toml` manifest from the given directory.
+pub fn load_manifest(dir: &Path) -> Result<PiteManifest> {
+    load_toml_vfs(&dir.join(MANIFEST_FILE))
 }
 
 /// Write the manifest back to `dir/pite.toml`. Serializes through
 /// `toml::Value` (sorted tables) so saves are byte-stable even with unknown
 /// `extra` keys aboard; known fields land alphabetically on disk.
 pub fn save_manifest(dir: &Path, manifest: &PiteManifest) -> Result<()> {
-    let path = dir.join(MANIFEST_FILE);
     let value = toml::Value::try_from(manifest)?;
-    let mut text = toml::to_string_pretty(&value)?;
-    text.push('\n');
-    std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })
+    save_toml(&dir.join(MANIFEST_FILE), &value)
 }
 
 /// Replacement for a deprecated manifest key, if any. Empty today: the

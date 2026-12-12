@@ -84,22 +84,13 @@ pub fn normalize_workspace_path(workspace: &Path) -> String {
 /// Returns [`ProjectError::Io`] if reading fails for a reason other than
 /// `NotFound`, or [`ProjectError::TomlParse`] if the file contains invalid TOML.
 pub fn load_trusted_workspaces_from(store_path: &Path) -> Result<TrustedWorkspaces> {
-    let text = match std::fs::read_to_string(store_path) {
-        Ok(text) => text,
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(TrustedWorkspaces::default());
+    match crate::load_toml_fs(store_path) {
+        Ok(store) => Ok(store),
+        Err(ProjectError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
+            Ok(TrustedWorkspaces::default())
         }
-        Err(source) => {
-            return Err(ProjectError::Io {
-                path: store_path.to_path_buf(),
-                source,
-            });
-        }
-    };
-    toml::from_str(&text).map_err(|source| ProjectError::TomlParse {
-        path: store_path.to_path_buf(),
-        source,
-    })
+        Err(err) => Err(err),
+    }
 }
 
 /// Persists `store` as deterministic pretty-printed TOML at `store_path`.
@@ -108,20 +99,7 @@ pub fn load_trusted_workspaces_from(store_path: &Path) -> Result<TrustedWorkspac
 /// Returns [`ProjectError::Io`] on directory creation or write failure, or
 /// [`ProjectError::TomlEncode`] if serialization fails.
 pub fn save_trusted_workspaces_to(store_path: &Path, store: &TrustedWorkspaces) -> Result<()> {
-    if let Some(parent) = store_path.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| ProjectError::Io {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
-    let mut text = toml::to_string_pretty(store)?;
-    if !text.ends_with('\n') {
-        text.push('\n');
-    }
-    std::fs::write(store_path, text).map_err(|source| ProjectError::Io {
-        path: store_path.to_path_buf(),
-        source,
-    })
+    crate::save_toml(store_path, store)
 }
 
 /// Returns `true` if `workspace` is recorded in `store_path`.

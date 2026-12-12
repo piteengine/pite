@@ -12,7 +12,7 @@ use pite_core::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::error::{ProjectError, Result};
+use crate::error::Result;
 use crate::PiteManifest;
 
 /// Standard plugin manifest filename located inside `res://plugins/<id>/`.
@@ -293,12 +293,7 @@ pub fn is_pite_version_compatible(required: &str, engine: &str) -> bool {
 /// # Errors
 /// Returns [`ProjectError::Io`] or [`ProjectError::TomlParse`] on failure.
 pub fn load_plugin_manifest(dir: &Path) -> Result<PluginManifest> {
-    let path = dir.join(PLUGIN_MANIFEST_FILE);
-    let text = std::fs::read_to_string(&path).map_err(|source| ProjectError::Io {
-        path: path.clone(),
-        source,
-    })?;
-    toml::from_str(&text).map_err(|source| ProjectError::TomlParse { path, source })
+    crate::load_toml_fs(&dir.join(PLUGIN_MANIFEST_FILE))
 }
 
 /// Writes `manifest` as pretty-printed `plugin.toml` inside `dir`.
@@ -306,16 +301,7 @@ pub fn load_plugin_manifest(dir: &Path) -> Result<PluginManifest> {
 /// # Errors
 /// Returns [`ProjectError::Io`] or [`ProjectError::TomlEncode`] on failure.
 pub fn save_plugin_manifest(dir: &Path, manifest: &PluginManifest) -> Result<()> {
-    std::fs::create_dir_all(dir).map_err(|source| ProjectError::Io {
-        path: dir.to_path_buf(),
-        source,
-    })?;
-    let path = dir.join(PLUGIN_MANIFEST_FILE);
-    let mut text = toml::to_string_pretty(manifest)?;
-    if !text.ends_with('\n') {
-        text.push('\n');
-    }
-    std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })
+    crate::save_toml(&dir.join(PLUGIN_MANIFEST_FILE), manifest)
 }
 
 fn prop_def_from_plugin(

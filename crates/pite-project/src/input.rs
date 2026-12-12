@@ -123,14 +123,7 @@ pub fn load_input_map(project_dir: &Path) -> Result<InputMapFile> {
     if !pite_core::vfs::is_file(&path) {
         return Ok(InputMapFile::default());
     }
-    let text = pite_core::vfs::read_to_string(&path).map_err(|source| ProjectError::Io {
-        path: path.clone(),
-        source,
-    })?;
-    let map: InputMapFile = toml::from_str(&text).map_err(|source| ProjectError::TomlParse {
-        path: path.clone(),
-        source,
-    })?;
+    let map: InputMapFile = crate::load_toml_vfs(&path)?;
     if map.format_version != INPUT_MAP_FORMAT_VERSION {
         return Err(ProjectError::Validation(format!(
             "{}: unsupported format_version {} (expected {})",
@@ -160,10 +153,7 @@ pub fn validate_input_map(map: &InputMapFile) -> Vec<String> {
 
 /// Save `map` deterministically to `<project_dir>/input.pite.toml`.
 pub fn save_input_map(project_dir: &Path, map: &InputMapFile) -> Result<()> {
-    let path = project_dir.join(INPUT_MAP_FILE);
-    let text = toml::to_string_pretty(map)?;
-    std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
-    Ok(())
+    crate::save_toml(&project_dir.join(INPUT_MAP_FILE), map)
 }
 
 #[cfg(test)]
