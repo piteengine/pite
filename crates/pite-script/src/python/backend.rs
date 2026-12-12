@@ -202,25 +202,28 @@ impl Pyo3Backend {
                     self.file.display()
                 )
             })?;
-            let owned: Py<PyAny> = instance.into();
-            owned.bind(py).setattr("node_path", &self.node_path)?;
-            if let Some(host) = &self.host {
-                if let Ok(pos_attr) = owned.bind(py).getattr("position") {
-                    if let Ok(mut vec2_bound) =
-                        pos_attr.extract::<pyo3::PyRefMut<crate::vec2::Vec2>>()
-                    {
-                        vec2_bound.set_target(
-                            host.clone(),
-                            self.node_path.clone(),
-                            "position".to_string(),
-                        );
-                    }
-                }
-                host.register(self.node_path.clone(), owned.clone_ref(py));
-            }
-            self.instance = Some(owned);
-            Ok(())
+            self.attach_instance(py, instance)
         })
+    }
+
+    fn attach_instance(&mut self, py: Python<'_>, instance: Bound<'_, PyAny>) -> Result<()> {
+        let owned: Py<PyAny> = instance.into();
+        owned.bind(py).setattr("node_path", &self.node_path)?;
+        if let Some(host) = &self.host {
+            if let Ok(pos_attr) = owned.bind(py).getattr("position") {
+                if let Ok(mut vec2_bound) = pos_attr.extract::<pyo3::PyRefMut<crate::vec2::Vec2>>()
+                {
+                    vec2_bound.set_target(
+                        host.clone(),
+                        self.node_path.clone(),
+                        "position".to_string(),
+                    );
+                }
+            }
+            host.register(self.node_path.clone(), owned.clone_ref(py));
+        }
+        self.instance = Some(owned);
+        Ok(())
     }
 
     /// Query the instance once for `_ready` / `_process` / `_physics_process`
@@ -370,24 +373,7 @@ impl ScriptBackend for Pyo3Backend {
                 format!("no base pyclass named {type_name:?} in the pite module")
             })?;
             let instance = cls.call0()?;
-            let owned: Py<PyAny> = instance.into();
-            owned.bind(py).setattr("node_path", &self.node_path)?;
-            if let Some(host) = &self.host {
-                if let Ok(pos_attr) = owned.bind(py).getattr("position") {
-                    if let Ok(mut vec2_bound) =
-                        pos_attr.extract::<pyo3::PyRefMut<crate::vec2::Vec2>>()
-                    {
-                        vec2_bound.set_target(
-                            host.clone(),
-                            self.node_path.clone(),
-                            "position".to_string(),
-                        );
-                    }
-                }
-                host.register(self.node_path.clone(), owned.clone_ref(py));
-            }
-            self.instance = Some(owned);
-            Ok(())
+            self.attach_instance(py, instance)
         })?;
         self.probe_lifecycle();
         Ok(())
@@ -416,24 +402,7 @@ impl ScriptBackend for Pyo3Backend {
             }
             let instance = crate::instantiate_entrypoint(py, spec)
                 .with_context(|| format!("failed to instantiate plugin node class {spec:?}"))?;
-            let owned: Py<PyAny> = instance.into();
-            owned.bind(py).setattr("node_path", &self.node_path)?;
-            if let Some(host) = &self.host {
-                if let Ok(pos_attr) = owned.bind(py).getattr("position") {
-                    if let Ok(mut vec2_bound) =
-                        pos_attr.extract::<pyo3::PyRefMut<crate::vec2::Vec2>>()
-                    {
-                        vec2_bound.set_target(
-                            host.clone(),
-                            self.node_path.clone(),
-                            "position".to_string(),
-                        );
-                    }
-                }
-                host.register(self.node_path.clone(), owned.clone_ref(py));
-            }
-            self.instance = Some(owned);
-            Ok(())
+            self.attach_instance(py, instance)
         })?;
         self.probe_lifecycle();
         Ok(())
