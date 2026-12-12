@@ -538,8 +538,10 @@ impl EditorApp {
     /// trigger offset (case-insensitive prefix): optimistic narrowing
     /// while a server refresh is still in flight.
     pub(super) fn completion_filtered(&self, cursor_byte: usize) -> Vec<usize> {
-        let base = self.lsp_completion_offset.min(self.code_text.len());
-        let cur = cursor_byte.min(self.code_text.len());
+        let base = self
+            .code_text
+            .floor_char_boundary(self.lsp_completion_offset);
+        let cur = self.code_text.floor_char_boundary(cursor_byte);
         let prefix = self.code_text[base.min(cur)..cur].to_lowercase();
         self.lsp_completions
             .iter()

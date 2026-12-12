@@ -452,3 +452,29 @@ class EdPlugin:
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn completion_filtered_clamps_non_char_boundary_offsets() {
+    let dir = std::env::temp_dir().join(format!("pite-comp-utf8-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let scene_path = dir.join("main.ptscn");
+    std::fs::write(&scene_path, EditorApp::blank_scene_text()).unwrap();
+
+    let mut app = EditorApp::new(&scene_path).expect("failed to open EditorApp");
+    app.code_text = "élan".to_string();
+    app.lsp_completion_offset = 1;
+    app.lsp_completions = vec![
+        crate::lsp::CompletionItem {
+            label: "élan".to_string(),
+            detail: String::new(),
+        },
+        crate::lsp::CompletionItem {
+            label: "other".to_string(),
+            detail: String::new(),
+        },
+    ];
+    let filtered = app.completion_filtered(3);
+    assert_eq!(filtered, vec![0]);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
