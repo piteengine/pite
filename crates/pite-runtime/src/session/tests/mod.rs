@@ -5,6 +5,7 @@ use pite_render::Renderer2D;
 use super::*;
 
 mod anim;
+mod e2e;
 mod input;
 mod misc;
 mod physics;
