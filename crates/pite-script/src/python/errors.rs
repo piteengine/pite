@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Formats Python tracebacks and records script execution errors.
+
 use pyo3::prelude::*;
 #[derive(Debug, Clone)]
 pub struct ScriptError {

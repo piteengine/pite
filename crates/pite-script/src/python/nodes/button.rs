@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `Button` Python bindings for clickable UI controls.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

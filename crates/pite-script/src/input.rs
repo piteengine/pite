@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Tracks per-frame keyboard, mouse, action-chord, and camera view state for scripts.
+
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
@@ -312,13 +314,10 @@ mod tests {
     #[test]
     fn screen_to_world_inverts_runtime_projection() {
         set_camera_view((100.0, 200.0), 2.0, (800, 600));
-        // Screen center = world camera pos.
         let (wx, wy) = screen_to_world((400.0, 300.0));
         assert!((wx - 100.0).abs() < 1e-9 && (wy - 200.0).abs() < 1e-9);
-        // Screen (400 + 2*zoom, 300) = world (100 + 2, 200).
         let (wx, wy) = screen_to_world((400.0 + 2.0 * 2.0, 300.0));
         assert!((wx - 102.0).abs() < 1e-9 && (wy - 200.0).abs() < 1e-9);
-        // Reset for other tests.
         set_camera_view((0.0, 0.0), 1.0, (800, 600));
     }
 
@@ -338,35 +337,29 @@ mod tests {
         map.insert("down".to_string(), vec![vec!["T-Down".to_string()]]);
         input_set_actions(map);
 
-        // Unknown action returns false/0.0 without panicking.
         assert!(!action_held("T-MissingAction"));
         assert!(!action_pressed("T-MissingAction"));
         assert!(!action_released("T-MissingAction"));
 
-        // Partial chord is not active.
         input_begin_frame();
         input_set_key("T-Control", true);
         assert!(!action_held("save"));
         assert!(!action_pressed("save"));
 
-        // Completing the chord triggers pressed & held on this frame.
         input_begin_frame();
         input_set_key("T-S", true);
         assert!(action_held("save"));
         assert!(action_pressed("save"));
 
-        // Next frame: still held, no longer pressed.
         input_begin_frame();
         assert!(action_held("save"));
         assert!(!action_pressed("save"));
 
-        // Releasing one key of the chord triggers action_released.
         input_begin_frame();
         input_set_key("T-S", false);
         assert!(!action_held("save"));
         assert!(action_released("save"));
 
-        // Axis & normalized diagonal vector.
         input_begin_frame();
         input_set_key("T-D", true);
         input_set_key("T-W", true);

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `Tween` and `PropertyTweener` handles to embedded Python scripts.
+
 use pyo3::prelude::*;
 
 use super::curve::{EaseType, TransType, TweenValue};

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Reads and mutates typed node properties on `ScriptHost` under the tree lock.
+
 use std::collections::HashMap;
 
 use pite_core::{NodeId, Vec2};

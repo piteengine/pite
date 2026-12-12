@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Initializes the embedded CPython interpreter and registers the `pite` module.
+
 use std::sync::Once;
 
 use pyo3::prelude::*;

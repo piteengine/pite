@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `Timer` Python bindings for periodic timeout ticks.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

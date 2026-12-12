@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `AnimationPlayer` Python bindings for timeline clip playback.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

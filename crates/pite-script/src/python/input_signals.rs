@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes keyboard, mouse, action input, and signal declaration APIs to Python.
+
 use pyo3::prelude::*;
 fn map_key_attr(attr: &str) -> &'static str {
     match attr {

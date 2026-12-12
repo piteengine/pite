@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Defines top-level `pite.*` Python module functions and class registrations.
+
 use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;

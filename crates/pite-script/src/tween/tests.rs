@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for tween interpolation, easing curves, and Python API controls.
+
 use super::*;
 
 #[test]

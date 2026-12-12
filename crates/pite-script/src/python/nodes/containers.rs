@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `Control` and UI layout container Python bindings.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

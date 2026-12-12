@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `TileMap2D` Python bindings for tile queries and mutations.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `Node2D` Python bindings for 2D transform properties.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

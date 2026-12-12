@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `Camera2D` Python bindings for 2D viewport framing and smoothing.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

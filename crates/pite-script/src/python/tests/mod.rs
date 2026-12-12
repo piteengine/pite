@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Shared fixtures and unit tests for the embedded Python scripting runtime.
+
 mod signals_and_nodes;
 mod tilemap_and_physics;
 

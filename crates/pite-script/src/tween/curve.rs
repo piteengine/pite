@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Evaluates tween easing curves and interpolates tweenable property values.
+
 use pyo3::prelude::*;
 
 /// Easing direction applied to a [`TransType`] curve.

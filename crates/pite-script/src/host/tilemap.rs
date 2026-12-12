@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes tilemap cell queries and mutations on `ScriptHost` to scripts.
+
 use super::{lock_or_recover, ScriptHost};
 
 impl ScriptHost {

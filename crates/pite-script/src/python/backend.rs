@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Implements the embedded CPython script backend for loading, running, and reloading scripts.
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes the base `Node` Python class, tree queries, and signal wiring.
 use pyo3::prelude::*;
 
 use crate::host::NodeProxy;

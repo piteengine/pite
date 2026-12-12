@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for Python tilemap, physics body, and user-persistence APIs.
 
 use super::{fixture, test_dir};
 use crate::python::*;

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for Python signals, node proxies, and base node classes.
+
 use super::{fixture, test_dir, SIZER};
 use crate::python::*;
 use crate::ScriptBackend;

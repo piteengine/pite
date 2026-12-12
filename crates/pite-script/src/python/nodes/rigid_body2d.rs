@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `RigidBody2D` Python bindings for dynamic physics bodies.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

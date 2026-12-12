@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `CharacterBody2D` Python bindings for kinematic character movement.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

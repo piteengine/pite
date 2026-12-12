@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `Label` Python bindings for rendered UI text.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 

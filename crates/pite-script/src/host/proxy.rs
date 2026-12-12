@@ -113,14 +113,12 @@ impl NodeProxy {
             return self.set_color(&val);
         }
 
-        // Try setting on attached Python script instance first (e.g. player.speed = 0.0)
         if let Some(inst) = self.host.lookup_instance(py, &self.target) {
             if inst.bind(py).hasattr(name.as_str())? {
                 return inst.bind(py).setattr(name.as_str(), val);
             }
         }
 
-        // Check if it's a schema property on the node
         let node_type = self.host.with_tree(|tree| {
             tree.get(&NodeId::from(self.target.clone()))
                 .map(|n| n.type_name.clone())
@@ -135,7 +133,6 @@ impl NodeProxy {
             }
         }
 
-        // If instance exists, set dynamic attribute on it
         if let Some(inst) = self.host.lookup_instance(py, &self.target) {
             return inst.bind(py).setattr(name.as_str(), val);
         }

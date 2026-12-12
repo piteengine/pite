@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Manages script signal declarations, connections, and emissions on `ScriptHost`.
+
 use anyhow::Context as _;
 use pite_core::NodeId;
 use pyo3::prelude::*;

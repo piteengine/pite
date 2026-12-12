@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes audio playback and bus volume controls to embedded Python scripts.
+
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Exposes `CollisionShape2D` Python bindings for physics collider geometry.
 use pyo3::prelude::*;
 use pyo3::PyClassInitializer;
 
