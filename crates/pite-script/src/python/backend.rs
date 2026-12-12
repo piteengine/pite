@@ -388,16 +388,7 @@ impl ScriptBackend for Pyo3Backend {
             if let Some(root) = crate::project_dir() {
                 let plugins = root.join("plugins");
                 if plugins.is_dir() {
-                    let sys = py.import("sys")?;
-                    let path = sys.getattr("path")?;
-                    let plugins_str = plugins.to_string_lossy().to_string();
-                    let already = path
-                        .call_method1("__contains__", (plugins_str.as_str(),))
-                        .and_then(|v| v.extract::<bool>())
-                        .unwrap_or(false);
-                    if !already {
-                        path.call_method1("insert", (0, plugins_str.as_str()))?;
-                    }
+                    crate::prepend_sys_path(py, &plugins)?;
                 }
             }
             let instance = crate::instantiate_entrypoint(py, spec)

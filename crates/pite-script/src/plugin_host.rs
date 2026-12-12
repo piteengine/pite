@@ -102,18 +102,7 @@ impl PluginHost {
                 if let Some(root) = crate::project_dir() {
                     let plugins_dir = root.join("plugins");
                     if plugins_dir.is_dir() || pite_core::vfs::is_active() {
-                        if let Ok(sys) = py.import("sys") {
-                            if let Ok(path) = sys.getattr("path") {
-                                let dir_str = plugins_dir.to_string_lossy().to_string();
-                                let already = path
-                                    .call_method1("__contains__", (dir_str.as_str(),))
-                                    .and_then(|v| v.extract::<bool>())
-                                    .unwrap_or(false);
-                                if !already {
-                                    let _ = path.call_method1("insert", (0, dir_str.as_str()));
-                                }
-                            }
-                        }
+                        let _ = crate::prepend_sys_path(py, &plugins_dir);
                     }
                 }
 

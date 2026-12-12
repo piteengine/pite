@@ -39,11 +39,6 @@ pub use input::{
 pub use pastey;
 pub use physics_bridge::{current_physics, set_current_physics, with_physics};
 pub use plugin_host::{instantiate_entrypoint, PluginHost, RuntimePluginSpec};
-
-/// Initializes the embedded CPython interpreter with the native `pite` module registered.
-pub fn ensure_python_init() {
-    python::ensure_init();
-}
 pub use pyo3;
 pub use python::{
     is_stdlib_module, with_gil, with_gil_delta, InputQueryKind, PyInputQuery, Pyo3Backend,
@@ -53,6 +48,27 @@ pub use tween::{tween_clear, tween_tick};
 pub use vec2::Vec2;
 
 pub const RESERVED_METHODS: &[&str] = &["emit", "connect"];
+
+/// Initializes the embedded CPython interpreter with the native `pite` module registered.
+pub fn ensure_python_init() {
+    python::ensure_init();
+}
+
+/// Prepends `dir` to Python's `sys.path` if not already present.
+pub fn prepend_sys_path(py: pyo3::Python<'_>, dir: &std::path::Path) -> pyo3::PyResult<()> {
+    use pyo3::types::PyAnyMethods as _;
+    let sys = py.import("sys")?;
+    let path = sys.getattr("path")?;
+    let dir_str = dir.to_string_lossy();
+    let already = path
+        .call_method1("__contains__", (dir_str.as_ref(),))
+        .and_then(|v| v.extract::<bool>())
+        .unwrap_or(false);
+    if !already {
+        path.call_method1("insert", (0, dir_str.as_ref()))?;
+    }
+    Ok(())
+}
 
 /// Project root used to resolve `res://` asset refs from Python.
 static PROJECT_DIR: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);

@@ -90,18 +90,7 @@ impl EditorPluginHost {
         Python::attach(|py| {
             let plugins_dir = project_dir.join("plugins");
             if plugins_dir.is_dir() {
-                if let Ok(sys) = py.import("sys") {
-                    if let Ok(path) = sys.getattr("path") {
-                        let dir_str = plugins_dir.to_string_lossy().to_string();
-                        let already = path
-                            .call_method1("__contains__", (dir_str.as_str(),))
-                            .and_then(|v| v.extract::<bool>())
-                            .unwrap_or(false);
-                        if !already {
-                            let _ = path.call_method1("insert", (0, dir_str.as_str()));
-                        }
-                    }
-                }
+                let _ = pite_script::prepend_sys_path(py, &plugins_dir);
             }
 
             let ctx_py = match Bound::new(py, ctx) {
