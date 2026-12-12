@@ -502,3 +502,72 @@ fn duplicate_node_clones_subtree_and_places_sibling() {
         Some(&PropValue::Int(10))
     );
 }
+
+#[test]
+fn plugin_schema_defaults_inside_instance_do_not_become_overrides() {
+    use std::borrow::Cow;
+
+    let mut schemas = pite_core::SchemaRegistry::new();
+    schemas
+        .register(pite_core::NodeSchema {
+            type_name: Cow::Borrowed("CustomCrate"),
+            description: Cow::Borrowed("Custom crate"),
+            inherits: Some(Cow::Borrowed("Node2D")),
+            props: vec![pite_core::PropDef {
+                key: Cow::Borrowed("speed"),
+                label: Cow::Borrowed("Speed"),
+                doc: Cow::Borrowed("Movement speed"),
+                default_value: PropValue::Num(42.0),
+                hint: pite_core::PropHintSpec::Num {
+                    speed: 1.0,
+                    min: 0.0,
+                    max: 100.0,
+                },
+                read_only: false,
+            }],
+            signals: Vec::new(),
+            abstract_class: false,
+            plugin_id: Some("test_plugin".to_string()),
+        })
+        .unwrap();
+
+    let dir = std::env::temp_dir().join(format!("pite-inst-schema-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let crate_scene = dir.join("crate.ptscn");
+    std::fs::write(
+        &crate_scene,
+        "format_version = 1\nroot = \"crate\"\n\n[[node]]\nid = \"crate\"\ntype = \"CustomCrate\"\nname = \"Crate\"\n",
+    )
+    .unwrap();
+
+    let main_scene = dir.join("main.ptscn");
+    std::fs::write(
+        &main_scene,
+        "format_version = 1\nroot = \"main\"\n\n[[node]]\nid = \"main\"\ntype = \"Node\"\nname = \"Main\"\n\n[[instance]]\nscene = \"res://crate.ptscn\"\nprefix = \"c1_\"\nparent = \"main\"\n",
+    )
+    .unwrap();
+
+    let source = pite_scene::load_scene(&main_scene).unwrap();
+    let tree = pite_scene::build_tree_with_schemas(&source, &dir, Some(&dir), &schemas).unwrap();
+    let doc = build_doc_with_schemas(
+        &tree,
+        Some(&source),
+        Some(InstanceRefs {
+            project_dir: Some(&dir),
+            scene_dir: &dir,
+        }),
+        &schemas,
+    )
+    .unwrap();
+
+    assert_eq!(doc.instance.len(), 1);
+    assert!(
+        doc.instance[0].overrides.is_empty(),
+        "schema defaults must not be recorded as overrides: {:?}",
+        doc.instance[0].overrides
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

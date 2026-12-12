@@ -406,7 +406,7 @@ pub fn build_doc_with_schemas(
     let mut instance: Vec<SceneInstance> = Vec::new();
     if let (Some(source), Some(refs)) = (source, refs) {
         for inst in &source.instance {
-            let plan = plan_instance(inst, tree, &root, refs)
+            let plan = plan_instance(inst, tree, &root, refs, schemas)
                 .with_context(|| format!("cannot save instance of {}", inst.scene))?;
             owned.extend(plan.owned);
             instance.push(plan.entry);
@@ -502,6 +502,7 @@ fn plan_instance(
     tree: &NodeTree,
     doc_root: &str,
     refs: InstanceRefs<'_>,
+    schemas: &SchemaRegistry,
 ) -> Result<InstancePlan> {
     let path = resolve_instance_path(&inst.scene, refs)?;
     let ref_doc = pite_scene::load_scene(&path)?;
@@ -509,7 +510,7 @@ fn plan_instance(
     // values. Without this, a live prop equal to a schema default would look
     // "changed" against a sparse reference and get spuriously recorded as an
     // override.
-    let ref_tree = pite_scene::to_node_tree(&ref_doc)?;
+    let ref_tree = pite_scene::to_node_tree_with_schemas(&ref_doc, schemas)?;
 
     let mut owned = HashSet::new();
     let mut overrides: BTreeMap<String, toml::Value> = BTreeMap::new();
