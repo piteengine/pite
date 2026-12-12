@@ -240,7 +240,6 @@ pub fn download_and_extract_allplatforms(progress: &mut dyn Progress) -> Result<
 }
 
 fn download_file(url: &str, dest: &Path, platform: &str) -> Result<()> {
-    use std::io::IsTerminal;
     if let Some(path_str) = url.strip_prefix("file://") {
         let src = Path::new(path_str);
         std::fs::copy(src, dest).map_err(|e| {
@@ -252,41 +251,14 @@ fn download_file(url: &str, dest: &Path, platform: &str) -> Result<()> {
         return Ok(());
     }
 
-    let tool = downloader()?;
-    let _ = std::fs::remove_file(dest);
-    let mut cmd = std::process::Command::new(tool);
-    cmd.args(["--fail", "--location", "--retry", "3", "--retry-delay", "3"]);
-    if std::io::stderr().is_terminal() {
-        cmd.arg("--progress-bar");
-    } else {
-        cmd.args(["--silent", "--show-error"]);
-    }
-    let result = cmd.arg(url).arg("--output").arg(dest).status();
-    match result {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => {
-            let _ = std::fs::remove_file(dest);
-            Err(ExportError::Message(format!(
-                "download of {url} failed ({status}). Export needs a pite-player binary for \
-                 {platform}; retry with network access, or pass --binary with a player binary."
-            )))
-        }
-        Err(e) => {
-            let _ = std::fs::remove_file(dest);
-            Err(ExportError::Message(format!(
-                "cannot run {tool} to download {url}: {e}. Export needs a pite-player binary for \
-                 {platform}; or pass --binary with a player binary."
-            )))
-        }
-    }
-}
-
-fn downloader() -> Result<&'static str> {
-    crate::python_bundle::find_curl().ok_or_else(|| {
-        ExportError::Message(
-            "curl is required to download pite-player; install curl or pass --binary".into(),
-        )
-    })
+    crate::download(
+        url,
+        dest,
+        &format!(
+            "Export needs a pite-player binary for {platform}; retry with network access, or \
+             pass --binary with a player binary."
+        ),
+    )
 }
 
 fn unpack_zip(archive: &Path, dest: &Path) -> Result<()> {

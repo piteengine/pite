@@ -34,6 +34,46 @@ pub fn platform_label(platform: &str) -> &str {
     }
 }
 
+fn find_curl() -> Option<&'static str> {
+    ["curl", "curl.exe"].into_iter().find(|tool| {
+        std::process::Command::new(tool)
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+    })
+}
+
+pub(crate) fn download(url: &str, dest: &Path, hint: &str) -> Result<()> {
+    run_curl_download(url, dest).map_err(|reason| ExportError::Message(format!("{reason}. {hint}")))
+}
+
+fn run_curl_download(url: &str, dest: &Path) -> std::result::Result<(), String> {
+    use std::io::IsTerminal;
+    let tool = find_curl().ok_or_else(|| format!("curl is required to download {url}"))?;
+    let _ = std::fs::remove_file(dest);
+    let progress_flags: &[&str] = if std::io::stderr().is_terminal() {
+        &["--progress-bar"]
+    } else {
+        &["--silent", "--show-error"]
+    };
+    let status = std::process::Command::new(tool)
+        .args(["--fail", "--location", "--retry", "3", "--retry-delay", "3"])
+        .args(progress_flags)
+        .arg(url)
+        .arg("--output")
+        .arg(dest)
+        .status()
+        .map_err(|e| {
+            let _ = std::fs::remove_file(dest);
+            format!("cannot run {tool} to download {url}: {e}")
+        })?;
+    if !status.success() {
+        let _ = std::fs::remove_file(dest);
+        return Err(format!("download of {url} failed ({status})"));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone)]
 pub struct ExportOptions {
     pub platform: String,

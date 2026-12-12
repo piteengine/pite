@@ -11,7 +11,6 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
@@ -226,50 +225,13 @@ pub fn verify(spec: &BundleSpec, path: &Path, progress: &mut dyn Progress) -> Re
     )))
 }
 
-pub(crate) fn find_curl() -> Option<&'static str> {
-    ["curl", "curl.exe"].into_iter().find(|tool| {
-        Command::new(tool)
-            .arg("--version")
-            .output()
-            .is_ok_and(|o| o.status.success())
-    })
-}
-
 pub(crate) fn download(url: &str, dest: &Path) -> Result<()> {
-    use std::io::IsTerminal;
-    let tool = downloader()?;
-    let mut cmd = Command::new(tool);
-    cmd.args(["--fail", "--location", "--retry", "3", "--retry-delay", "3"]);
-    if std::io::stderr().is_terminal() {
-        cmd.arg("--progress-bar");
-    } else {
-        cmd.args(["--silent", "--show-error"]);
-    }
-    let result = cmd.arg(url).arg("--output").arg(dest).status();
-    match result {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(ExportError::Message(format!(
-            "download of {url} failed ({status}). Export needs network access to fetch the \
-             pinned Python; retry with network, or pass --no-bundle-python to keep the \
-             system-Python requirement."
-        ))),
-        Err(e) => Err(ExportError::Message(format!(
-            "cannot run {tool} to download {url}: {e}. Export needs network access to \
-             fetch the pinned Python; or pass --no-bundle-python to keep the \
-             system-Python requirement."
-        ))),
-    }
-}
-
-fn downloader() -> Result<&'static str> {
-    find_curl().ok_or_else(|| {
-        ExportError::Message(format!(
-            "no downloader found (need curl). Fetch {} manually into {} , or pass \
-             --no-bundle-python to keep the system-Python requirement.",
-            LINUX.file,
-            toolchain_dir().display()
-        ))
-    })
+    crate::download(
+        url,
+        dest,
+        "Export needs network access to fetch the pinned Python; retry with network, or pass \
+         --no-bundle-python to keep the system-Python requirement.",
+    )
 }
 
 /// What an exported directory needs to find the bundled interpreter.
