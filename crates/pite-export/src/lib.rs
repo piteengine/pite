@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Export pipeline and standalone packaging tooling for the Pite game engine.
-//!
-//! Bundles standalone desktop game distributions for Linux, Windows, and macOS,
-//! packaging the lean `pite-player` runner, referenced assets, and a portable
-//! CPython 3.12 environment requiring no system dependencies on players' machines.
+//! Packages standalone desktop Pite game distributions across platforms.
 
 mod collect;
 mod error;
@@ -24,7 +20,6 @@ use error::io_err;
 use launchers::{readme, unix_launcher, windows_launcher, windows_pth};
 pub const SUPPORTED_PLATFORMS: &[&str] = &["linux", "windows", "macos"];
 
-/// Human display name for an export platform (`windows` → `Windows`).
 pub fn platform_label(platform: &str) -> &str {
     match platform {
         "windows" => "Windows",

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Collects reachable scenes, scripts, assets, and plugin files for export.
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 

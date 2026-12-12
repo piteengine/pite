@@ -649,7 +649,6 @@ mod tests {
             std::env::remove_var(k);
         }
 
-        // Without any env vars, it falls back to temp_dir rather than a relative path.
         let fallback = toolchain_dir();
         assert!(
             fallback.is_absolute(),
@@ -660,7 +659,6 @@ mod tests {
             std::env::temp_dir().join("pite").join("toolchains")
         );
 
-        // On Windows, LOCALAPPDATA is preferred when XDG_CACHE_HOME is unset.
         #[cfg(windows)]
         {
             std::env::set_var("LOCALAPPDATA", r"C:\Users\Alice\AppData\Local");
@@ -671,7 +669,6 @@ mod tests {
             std::env::remove_var("LOCALAPPDATA");
         }
 
-        // XDG_CACHE_HOME overrides platform defaults.
         std::env::set_var("XDG_CACHE_HOME", "/tmp/xdg-cache");
         assert_eq!(
             toolchain_dir(),
@@ -680,7 +677,6 @@ mod tests {
                 .join("toolchains")
         );
 
-        // PITE_TOOLCHAIN_DIR overrides everything.
         std::env::set_var("PITE_TOOLCHAIN_DIR", "/tmp/custom-toolchain");
         assert_eq!(toolchain_dir(), PathBuf::from("/tmp/custom-toolchain"));
 

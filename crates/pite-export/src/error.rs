@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Typed errors for `pite-export`.
+//! Defines error types for game export and packaging operations.
 
 use std::path::PathBuf;
 
 use thiserror::Error;
 
-/// Errors produced when packaging and exporting standalone Pite distributions.
 #[derive(Debug, Error)]
 pub enum ExportError {
     #[error("unsupported export platform {platform:?} (supported: linux, windows, macos)")]
@@ -69,7 +68,6 @@ pub enum ExportError {
     },
 }
 
-/// Convenience result alias for `pite-export`.
 pub type Result<T> = std::result::Result<T, ExportError>;
 
 impl From<pite_project::ProjectError> for ExportError {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for player binary resolution and single-file packed exports.
 use super::{fixture, opts};
 use crate::*;
 

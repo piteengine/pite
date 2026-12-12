@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Test fixtures and integration tests for export packaging and bundling.
+
 mod binary_and_pack;
 mod bundling;
 use super::*;

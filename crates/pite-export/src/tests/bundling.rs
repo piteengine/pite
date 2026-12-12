@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for Python stdlib bundling, launcher staging, and export layouts.
 use super::{fixture, opts};
 use crate::*;
 

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Generates platform launchers and resolves target player binaries for exports.
+
 use std::path::Path;
 
 use super::{python_bundle, rel_to, ExportError, PythonChoice, Result};
