@@ -58,11 +58,6 @@ impl EditorApp {
         }
     }
 
-    pub(super) fn resolve_res_path(&self, res: &str) -> Option<PathBuf> {
-        let rel = res.strip_prefix("res://").unwrap_or(res);
-        self.project_dir.as_ref().map(|dir| dir.join(rel))
-    }
-
     pub(crate) fn save_anim_library(&mut self) {
         let (Some(res_path), Some(lib)) = (
             self.anim_editor.library_res_path.as_deref(),
@@ -70,7 +65,7 @@ impl EditorApp {
         ) else {
             return;
         };
-        let Some(fs_path) = self.resolve_res_path(res_path) else {
+        let Some(fs_path) = self.resolve_res(res_path) else {
             return;
         };
         match pite_anim::save_library(lib) {

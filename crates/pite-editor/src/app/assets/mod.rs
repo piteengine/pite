@@ -338,20 +338,14 @@ impl EditorApp {
             self.log(format!("Asset reimport error: {e:#}"));
         }
         // Update code_file if the open file was renamed
-        if let Some(code_path) = &self.code_file {
-            let rel = code_path
-                .strip_prefix(&root)
-                .ok()
-                .map(|p| format!("res://{}", p.to_string_lossy().replace('\\', "/")));
-            if let Some(res) = rel {
-                for (old, new) in renames {
-                    if res == *old {
-                        if let Some(new_rel) = new.strip_prefix("res://") {
-                            self.code_file = Some(
-                                root.join(new_rel.replace('/', std::path::MAIN_SEPARATOR_STR)),
-                            );
-                        }
-                    }
+        if let Some(res) = self
+            .code_file
+            .as_deref()
+            .and_then(|p| pite_core::to_res_path(&root, p))
+        {
+            if let Some((_, new)) = renames.iter().find(|(old, _)| *old == res) {
+                if let Some(resolved) = self.resolve_res(new) {
+                    self.code_file = Some(resolved);
                 }
             }
         }

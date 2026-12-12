@@ -380,9 +380,7 @@ pub fn resolve_res(project_dir: &Path, res_path: &str) -> Option<PathBuf> {
 }
 
 pub fn to_res_path(project_dir: &Path, path: &Path) -> Option<String> {
-    path.strip_prefix(project_dir)
-        .ok()
-        .map(|rel| format!("res://{}", rel.to_string_lossy().replace('\\', "/")))
+    pite_core::to_res_path(project_dir, path)
 }
 
 pub const TEMPLATE_PITE_TOML: &str = r#"[project]

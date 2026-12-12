@@ -34,7 +34,7 @@ impl EditorApp {
 
         let loaded = lib_path
             .as_deref()
-            .and_then(|res| self.resolve_res_path(res).map(|p| (res, p)))
+            .and_then(|res| self.resolve_res(res).map(|p| (res, p)))
             .and_then(|(res, fs_path)| self.load_library_from_disk(&fs_path, res));
 
         if let Some(lib) = loaded {

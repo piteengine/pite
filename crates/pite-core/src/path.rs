@@ -319,6 +319,13 @@ pub fn resolve_res(
     Ok(candidate)
 }
 
+/// Formats `path` relative to `project_dir` as a `res://` URI, normalizing separators to `/`.
+pub fn to_res_path(project_dir: &Path, path: &Path) -> Option<String> {
+    path.strip_prefix(project_dir)
+        .ok()
+        .map(|rel| format!("res://{}", rel.to_string_lossy().replace('\\', "/")))
+}
+
 /// Resolves a resource or scene reference inside a project (or standalone file when
 /// `project_dir` is `None`).
 ///
