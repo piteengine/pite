@@ -224,30 +224,27 @@ mod tests {
         assert_eq!((sheet.width(), sheet.height()), (128, 64));
     }
 
-    #[test]
-    fn sprite_renders_green_pixel_offscreen() {
+    /// Uploads `rgba` (`w`x`h`), draws it centered in a 64x64 `Rgba8Unorm` target cleared to
+    /// `clear`, and reads back the 64x64 RGBA pixels. Returns `None` if no GPU adapter exists.
+    fn render_rgba_offscreen(rgba: &[u8], w: u32, h: u32, clear: wgpu::Color) -> Option<Vec<u8>> {
+        const TARGET_SIZE: u32 = 64;
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let Ok((_adapter, device, queue)) = request_device_for(&instance, None, true) else {
             eprintln!("SKIP: no fallback GPU adapter on this machine");
-            return;
+            return None;
         };
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let (tex_layout, pipeline, sampler) = create_sprite_pipeline(&device, format);
 
-        let sheet = image::open("../../examples/minimal-2d/assets/sheet.png")
-            .unwrap()
-            .to_rgba8();
-        // The `player` frame's rect from sheet.ptatlas: (0, 0, 32, 32).
-        let rgba = image::imageops::crop_imm(&sheet, 0, 0, 32, 32).to_image();
-        let sprite = upload(&device, &queue, &rgba, 32, 32);
-        let sprite_view = sprite.create_view(&Default::default());
-        let sprite_bg = bind_group(&device, &tex_layout, &sampler, &sprite_view);
+        let tex = upload(&device, &queue, rgba, w, h);
+        let tex_view = tex.create_view(&Default::default());
+        let bg = bind_group(&device, &tex_layout, &sampler, &tex_view);
 
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("pite test target"),
             size: wgpu::Extent3d {
-                width: 64,
-                height: 64,
+                width: TARGET_SIZE,
+                height: TARGET_SIZE,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -268,19 +265,20 @@ mod tests {
             contents: bytemuck::cast_slice(&QUAD_INDICES),
             usage: wgpu::BufferUsages::INDEX,
         });
-        let instance = SpriteInstance {
+        let sprite_instance = SpriteInstance {
             center_ndc: [0.0, 0.0],
-            size_px: [64.0, 64.0],
-            inv_viewport: [2.0 / 64.0, 2.0 / 64.0],
+            size_px: [TARGET_SIZE as f32, TARGET_SIZE as f32],
+            inv_viewport: [2.0 / TARGET_SIZE as f32, 2.0 / TARGET_SIZE as f32],
             uv_rect: FULL_UV,
             rotation: 0.0,
             color: [255, 255, 255, 255],
         };
         let inst_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("pite test inst buf"),
-            contents: bytemuck::cast_slice(&[instance]),
+            contents: bytemuck::cast_slice(&[sprite_instance]),
             usage: wgpu::BufferUsages::VERTEX,
         });
+
         let mut encoder = device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -289,12 +287,7 @@ mod tests {
                     view: &target_view,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.0,
-                            g: 0.0,
-                            b: 0.0,
-                            a: 1.0,
-                        }),
+                        load: wgpu::LoadOp::Clear(clear),
                         store: wgpu::StoreOp::Store,
                     },
                     depth_slice: None,
@@ -305,15 +298,17 @@ mod tests {
                 multiview_mask: None,
             });
             pass.set_pipeline(&pipeline);
-            pass.set_bind_group(0, &sprite_bg, &[]);
+            pass.set_bind_group(0, &bg, &[]);
             pass.set_vertex_buffer(0, quad_vbuf.slice(..));
             pass.set_vertex_buffer(1, inst_buf.slice(..));
             pass.set_index_buffer(quad_ibuf.slice(..), wgpu::IndexFormat::Uint16);
             pass.draw_indexed(0..6, 0, 0..1);
         }
+
+        let byte_size = (TARGET_SIZE * TARGET_SIZE * 4) as u64;
         let readback = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("pite test readback"),
-            size: 64 * 64 * 4,
+            size: byte_size,
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
@@ -328,33 +323,56 @@ mod tests {
                 buffer: &readback,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(64 * 4),
-                    rows_per_image: Some(64),
+                    bytes_per_row: Some(TARGET_SIZE * 4),
+                    rows_per_image: Some(TARGET_SIZE),
                 },
             },
             wgpu::Extent3d {
-                width: 64,
-                height: 64,
+                width: TARGET_SIZE,
+                height: TARGET_SIZE,
                 depth_or_array_layers: 1,
             },
         );
         queue.submit(std::iter::once(encoder.finish()));
+
         let (tx, rx) = std::sync::mpsc::channel();
         readback.slice(..).map_async(wgpu::MapMode::Read, move |r| {
             tx.send(r).unwrap();
         });
         device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
         rx.recv().unwrap().unwrap();
-        let center: [u8; 4];
-        {
-            let view = readback
-                .slice(..)
-                .get_mapped_range()
-                .expect("offscreen readback maps");
-            let i = (32 * 64 + 32) * 4;
-            center = [view[i], view[i + 1], view[i + 2], view[i + 3]];
-        }
+
+        let pixels = readback
+            .slice(..)
+            .get_mapped_range()
+            .expect("offscreen readback maps")
+            .to_vec();
         readback.unmap();
+        Some(pixels)
+    }
+
+    #[test]
+    fn sprite_renders_green_pixel_offscreen() {
+        let sheet = image::open("../../examples/minimal-2d/assets/sheet.png")
+            .unwrap()
+            .to_rgba8();
+        // The `player` frame's rect from sheet.ptatlas: (0, 0, 32, 32).
+        let rgba = image::imageops::crop_imm(&sheet, 0, 0, 32, 32).to_image();
+        let Some(pixels) = render_rgba_offscreen(
+            &rgba,
+            32,
+            32,
+            wgpu::Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 1.0,
+            },
+        ) else {
+            return;
+        };
+        let i = (32 * 64 + 32) * 4;
+        let center = &pixels[i..i + 4];
         assert!(
             center[1] as i32 - center[0] as i32 > 60,
             "center pixel should be sprite-green, got {center:?}"
@@ -487,132 +505,25 @@ mod tests {
 
     #[test]
     fn baked_text_renders_bright_pixels_offscreen() {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let Ok((_adapter, device, queue)) = request_device_for(&instance, None, true) else {
-            eprintln!("SKIP: no fallback GPU adapter on this machine");
-            return;
-        };
-        let format = wgpu::TextureFormat::Rgba8Unorm;
-        let (tex_layout, pipeline, sampler) = create_sprite_pipeline(&device, format);
-
         let atlas = text::TextAtlas::new().unwrap();
         let baked = atlas.bake("HP", 32.0, [255, 255, 255, 255]);
-        let glyph = upload(&device, &queue, &baked.rgba, baked.w, baked.h);
-        let glyph_view = glyph.create_view(&Default::default());
-        let glyph_bg = bind_group(&device, &tex_layout, &sampler, &glyph_view);
-
-        let target = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("pite text test target"),
-            size: wgpu::Extent3d {
-                width: 64,
-                height: 64,
-                depth_or_array_layers: 1,
+        let Some(pixels) = render_rgba_offscreen(
+            &baked.rgba,
+            baked.w,
+            baked.h,
+            wgpu::Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.2,
+                a: 1.0,
             },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let target_view = target.create_view(&Default::default());
-        let quad_vbuf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("pite test text quad vbuf"),
-            contents: bytemuck::cast_slice(&UNIT_QUAD_VERTS),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let quad_ibuf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("pite test text quad ibuf"),
-            contents: bytemuck::cast_slice(&QUAD_INDICES),
-            usage: wgpu::BufferUsages::INDEX,
-        });
-        let instance = SpriteInstance {
-            center_ndc: [0.0, 0.0],
-            size_px: [64.0, 64.0],
-            inv_viewport: [2.0 / 64.0, 2.0 / 64.0],
-            uv_rect: FULL_UV,
-            rotation: 0.0,
-            color: [255, 255, 255, 255],
+        ) else {
+            return;
         };
-        let inst_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("pite test text inst buf"),
-            contents: bytemuck::cast_slice(&[instance]),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let mut encoder = device.create_command_encoder(&Default::default());
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("pite text test pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target_view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.0,
-                            g: 0.0,
-                            b: 0.2,
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            pass.set_pipeline(&pipeline);
-            pass.set_bind_group(0, &glyph_bg, &[]);
-            pass.set_vertex_buffer(0, quad_vbuf.slice(..));
-            pass.set_vertex_buffer(1, inst_buf.slice(..));
-            pass.set_index_buffer(quad_ibuf.slice(..), wgpu::IndexFormat::Uint16);
-            pass.draw_indexed(0..6, 0, 0..1);
-        }
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("pite text test readback"),
-            size: 64 * 64 * 4,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &target,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(64 * 4),
-                    rows_per_image: Some(64),
-                },
-            },
-            wgpu::Extent3d {
-                width: 64,
-                height: 64,
-                depth_or_array_layers: 1,
-            },
-        );
-        queue.submit(std::iter::once(encoder.finish()));
-        let (tx, rx) = std::sync::mpsc::channel();
-        readback.slice(..).map_async(wgpu::MapMode::Read, move |r| {
-            tx.send(r).unwrap();
-        });
-        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-        rx.recv().unwrap().unwrap();
-        let bright = {
-            let view = readback
-                .slice(..)
-                .get_mapped_range()
-                .expect("offscreen readback maps");
-            view.chunks(4)
-                .filter(|px| px[0] > 200 && px[1] > 200 && px[2] > 200)
-                .count()
-        };
-        readback.unmap();
+        let bright = pixels
+            .chunks(4)
+            .filter(|px| px[0] > 200 && px[1] > 200 && px[2] > 200)
+            .count();
         assert!(bright > 10, "expected bright glyph pixels, got {bright}");
     }
 }
