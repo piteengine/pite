@@ -157,23 +157,47 @@ pub(crate) fn is_tracked_extension(ext: &str, importers: &[Box<dyn Importer>]) -
 /// Recursive walk of `root`, skipping hidden files/dirs (any component
 /// starting with `.`), `target/`, `dist/`, `.git/`. Keeps only files
 /// whose lowercase extension matches a [`default_importers`] entry or a
-/// tracked asset extension (such as `.ptanim`).
-pub fn scan_files(root: &Path) -> Result<Vec<ScannedFile>> {
-    let importers = default_importers();
-    let mut out = Vec::new();
+pub(crate) fn lower_ext(path: &Path) -> String {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+/// Walks all non-hidden, non-symlink files under `root`, skipping engine/VCS directories.
+///
+/// When `strict_io` is `true`, directory-read errors abort and return `Err`; when `false`,
+/// unreadable directories/entries are skipped.
+pub(crate) fn walk_project_files(
+    root: &Path,
+    strict_io: bool,
+    mut visit: impl FnMut(&Path, &str) -> Result<()>,
+) -> Result<()> {
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let entries = std::fs::read_dir(&dir).map_err(|source| AssetError::Io {
-            op: "read dir",
-            path: dir.clone(),
-            source,
-        })?;
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(_) if !strict_io => continue,
+            Err(source) => {
+                return Err(AssetError::Io {
+                    op: "read dir",
+                    path: dir,
+                    source,
+                });
+            }
+        };
         for entry in entries {
-            let entry = entry.map_err(|source| AssetError::Io {
-                op: "read entry in",
-                path: dir.clone(),
-                source,
-            })?;
+            let entry = match entry {
+                Ok(e) => e,
+                Err(_) if !strict_io => continue,
+                Err(source) => {
+                    return Err(AssetError::Io {
+                        op: "read entry in",
+                        path: dir,
+                        source,
+                    });
+                }
+            };
             let fs_path = entry.path();
             let name = entry.file_name().to_string_lossy().into_owned();
             if name.starts_with('.') {
@@ -183,36 +207,43 @@ pub fn scan_files(root: &Path) -> Result<Vec<ScannedFile>> {
                 continue;
             }
             if fs_path.is_dir() {
-                if is_skipped_dir(&name) {
-                    continue;
+                if !is_skipped_dir(&name) {
+                    stack.push(fs_path);
                 }
-                stack.push(fs_path);
                 continue;
             }
-            if !fs_path.is_file() {
-                continue;
+            if fs_path.is_file() {
+                visit(&fs_path, &name)?;
             }
-            let ext = fs_path
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_lowercase();
-            if !is_tracked_extension(&ext, &importers) {
-                continue;
-            }
-            let bytes = std::fs::read(&fs_path).map_err(|source| AssetError::Io {
-                op: "read",
-                path: fs_path.clone(),
-                source,
-            })?;
-            out.push(ScannedFile {
-                res_path: res_path_for(root, &fs_path)?,
-                fs_path,
-                hash: fnv1a_hex(&bytes),
-                size: bytes.len() as u64,
-            });
         }
     }
+    Ok(())
+}
+
+/// Recursively scan `root` for importable asset files, skipping dotfiles,
+/// symlinks, and engine/VCS directories. Every returned file has a
+/// tracked asset extension (such as `.ptanim`).
+pub fn scan_files(root: &Path) -> Result<Vec<ScannedFile>> {
+    let importers = default_importers();
+    let mut out = Vec::new();
+    walk_project_files(root, true, |fs_path, _| {
+        let ext = lower_ext(fs_path);
+        if !is_tracked_extension(&ext, &importers) {
+            return Ok(());
+        }
+        let bytes = std::fs::read(fs_path).map_err(|source| AssetError::Io {
+            op: "read",
+            path: fs_path.to_path_buf(),
+            source,
+        })?;
+        out.push(ScannedFile {
+            res_path: res_path_for(root, fs_path)?,
+            fs_path: fs_path.to_path_buf(),
+            hash: fnv1a_hex(&bytes),
+            size: bytes.len() as u64,
+        });
+        Ok(())
+    })?;
     out.sort_by(|a, b| a.res_path.cmp(&b.res_path));
     Ok(out)
 }

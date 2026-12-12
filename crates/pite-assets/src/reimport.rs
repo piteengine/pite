@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AssetError, Result};
 use crate::importers::default_importers;
-use crate::{is_skipped_dir, res_path_for, save_registry, scan_project, AssetRegistry};
+use crate::{res_path_for, save_registry, scan_project, AssetRegistry};
 
 /// Rewrite result for one `(old, new)` rename.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,45 +77,13 @@ pub fn apply_renames_detailed(
         return Ok(rewrites);
     }
     let mut targets: Vec<(String, PathBuf)> = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let entries = std::fs::read_dir(&dir).map_err(|source| AssetError::Io {
-            op: "read dir",
-            path: dir.clone(),
-            source,
-        })?;
-        for entry in entries {
-            let entry = entry.map_err(|source| AssetError::Io {
-                op: "read entry in",
-                path: dir.clone(),
-                source,
-            })?;
-            let fs_path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
-                continue;
-            }
-            if fs_path.is_dir() {
-                if is_skipped_dir(&name) {
-                    continue;
-                }
-                stack.push(fs_path);
-                continue;
-            }
-            if !fs_path.is_file() {
-                continue;
-            }
-            let ext = fs_path
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_lowercase();
-            if ext != "ptscn" && ext != "py" && ext != "ptmap" {
-                continue;
-            }
-            targets.push((res_path_for(root, &fs_path)?, fs_path));
+    crate::walk_project_files(root, true, |fs_path, _| {
+        let ext = crate::lower_ext(fs_path);
+        if matches!(ext.as_str(), "ptscn" | "py" | "ptmap") {
+            targets.push((res_path_for(root, fs_path)?, fs_path.to_path_buf()));
         }
-    }
+        Ok(())
+    })?;
     targets.sort_by(|a, b| a.0.cmp(&b.0));
 
     for (res_path, fs_path) in &targets {
@@ -156,36 +124,19 @@ pub fn apply_renames_detailed(
 /// Finds legacy `.atlas.json` sidecar files under `root`, returning their relative paths.
 pub fn find_legacy_atlases(root: &Path) -> Vec<String> {
     let mut found = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(e) => e,
-            Err(_) => continue,
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
-                continue;
-            }
-            if path.is_dir() {
-                if !is_skipped_dir(&name) {
-                    stack.push(path);
-                }
-                continue;
-            }
-            if name.ends_with(".atlas.json") {
-                if let Ok(rel) = path.strip_prefix(root) {
-                    let rel_str = rel
-                        .components()
-                        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                        .collect::<Vec<_>>()
-                        .join("/");
-                    found.push(rel_str);
-                }
+    let _ = crate::walk_project_files(root, false, |path, name| {
+        if name.ends_with(".atlas.json") {
+            if let Ok(rel) = path.strip_prefix(root) {
+                let rel_str = rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                found.push(rel_str);
             }
         }
-    }
+        Ok(())
+    });
     found.sort();
     found
 }
@@ -195,50 +146,34 @@ pub fn find_legacy_atlases(root: &Path) -> Vec<String> {
 /// rename pairs `("res://path/sheet.atlas.json", "res://path/sheet.ptatlas")`.
 pub fn migrate_legacy_atlases(root: &Path) -> Result<Vec<(String, String)>> {
     let mut renames = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(e) => e,
-            Err(_) => continue,
+    crate::walk_project_files(root, false, |path, name| {
+        let Some(stem) = name.strip_suffix(".atlas.json") else {
+            return Ok(());
         };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
-                continue;
-            }
-            if path.is_dir() {
-                if !is_skipped_dir(&name) {
-                    stack.push(path);
+        let text = std::fs::read_to_string(path).map_err(|source| AssetError::Io {
+            op: "read legacy atlas",
+            path: path.to_path_buf(),
+            source,
+        })?;
+        let toml_text =
+            pite_render::atlas::migrate_legacy_json_to_toml(&text).map_err(|source| {
+                AssetError::Atlas {
+                    context: format!("migrate legacy atlas {}", path.display()),
+                    message: format!("{source:#}"),
                 }
-                continue;
-            }
-            if let Some(stem) = name.strip_suffix(".atlas.json") {
-                let text = std::fs::read_to_string(&path).map_err(|source| AssetError::Io {
-                    op: "read legacy atlas",
-                    path: path.clone(),
-                    source,
-                })?;
-                let toml_text =
-                    pite_render::atlas::migrate_legacy_json_to_toml(&text).map_err(|source| {
-                        AssetError::Atlas {
-                            context: format!("migrate legacy atlas {}", path.display()),
-                            message: format!("{source:#}"),
-                        }
-                    })?;
-                let ptatlas_path = path.with_file_name(format!("{stem}.ptatlas"));
-                std::fs::write(&ptatlas_path, toml_text).map_err(|source| AssetError::Io {
-                    op: "write migrated atlas",
-                    path: ptatlas_path.clone(),
-                    source,
-                })?;
-                let _ = std::fs::remove_file(&path);
-                let old_res = res_path_for(root, &path)?;
-                let new_res = res_path_for(root, &ptatlas_path)?;
-                renames.push((old_res, new_res));
-            }
-        }
-    }
+            })?;
+        let ptatlas_path = path.with_file_name(format!("{stem}.ptatlas"));
+        std::fs::write(&ptatlas_path, toml_text).map_err(|source| AssetError::Io {
+            op: "write migrated atlas",
+            path: ptatlas_path.clone(),
+            source,
+        })?;
+        let _ = std::fs::remove_file(path);
+        let old_res = res_path_for(root, path)?;
+        let new_res = res_path_for(root, &ptatlas_path)?;
+        renames.push((old_res, new_res));
+        Ok(())
+    })?;
     renames.sort();
     Ok(renames)
 }
