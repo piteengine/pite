@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Real audio output through the OS default device (cpal).
+//! Streams decoded audio buffers to the OS audio output device.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -65,9 +65,6 @@ impl Shared {
     }
 }
 
-/// Linear-resample `audio` to (`out_rate`, `out_channels`), interleaved.
-/// Output channel `c` reads source channel `c % in_channels`, so mono
-/// duplicates onto stereo and anything wider folds round-robin.
 fn resample(audio: &DecodedAudio, out_rate: u32, out_channels: u16) -> Vec<f32> {
     let in_rate = audio.sample_rate.max(1);
     let in_ch = audio.channels.max(1) as usize;
@@ -93,9 +90,6 @@ fn resample(audio: &DecodedAudio, out_rate: u32, out_channels: u16) -> Vec<f32> 
     out
 }
 
-/// Mix one callback buffer from `shared`. The cpal data callbacks for every
-/// sample format funnel through here, which keeps this unit-testable with
-/// no audio hardware present.
 fn mix_into(shared: &Mutex<Shared>, out: &mut [f32], channels: usize) {
     let ch = channels.max(1);
     let mut state = crate::lock_or_recover(shared);
@@ -301,7 +295,6 @@ mod tests {
         let mut out = vec![0.0f32; 4];
         mix_into(&shared, &mut out, 1);
         assert_eq!(out, audio.samples);
-        // Voice is spent: next buffer is silence until poll reaps it.
         let mut out2 = vec![9.0f32; 4];
         mix_into(&shared, &mut out2, 1);
         assert_eq!(out2, vec![0.0f32; 4]);
@@ -352,8 +345,8 @@ mod tests {
         }
         let mut out = vec![0.0f32; 2];
         mix_into(&shared, &mut out, 1);
-        // 0.8 (voice) * 0.5 (sfx) * 0.5 (master) = 0.2
-        assert!((out[0] - 0.2).abs() < 1e-6, "got {out:?}");
+        let expected_mix = 0.8 * 0.5 * 0.5;
+        assert!((out[0] - expected_mix).abs() < 1e-6, "got {out:?}");
 
         {
             let mut s = shared.lock().unwrap();
@@ -366,15 +359,14 @@ mod tests {
     }
 
     #[test]
-    fn device_opens_when_present() {
+    fn hardware_smoke_silent_play_and_poll() {
         let Ok(mut backend) = CpalBackend::new() else {
             eprintln!("skipped: no output device in this environment");
             return;
         };
-        // Volume 0 stays silent on real speakers; this only proves the
-        // open/play/poll path works against actual hardware.
         let audio = tone(22050, 1, 2205);
-        let id = backend.play(&audio, 0.0);
+        let silent_volume = 0.0;
+        let id = backend.play(&audio, silent_volume);
         assert!(backend.is_playing(id));
         backend.set_volume(id, 0.5);
         backend.stop(id);

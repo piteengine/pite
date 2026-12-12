@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Audio decoding and playback subsystem for Pite.
-//!
-//! Provides multi-format audio decoding (WAV, Ogg Vorbis, MP3, and FLAC) via [`symphonia`]
-//! and hardware playback through [`cpal`]. In headless, containerized, or CI environments
-//! where no physical audio output device is present, `pite-audio` automatically falls back
-//! to silent simulation ([`WavBackend`]) so game loops and test suites execute without errors.
+//! Provides audio decoding and bus-based playback with silent simulation fallback.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -23,40 +18,33 @@ use symphonia::core::meta::MetadataOptions;
 pub mod device;
 pub use device::CpalBackend;
 
-/// Number of samples advanced per poll step in simulation mode.
+/// Samples advanced per poll step in simulation mode.
 pub const POLL_CHUNK: usize = 4096;
 
-/// In-memory decoded PCM audio buffer with metadata.
 #[derive(Debug, Clone)]
 pub struct DecodedAudio {
-    /// Interleaved 32-bit floating-point audio samples normalized to `[-1.0, 1.0]`.
+    /// Interleaved samples normalized to `[-1.0, 1.0]`.
     pub samples: Vec<f32>,
-    /// Sample rate in Hertz (e.g. 44,100 or 48,000).
     pub sample_rate: u32,
-    /// Number of audio channels (e.g. 1 for mono, 2 for stereo).
     pub channels: u16,
 }
 
 impl DecodedAudio {
-    /// Returns the total number of audio samples across all channels.
     pub fn len(&self) -> usize {
         self.samples.len()
     }
 
-    /// Returns true if there are no decoded samples.
     pub fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
 }
 
-/// Built-in test sound fixtures.
 pub mod fixtures {
     pub const FIXTURE_OGG: &[u8] = include_bytes!("../fixtures/sine.ogg");
     pub const FIXTURE_MP3: &[u8] = include_bytes!("../fixtures/sine.mp3");
     pub const FIXTURE_FLAC: &[u8] = include_bytes!("../fixtures/sine.flac");
 }
 
-/// State of a named audio bus.
 #[derive(Debug, Clone, Copy)]
 pub struct BusState {
     pub volume: f32,
@@ -82,25 +70,16 @@ impl BusState {
     }
 }
 
-/// Trait defining the audio playback interface.
 pub trait AudioBackend: Send {
-    /// Starts playback of the given audio buffer at the specified volume and returns a unique voice ID.
     fn play(&mut self, audio: &DecodedAudio, volume: f32) -> u64;
-    /// Starts playback on a named bus (defaults to [`AudioBackend::play`]).
-    fn play_on_bus(&mut self, audio: &DecodedAudio, volume: f32, _bus: &str) -> u64 {
+    fn play_on_bus(&mut self, audio: &DecodedAudio, volume: f32, _bus_name: &str) -> u64 {
         self.play(audio, volume)
     }
-    /// Stops playback for the specified voice ID.
-    fn stop(&mut self, id: u64);
-    /// Stops all active voices on the specified bus.
-    fn stop_bus(&mut self, _bus: &str) {}
-    /// Updates the playback volume for the specified voice ID.
-    fn set_volume(&mut self, id: u64, volume: f32);
-    /// Updates a named bus's volume and mute state on the backend.
-    fn set_bus_state(&mut self, _bus: &str, _state: BusState) {}
-    /// Returns true if the voice is currently active and playing.
-    fn is_playing(&self, id: u64) -> bool;
-    /// Advances playback simulation state for active voices.
+    fn stop(&mut self, voice_id: u64);
+    fn stop_bus(&mut self, _bus_name: &str) {}
+    fn set_volume(&mut self, voice_id: u64, volume: f32);
+    fn set_bus_state(&mut self, _bus_name: &str, _state: BusState) {}
+    fn is_playing(&self, voice_id: u64) -> bool;
     fn poll(&mut self);
 }
 
@@ -112,7 +91,6 @@ struct Voice {
     bus: String,
 }
 
-/// Simulated audio backend used when no physical output device is available.
 #[derive(Debug, Default)]
 pub struct WavBackend {
     next_id: u64,
@@ -120,7 +98,6 @@ pub struct WavBackend {
 }
 
 impl WavBackend {
-    /// Creates a new silent simulation audio backend.
     pub fn new() -> Self {
         Self::default()
     }
@@ -188,15 +165,13 @@ impl AudioBackend for WavBackend {
     }
 }
 
-/// Checks if the given file extension is a supported audio format (`wav`, `ogg`, `mp3`, `flac`).
-pub fn is_supported_audio_ext(ext: &str) -> bool {
+pub fn is_supported_audio_ext(extension: &str) -> bool {
     matches!(
-        ext.to_ascii_lowercase().as_str(),
+        extension.to_ascii_lowercase().as_str(),
         "wav" | "ogg" | "mp3" | "flac"
     )
 }
 
-/// Decodes an audio file at the specified filesystem path into 32-bit float PCM samples.
 pub fn decode_audio(path: &Path) -> Result<DecodedAudio> {
     let source: Box<dyn symphonia::core::io::MediaSource> = if pite_core::vfs::strip_pack_rel(path)
         .is_some()
@@ -311,12 +286,10 @@ pub fn decode_audio(path: &Path) -> Result<DecodedAudio> {
     })
 }
 
-/// Decodes a WAV audio file into 32-bit float PCM samples (alias of [`decode_audio`]).
 pub fn decode_wav(path: &Path) -> Result<DecodedAudio> {
     decode_audio(path)
 }
 
-/// Global audio subsystem state managing the active backend and project root directory.
 pub struct AudioEngine {
     backend: Box<dyn AudioBackend>,
     project_dir: Option<PathBuf>,
@@ -332,28 +305,28 @@ fn normalize_bus_name(bus: &str) -> &str {
     }
 }
 
+fn default_backend() -> Box<dyn AudioBackend> {
+    match CpalBackend::new() {
+        Ok(device) => {
+            tracing::info!("audio: playing through the default output device");
+            Box::new(device)
+        }
+        Err(e) => {
+            tracing::warn!("audio: no output device ({e:#}); simulating playback");
+            Box::new(WavBackend::new())
+        }
+    }
+}
+
 impl AudioEngine {
     fn new() -> Self {
-        // Prefer real output; fall back to silent simulation where no
-        // device exists (CI, containers) so games still run everywhere.
-        let backend: Box<dyn AudioBackend> = match CpalBackend::new() {
-            Ok(device) => {
-                tracing::info!("audio: playing through the default output device");
-                Box::new(device)
-            }
-            Err(e) => {
-                tracing::warn!("audio: no output device ({e:#}); simulating playback");
-                Box::new(WavBackend::new())
-            }
-        };
         Self {
-            backend,
+            backend: default_backend(),
             project_dir: None,
             buses: HashMap::new(),
         }
     }
 
-    /// Resolves a `res://` resource path or filesystem path to an absolute path.
     pub fn resolve(&self, asset_ref: &str) -> Result<PathBuf> {
         if asset_ref.starts_with("res://") {
             let root = match &self.project_dir {
@@ -383,17 +356,14 @@ pub(crate) fn lock_or_recover<'a, T>(mutex: &'a Mutex<T>) -> std::sync::MutexGua
     })
 }
 
-/// Overrides the global audio playback backend (e.g. for testing or headless execution).
 pub fn set_backend(backend: Box<dyn AudioBackend>) {
     lock_or_recover(&ENGINE).backend = backend;
 }
 
-/// Sets the project directory used to resolve `res://` audio paths.
-pub fn set_project_dir(dir: Option<PathBuf>) {
-    lock_or_recover(&ENGINE).project_dir = dir;
+pub fn set_project_dir(project_dir: Option<PathBuf>) {
+    lock_or_recover(&ENGINE).project_dir = project_dir;
 }
 
-/// Decodes an audio asset identified by a `res://` reference or filesystem path.
 pub fn decode_asset(asset_ref: &str) -> Result<(PathBuf, DecodedAudio)> {
     let engine = lock_or_recover(&ENGINE);
     let path = engine.resolve(asset_ref)?;
@@ -412,87 +382,76 @@ pub fn decode_asset(asset_ref: &str) -> Result<(PathBuf, DecodedAudio)> {
     Ok((path, audio))
 }
 
-/// Plays an audio asset on the `"master"` bus and returns a numeric voice handle.
 pub fn play_file(asset_ref: &str, volume: f32) -> Result<u64> {
     play_file_on_bus(asset_ref, volume, "master")
 }
 
-/// Plays an audio asset on the specified bus and returns a numeric voice handle.
-pub fn play_file_on_bus(asset_ref: &str, volume: f32, bus: &str) -> Result<u64> {
+pub fn play_file_on_bus(asset_ref: &str, volume: f32, bus_name: &str) -> Result<u64> {
     let (_, audio) = decode_asset(asset_ref)?;
-    let bus = normalize_bus_name(bus);
+    let bus_name = normalize_bus_name(bus_name);
     let mut engine = lock_or_recover(&ENGINE);
-    let state = *engine.buses.entry(bus.to_string()).or_default();
-    engine.backend.set_bus_state(bus, state);
-    Ok(engine.backend.play_on_bus(&audio, volume, bus))
+    let state = *engine.buses.entry(bus_name.to_string()).or_default();
+    engine.backend.set_bus_state(bus_name, state);
+    Ok(engine.backend.play_on_bus(&audio, volume, bus_name))
 }
 
-/// Sets the volume (`0.0..=1.0`) for a named audio bus.
-pub fn set_bus_volume(bus: &str, volume: f32) {
-    let bus = normalize_bus_name(bus).to_string();
+fn update_bus_state(bus_name: &str, update: impl FnOnce(&mut BusState)) {
+    let bus_name = normalize_bus_name(bus_name).to_string();
     let mut engine = lock_or_recover(&ENGINE);
     let state = {
-        let entry = engine.buses.entry(bus.clone()).or_default();
-        entry.volume = volume.clamp(0.0, 1.0);
+        let entry = engine.buses.entry(bus_name.clone()).or_default();
+        update(entry);
         *entry
     };
-    engine.backend.set_bus_state(&bus, state);
+    engine.backend.set_bus_state(&bus_name, state);
 }
 
-/// Returns the current volume (`0.0..=1.0`) for a named audio bus.
-pub fn bus_volume(bus: &str) -> f32 {
-    let bus = normalize_bus_name(bus);
+/// Clamped to `0.0..=1.0`.
+pub fn set_bus_volume(bus_name: &str, volume: f32) {
+    update_bus_state(bus_name, |state| state.volume = volume.clamp(0.0, 1.0));
+}
+
+pub fn bus_volume(bus_name: &str) -> f32 {
+    let bus_name = normalize_bus_name(bus_name);
     lock_or_recover(&ENGINE)
         .buses
-        .get(bus)
+        .get(bus_name)
         .map(|b| b.volume)
         .unwrap_or(1.0)
 }
 
-/// Sets whether a named audio bus is muted.
-pub fn set_bus_muted(bus: &str, muted: bool) {
-    let bus = normalize_bus_name(bus).to_string();
-    let mut engine = lock_or_recover(&ENGINE);
-    let state = {
-        let entry = engine.buses.entry(bus.clone()).or_default();
-        entry.muted = muted;
-        *entry
-    };
-    engine.backend.set_bus_state(&bus, state);
+pub fn set_bus_muted(bus_name: &str, muted: bool) {
+    update_bus_state(bus_name, |state| state.muted = muted);
 }
 
-/// Returns `true` if a named audio bus is muted.
-pub fn is_bus_muted(bus: &str) -> bool {
-    let bus = normalize_bus_name(bus);
+pub fn is_bus_muted(bus_name: &str) -> bool {
+    let bus_name = normalize_bus_name(bus_name);
     lock_or_recover(&ENGINE)
         .buses
-        .get(bus)
+        .get(bus_name)
         .map(|b| b.muted)
         .unwrap_or(false)
 }
 
-/// Stops all currently playing voices on the specified audio bus.
-pub fn stop_bus(bus: &str) {
-    let bus = normalize_bus_name(bus);
-    lock_or_recover(&ENGINE).backend.stop_bus(bus);
+pub fn stop_bus(bus_name: &str) {
+    let bus_name = normalize_bus_name(bus_name);
+    lock_or_recover(&ENGINE).backend.stop_bus(bus_name);
 }
 
-/// Stops playback for a given active voice handle.
-pub fn stop_voice(id: u64) {
-    lock_or_recover(&ENGINE).backend.stop(id);
+pub fn stop_voice(voice_id: u64) {
+    lock_or_recover(&ENGINE).backend.stop(voice_id);
 }
 
-/// Adjusts the volume for an active voice handle.
-pub fn set_voice_volume(id: u64, volume: f32) {
-    lock_or_recover(&ENGINE).backend.set_volume(id, volume);
+pub fn set_voice_volume(voice_id: u64, volume: f32) {
+    lock_or_recover(&ENGINE)
+        .backend
+        .set_volume(voice_id, volume);
 }
 
-/// Checks whether the specified voice handle is currently playing.
-pub fn voice_playing(id: u64) -> bool {
-    lock_or_recover(&ENGINE).backend.is_playing(id)
+pub fn voice_playing(voice_id: u64) -> bool {
+    lock_or_recover(&ENGINE).backend.is_playing(voice_id)
 }
 
-/// Polls active voices and advances playback simulation.
 pub fn poll_audio() {
     lock_or_recover(&ENGINE).backend.poll();
 }
@@ -655,26 +614,17 @@ mod tests {
         std::fs::write(dir.join("tone.flac"), FIXTURE_FLAC).unwrap();
         set_project_dir(Some(dir.clone()));
 
-        // OGG
-        let id_ogg = play_file("res://tone.ogg", 0.7).unwrap();
-        assert!(voice_playing(id_ogg));
-        let (_, audio_ogg) = decode_asset("res://tone.ogg").unwrap();
-        assert!(!audio_ogg.is_empty());
-        assert_eq!(audio_ogg.sample_rate, 44100);
-
-        // MP3
-        let id_mp3 = play_file("res://tone.mp3", 0.8).unwrap();
-        assert!(voice_playing(id_mp3));
-        let (_, audio_mp3) = decode_asset("res://tone.mp3").unwrap();
-        assert!(!audio_mp3.is_empty());
-        assert_eq!(audio_mp3.sample_rate, 44100);
-
-        // FLAC
-        let id_flac = play_file("res://tone.flac", 0.9).unwrap();
-        assert!(voice_playing(id_flac));
-        let (_, audio_flac) = decode_asset("res://tone.flac").unwrap();
-        assert!(!audio_flac.is_empty());
-        assert_eq!(audio_flac.sample_rate, 44100);
+        for (asset_ref, volume) in [
+            ("res://tone.ogg", 0.7),
+            ("res://tone.mp3", 0.8),
+            ("res://tone.flac", 0.9),
+        ] {
+            let id = play_file(asset_ref, volume).unwrap();
+            assert!(voice_playing(id));
+            let (_, audio) = decode_asset(asset_ref).unwrap();
+            assert!(!audio.is_empty());
+            assert_eq!(audio.sample_rate, 44100);
+        }
 
         set_backend(Box::new(WavBackend::new()));
         std::fs::remove_dir_all(&dir).ok();
