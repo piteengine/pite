@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use pite_anim::{
-    load_library, AnimatedValue, AnimationLibrary, AnimationPlayerState, PlayerEvent, PropUpdate,
+    load_library, AnimationLibrary, AnimationPlayerState, PlayerEvent, PropUpdate,
     ScalarSubChannel, StepOutput,
 };
 use pite_core::{NodeId, NodeTree, PropValue};
@@ -393,13 +393,12 @@ pub fn apply_prop_update(tree: &mut NodeTree, player_id: &NodeId, update: &PropU
     let prop_name = &update.target.property;
     match update.target.channel {
         None => {
-            node.props
-                .insert(prop_name.clone(), anim_value_to_prop_value(&update.value));
+            node.props.insert(prop_name.clone(), update.value.clone());
         }
         Some(channel) => {
             let scalar = match &update.value {
-                AnimatedValue::Num(n) => *n,
-                AnimatedValue::Int(i) => *i as f64,
+                PropValue::Num(n) => *n,
+                PropValue::Int(i) => *i as f64,
                 other => {
                     tracing::warn!(
                         player = %player_id,
@@ -447,18 +446,6 @@ pub fn apply_prop_update(tree: &mut NodeTree, player_id: &NodeId, update: &PropU
     }
 }
 
-/// Converts an [`AnimValue`] into a [`PropValue`].
-pub fn anim_value_to_prop_value(val: &AnimatedValue) -> PropValue {
-    match val {
-        AnimatedValue::Str(s) => PropValue::Str(s.clone()),
-        AnimatedValue::Num(n) => PropValue::Num(*n),
-        AnimatedValue::Int(i) => PropValue::Int(*i),
-        AnimatedValue::Bool(b) => PropValue::Bool(*b),
-        AnimatedValue::Vec2(x, y) => PropValue::Vec2(*x, *y),
-        AnimatedValue::Color(r, g, b, a) => PropValue::Color(*r, *g, *b, *a),
-    }
-}
-
 fn apply_step_output(host: &ScriptHost, player_id: &NodeId, output: StepOutput) {
     if !output.prop_updates.is_empty() {
         host.with_tree_mut(|tree| {
@@ -480,7 +467,7 @@ fn apply_step_output(host: &ScriptHost, player_id: &NodeId, output: StepOutput) 
             );
             continue;
         };
-        let args: Vec<PropValue> = call.args.iter().map(anim_value_to_prop_value).collect();
+        let args: Vec<PropValue> = call.args.to_vec();
         if let Err(e) = host.call_method(target_id.as_str(), &call.method, &args) {
             tracing::warn!(
                 player = %player_id,

@@ -3,9 +3,10 @@
 
 use eframe::egui;
 use pite_anim::{
-    AnimatedValue, AnimationClip, AnimationLibrary, BezierHandleMode, BezierKeyframe,
-    MethodKeyframe, PropertyKeyframe, Track,
+    AnimationClip, AnimationLibrary, BezierHandleMode, BezierKeyframe, MethodKeyframe,
+    PropertyKeyframe, Track,
 };
+use pite_core::PropValue;
 
 use super::super::animation_curve::{px_to_time, time_to_px};
 use super::super::EditorApp;
@@ -257,7 +258,7 @@ fn insert_default_keyframe(track: &mut Track, t: f64) {
             let value = keyframes
                 .last()
                 .map(|k| k.value.clone())
-                .unwrap_or(AnimatedValue::Num(0.0));
+                .unwrap_or(PropValue::Num(0.0));
             keyframes.push(PropertyKeyframe { time: t, value });
         }
         Track::Bezier { keyframes, .. } => {

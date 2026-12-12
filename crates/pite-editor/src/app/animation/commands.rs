@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Undo-friendly library commits and keyframe insertion from the inspector.
 
-use pite_anim::AnimatedValue;
 use pite_core::PropValue;
 
 use super::super::undo::UndoCommand;
@@ -44,7 +43,6 @@ impl EditorApp {
             return;
         };
         let t = self.anim_editor.playhead;
-        let anim_val = AnimatedValue::from_prop(&value);
         if let Some(track) = clip.tracks.iter_mut().find(|tr| match tr {
             pite_anim::Track::Property { target, .. } => {
                 target.node == node_id && target.property == prop_key && target.channel.is_none()
@@ -53,12 +51,9 @@ impl EditorApp {
         }) {
             if let pite_anim::Track::Property { keyframes, .. } = track {
                 if let Some(existing) = keyframes.iter_mut().find(|k| (k.time - t).abs() < 1e-4) {
-                    existing.value = anim_val;
+                    existing.value = value;
                 } else {
-                    keyframes.push(pite_anim::PropertyKeyframe {
-                        time: t,
-                        value: anim_val,
-                    });
+                    keyframes.push(pite_anim::PropertyKeyframe { time: t, value });
                     keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
                 }
             }
@@ -67,10 +62,7 @@ impl EditorApp {
                 target: pite_anim::TrackTarget::parse(node_id, prop_key),
                 interpolation: pite_anim::Interpolation::Linear,
                 update_mode: pite_anim::UpdateMode::Continuous,
-                keyframes: vec![pite_anim::PropertyKeyframe {
-                    time: t,
-                    value: anim_val,
-                }],
+                keyframes: vec![pite_anim::PropertyKeyframe { time: t, value }],
             });
         }
         self.commit_anim_library_edit(lib, after);

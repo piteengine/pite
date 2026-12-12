@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use std::collections::BTreeMap;
-use std::fmt;
 
-use serde::de::{self, MapAccess, Visitor};
-use serde::ser::SerializeMap;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
-    AnimatedValue, AnimationClip, AnimationLibrary, BezierKeyframe, Interpolation, LoopMode,
-    MethodKeyframe, PropertyKeyframe, Track, TrackTarget, UpdateMode, FORMAT_VERSION,
+    AnimationClip, AnimationLibrary, BezierKeyframe, Interpolation, LoopMode, MethodKeyframe,
+    PropertyKeyframe, Track, TrackTarget, UpdateMode, FORMAT_VERSION,
 };
 
 /// Errors returned when loading or saving `.ptanim` TOML files.
@@ -22,96 +19,6 @@ pub enum AnimFormatError {
     TomlSerialize(#[from] toml::ser::Error),
     #[error("unsupported .ptanim format_version {0} (expected {FORMAT_VERSION})")]
     UnsupportedFormatVersion(u32),
-}
-
-impl Serialize for AnimatedValue {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Str(s) => serializer.serialize_str(s),
-            Self::Num(n) => serializer.serialize_f64(*n),
-            Self::Int(i) => serializer.serialize_i64(*i),
-            Self::Bool(b) => serializer.serialize_bool(*b),
-            Self::Vec2(x, y) => {
-                let mut map = serializer.serialize_map(Some(1))?;
-                map.serialize_entry("vec2", &[*x, *y])?;
-                map.end()
-            }
-            Self::Color(r, g, b, a) => {
-                let mut map = serializer.serialize_map(Some(1))?;
-                map.serialize_entry("color", &[*r, *g, *b, *a])?;
-                map.end()
-            }
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for AnimatedValue {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct AnimValueVisitor;
-
-        impl<'de> Visitor<'de> for AnimValueVisitor {
-            type Value = AnimatedValue;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a string, number, boolean, or { vec2 = [x, y] } / { color = [r, g, b, a] } table")
-            }
-
-            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
-                Ok(AnimatedValue::Bool(v))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                Ok(AnimatedValue::Int(v))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                i64::try_from(v)
-                    .map(AnimatedValue::Int)
-                    .map_err(|_| E::custom(format!("integer {v} out of i64 range")))
-            }
-
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                Ok(AnimatedValue::Num(v))
-            }
-
-            fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                Ok(AnimatedValue::Str(v.to_string()))
-            }
-
-            fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
-                Ok(AnimatedValue::Str(v))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                let Some(key) = map.next_key::<String>()? else {
-                    return Err(de::Error::custom(
-                        "expected a { vec2 = ... } or { color = ... } table",
-                    ));
-                };
-                let value = match key.as_str() {
-                    "vec2" => {
-                        let [x, y]: [f64; 2] = map.next_value()?;
-                        AnimatedValue::Vec2(x, y)
-                    }
-                    "color" => {
-                        let [r, g, b, a]: [u8; 4] = map.next_value()?;
-                        AnimatedValue::Color(r, g, b, a)
-                    }
-                    other => {
-                        return Err(de::Error::unknown_field(other, &["vec2", "color"]));
-                    }
-                };
-                if let Some(extra) = map.next_key::<String>()? {
-                    return Err(de::Error::custom(format!(
-                        "unexpected extra field '{extra}' in AnimValue table"
-                    )));
-                }
-                Ok(value)
-            }
-        }
-
-        deserializer.deserialize_any(AnimValueVisitor)
-    }
 }
 
 #[derive(Serialize, Deserialize)]

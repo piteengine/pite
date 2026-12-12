@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::collections::HashMap;
 
+use pite_core::PropValue;
+
 use crate::{
-    blend_animated_values, eval_bezier_track, eval_property_track, AnimatedValue, AnimationClip,
-    AnimationLibrary, LoopMode, MethodKeyframe, Track, TrackTarget, UpdateMode,
+    blend_animated_values, eval_bezier_track, eval_property_track, AnimationClip, AnimationLibrary,
+    LoopMode, MethodKeyframe, Track, TrackTarget, UpdateMode,
 };
 
 use super::{AnimationPlayerState, BlendState, MethodCall, PropUpdate, StepOutput, TimeSegment};
@@ -229,7 +231,7 @@ impl AnimationPlayerState {
 
         if alpha < 1.0 {
             if let Some(prev_clip) = lib.clips.get(&blend.prev_clip) {
-                let prev_map: HashMap<TrackTarget, AnimatedValue> =
+                let prev_map: HashMap<TrackTarget, PropValue> =
                     eval_clip_props(prev_clip, blend.prev_time, None)
                         .into_iter()
                         .map(|u| (u.target, u.value))
@@ -283,7 +285,7 @@ pub(super) fn eval_clip_props(
                 if let Some(v) = eval_bezier_track(keyframes, time) {
                     updates.push(PropUpdate {
                         target: target.clone(),
-                        value: AnimatedValue::Num(v),
+                        value: PropValue::Num(v),
                     });
                 }
             }

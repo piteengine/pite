@@ -4,16 +4,17 @@ mod advance;
 mod tests;
 
 use advance::{collect_method_calls, eval_clip_props};
+use pite_core::PropValue;
 
 use std::collections::VecDeque;
 
-use crate::{AnimatedValue, AnimationLibrary, TrackTarget};
+use crate::{AnimationLibrary, TrackTarget};
 
 /// A property value update produced by evaluating an animation track.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropUpdate {
     pub target: TrackTarget,
-    pub value: AnimatedValue,
+    pub value: PropValue,
 }
 
 /// A method invocation triggered by a method track keyframe.
@@ -21,7 +22,7 @@ pub struct PropUpdate {
 pub struct MethodCall {
     pub node: String,
     pub method: String,
-    pub args: Vec<AnimatedValue>,
+    pub args: Vec<PropValue>,
 }
 
 /// Lifecycle events emitted by [`AnimationPlayerState`].

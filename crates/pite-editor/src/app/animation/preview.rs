@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Non-destructive preview of the animation timeline.
 
-use pite_anim::{AnimatedValue, AnimationPlayerState, ScalarSubChannel};
+use pite_anim::{AnimationPlayerState, ScalarSubChannel};
 use pite_core::{NodeId, PropValue};
 
 use super::super::EditorApp;
@@ -38,10 +38,10 @@ impl EditorApp {
                 match upd.target.channel {
                     None => {
                         node.props
-                            .insert(upd.target.property.clone(), upd.value.to_prop());
+                            .insert(upd.target.property.clone(), upd.value.clone());
                     }
                     Some(ch) => {
-                        let AnimatedValue::Num(v) = upd.value else {
+                        let PropValue::Num(v) = upd.value else {
                             continue;
                         };
                         if let Some(existing) = node.props.0.get_mut(&upd.target.property) {

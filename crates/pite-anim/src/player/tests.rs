@@ -16,11 +16,11 @@ fn num_clip(length: f64, loop_mode: LoopMode, start: f64, end: f64) -> Animation
             keyframes: vec![
                 PropertyKeyframe {
                     time: 0.0,
-                    value: AnimatedValue::Num(start),
+                    value: PropValue::Num(start),
                 },
                 PropertyKeyframe {
                     time: length,
-                    value: AnimatedValue::Num(end),
+                    value: PropValue::Num(end),
                 },
             ],
         }],
@@ -78,7 +78,7 @@ fn loop_mode_loop_wraps_and_fires_method_at_zero_once_per_cycle() {
                 keyframes: vec![MethodKeyframe {
                     time: 0.0,
                     method: "footstep".to_string(),
-                    args: vec![AnimatedValue::Int(1)],
+                    args: vec![PropValue::Int(1)],
                 }],
             }],
         },
@@ -125,7 +125,7 @@ fn loop_mode_ping_pong_reverses_direction_at_bounds() {
     let out = player.step(&lib, 0.5);
     assert!((player.position() - 0.7).abs() < 1e-9);
     match &out.prop_updates[0].value {
-        AnimatedValue::Num(v) => assert!((v - 7.0).abs() < 1e-9, "expected ~7.0, got {v}"),
+        PropValue::Num(v) => assert!((v - 7.0).abs() < 1e-9, "expected ~7.0, got {v}"),
         other => panic!("unexpected value: {other:?}"),
     }
 
@@ -133,7 +133,7 @@ fn loop_mode_ping_pong_reverses_direction_at_bounds() {
     let out2 = player.step(&lib, 0.9);
     assert!((player.position() - 0.2).abs() < 1e-9);
     match &out2.prop_updates[0].value {
-        AnimatedValue::Num(v) => assert!((v - 2.0).abs() < 1e-9, "expected ~2.0, got {v}"),
+        PropValue::Num(v) => assert!((v - 2.0).abs() < 1e-9, "expected ~2.0, got {v}"),
         other => panic!("unexpected value: {other:?}"),
     }
 }
@@ -155,11 +155,11 @@ fn seek_without_fire_methods_suppresses_method_calls() {
                     keyframes: vec![
                         PropertyKeyframe {
                             time: 0.0,
-                            value: AnimatedValue::Num(0.0),
+                            value: PropValue::Num(0.0),
                         },
                         PropertyKeyframe {
                             time: 2.0,
-                            value: AnimatedValue::Num(20.0),
+                            value: PropValue::Num(20.0),
                         },
                     ],
                 },
@@ -184,7 +184,7 @@ fn seek_without_fire_methods_suppresses_method_calls() {
         out.prop_updates,
         vec![PropUpdate {
             target: TrackTarget::parse("Sprite", "position.x"),
-            value: AnimatedValue::Num(10.0),
+            value: PropValue::Num(10.0),
         }]
     );
 }
@@ -210,7 +210,7 @@ fn crossfade_blend_interpolates_between_previous_and_new_clip() {
         out_mid.prop_updates,
         vec![PropUpdate {
             target: TrackTarget::parse("Sprite", "position.x"),
-            value: AnimatedValue::Num(5.0),
+            value: PropValue::Num(5.0),
         }]
     );
 
@@ -220,7 +220,7 @@ fn crossfade_blend_interpolates_between_previous_and_new_clip() {
         out_end.prop_updates,
         vec![PropUpdate {
             target: TrackTarget::parse("Sprite", "position.x"),
-            value: AnimatedValue::Num(10.0),
+            value: PropValue::Num(10.0),
         }]
     );
 }

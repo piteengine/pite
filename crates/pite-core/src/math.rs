@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::collections::{HashMap, HashSet};
 
+use crate::{NodeId, NodeTree, PropValue};
+
 /// A 2D floating-point vector with `x` and `y` components.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec2 {
@@ -8,18 +10,18 @@ pub struct Vec2 {
     pub y: f64,
 }
 
-/// Calculates the global world-space position of a node within a [`NodeTree`](crate::NodeTree).
+/// Calculates the global world-space position of a node within a [`NodeTree`].
 ///
 /// Computes global position by accumulating local `position` vectors along the ancestor
 /// chain from the target node up to the root. Nodes lacking a `position` property are
 /// treated as having an offset of `(0.0, 0.0)`. Moving a parent node automatically carries
 /// all of its descendants.
-pub fn global_position(tree: &crate::NodeTree, id: &crate::NodeId) -> (f64, f64) {
+pub fn global_position(tree: &NodeTree, id: &NodeId) -> (f64, f64) {
     let mut x = 0.0;
     let mut y = 0.0;
     let mut cursor = tree.get(id);
     while let Some(node) = cursor {
-        if let Some(crate::PropValue::Vec2(px, py)) = node.props.get("position") {
+        if let Some(PropValue::Vec2(px, py)) = node.props.get("position") {
             x += px;
             y += py;
         }
@@ -30,12 +32,12 @@ pub fn global_position(tree: &crate::NodeTree, id: &crate::NodeId) -> (f64, f64)
 
 /// Computes global world-space positions for every node in `tree` in $O(N)$
 /// amortized time via memoized ancestor lookup.
-pub fn global_positions(tree: &crate::NodeTree) -> HashMap<crate::NodeId, (f64, f64)> {
+pub fn global_positions(tree: &NodeTree) -> HashMap<NodeId, (f64, f64)> {
     fn resolve(
-        tree: &crate::NodeTree,
-        id: &crate::NodeId,
-        cache: &mut HashMap<crate::NodeId, (f64, f64)>,
-        visiting: &mut HashSet<crate::NodeId>,
+        tree: &NodeTree,
+        id: &NodeId,
+        cache: &mut HashMap<NodeId, (f64, f64)>,
+        visiting: &mut HashSet<NodeId>,
     ) -> (f64, f64) {
         if let Some(&pos) = cache.get(id) {
             return pos;
@@ -46,7 +48,7 @@ pub fn global_positions(tree: &crate::NodeTree) -> HashMap<crate::NodeId, (f64, 
         let pos = match tree.get(id) {
             Some(node) => {
                 let (lx, ly) = match node.props.get("position") {
-                    Some(crate::PropValue::Vec2(px, py)) => (*px, *py),
+                    Some(PropValue::Vec2(px, py)) => (*px, *py),
                     _ => (0.0, 0.0),
                 };
                 let (px, py) = match node.parent.as_ref() {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::{AnimatedValue, BezierKeyframe, Interpolation, PropertyKeyframe, UpdateMode};
+use pite_core::PropValue;
+
+use crate::{BezierKeyframe, Interpolation, PropertyKeyframe, UpdateMode};
 
 /// Evaluates a scalar Bezier curve track at `time`.
 ///
@@ -45,7 +47,7 @@ pub fn eval_property_track(
     update_mode: UpdateMode,
     time: f64,
     prev_time: Option<f64>,
-) -> Option<AnimatedValue> {
+) -> Option<PropValue> {
     if keyframes.is_empty() {
         return None;
     }
@@ -93,11 +95,11 @@ pub fn eval_property_track(
     }
 }
 
-/// Linearly blends two [`AnimatedValue`]s by `alpha` (`0.0` to `1.0`).
+/// Linearly blends two [`PropValue`]s by `alpha` (`0.0` to `1.0`).
 ///
 /// Color channels are rounded and clamped to `0..=255`; `Int` values are
 /// rounded. Mismatched variants fall back to a step at `alpha = 0.5`.
-pub fn blend_animated_values(a: &AnimatedValue, b: &AnimatedValue, alpha: f64) -> AnimatedValue {
+pub fn blend_animated_values(a: &PropValue, b: &PropValue, alpha: f64) -> PropValue {
     let lerp = |x: f64, y: f64| x + (y - x) * alpha;
 
     // Interpolates a single color channel and clamps it to the valid 0..=255 range.
@@ -105,23 +107,21 @@ pub fn blend_animated_values(a: &AnimatedValue, b: &AnimatedValue, alpha: f64) -
         |c0: u8, c1: u8| -> u8 { lerp(c0 as f64, c1 as f64).round().clamp(0.0, 255.0) as u8 };
 
     match (a, b) {
-        (AnimatedValue::Num(x), AnimatedValue::Num(y)) => AnimatedValue::Num(lerp(*x, *y)),
+        (PropValue::Num(x), PropValue::Num(y)) => PropValue::Num(lerp(*x, *y)),
 
-        (AnimatedValue::Vec2(x0, y0), AnimatedValue::Vec2(x1, y1)) => {
-            AnimatedValue::Vec2(lerp(*x0, *x1), lerp(*y0, *y1))
+        (PropValue::Vec2(x0, y0), PropValue::Vec2(x1, y1)) => {
+            PropValue::Vec2(lerp(*x0, *x1), lerp(*y0, *y1))
         }
 
-        (AnimatedValue::Color(r0, g0, b0, a0), AnimatedValue::Color(r1, g1, b1, a1)) => {
-            AnimatedValue::Color(
-                color_channel(*r0, *r1),
-                color_channel(*g0, *g1),
-                color_channel(*b0, *b1),
-                color_channel(*a0, *a1),
-            )
-        }
+        (PropValue::Color(r0, g0, b0, a0), PropValue::Color(r1, g1, b1, a1)) => PropValue::Color(
+            color_channel(*r0, *r1),
+            color_channel(*g0, *g1),
+            color_channel(*b0, *b1),
+            color_channel(*a0, *a1),
+        ),
 
-        (AnimatedValue::Int(x), AnimatedValue::Int(y)) => {
-            AnimatedValue::Int(lerp(*x as f64, *y as f64).round() as i64)
+        (PropValue::Int(x), PropValue::Int(y)) => {
+            PropValue::Int(lerp(*x as f64, *y as f64).round() as i64)
         }
 
         // Mixed variants: no meaningful blend, step at the midpoint.
@@ -211,7 +211,7 @@ fn eval_discrete_property(
     keyframes: &[PropertyKeyframe],
     time: f64,
     prev_time: Option<f64>,
-) -> Option<AnimatedValue> {
+) -> Option<PropValue> {
     match prev_time {
         // Initial evaluation: hold the last keyframe at or before `time`.
         None => {
@@ -241,19 +241,19 @@ fn eval_discrete_property(
     }
 }
 
-/// Interpolates four [`AnimatedValue`]s at parameter `t` using Catmull-Rom
+/// Interpolates four [`PropValue`]s at parameter `t` using Catmull-Rom
 /// spline interpolation, applied component-wise.
 ///
 /// All four inputs must share the same variant; otherwise `v1` is returned
 /// unchanged. `t` is expected to be in `[0, 1]` (behavior outside this range
 /// is determined by `catmull_rom_scalar`).
 fn catmull_rom_anim_values(
-    v0: &AnimatedValue,
-    v1: &AnimatedValue,
-    v2: &AnimatedValue,
-    v3: &AnimatedValue,
+    v0: &PropValue,
+    v1: &PropValue,
+    v2: &PropValue,
+    v3: &PropValue,
     t: f64,
-) -> AnimatedValue {
+) -> PropValue {
     let interp = |a: f64, b: f64, c: f64, d: f64| catmull_rom_scalar(a, b, c, d, t);
 
     let color_channel = |c0: u8, c1: u8, c2: u8, c3: u8| -> u8 {
@@ -267,38 +267,32 @@ fn catmull_rom_anim_values(
     };
 
     match (v0, v1, v2, v3) {
-        (
-            AnimatedValue::Num(a),
-            AnimatedValue::Num(b),
-            AnimatedValue::Num(c),
-            AnimatedValue::Num(d),
-        ) => AnimatedValue::Num(interp(*a, *b, *c, *d)),
+        (PropValue::Num(a), PropValue::Num(b), PropValue::Num(c), PropValue::Num(d)) => {
+            PropValue::Num(interp(*a, *b, *c, *d))
+        }
 
         (
-            AnimatedValue::Vec2(x0, y0),
-            AnimatedValue::Vec2(x1, y1),
-            AnimatedValue::Vec2(x2, y2),
-            AnimatedValue::Vec2(x3, y3),
-        ) => AnimatedValue::Vec2(interp(*x0, *x1, *x2, *x3), interp(*y0, *y1, *y2, *y3)),
+            PropValue::Vec2(x0, y0),
+            PropValue::Vec2(x1, y1),
+            PropValue::Vec2(x2, y2),
+            PropValue::Vec2(x3, y3),
+        ) => PropValue::Vec2(interp(*x0, *x1, *x2, *x3), interp(*y0, *y1, *y2, *y3)),
 
         (
-            AnimatedValue::Color(r0, g0, b0, a0),
-            AnimatedValue::Color(r1, g1, b1, a1),
-            AnimatedValue::Color(r2, g2, b2, a2),
-            AnimatedValue::Color(r3, g3, b3, a3),
-        ) => AnimatedValue::Color(
+            PropValue::Color(r0, g0, b0, a0),
+            PropValue::Color(r1, g1, b1, a1),
+            PropValue::Color(r2, g2, b2, a2),
+            PropValue::Color(r3, g3, b3, a3),
+        ) => PropValue::Color(
             color_channel(*r0, *r1, *r2, *r3),
             color_channel(*g0, *g1, *g2, *g3),
             color_channel(*b0, *b1, *b2, *b3),
             color_channel(*a0, *a1, *a2, *a3),
         ),
 
-        (
-            AnimatedValue::Int(a),
-            AnimatedValue::Int(b),
-            AnimatedValue::Int(c),
-            AnimatedValue::Int(d),
-        ) => AnimatedValue::Int(int_value(*a, *b, *c, *d)),
+        (PropValue::Int(a), PropValue::Int(b), PropValue::Int(c), PropValue::Int(d)) => {
+            PropValue::Int(int_value(*a, *b, *c, *d))
+        }
 
         // Mismatched variants (or unsupported types): fall back to the second input.
         _ => v1.clone(),
@@ -432,15 +426,15 @@ mod tests {
         let vec_keys = vec![
             PropertyKeyframe {
                 time: 0.0,
-                value: AnimatedValue::Vec2(0.0, 0.0),
+                value: PropValue::Vec2(0.0, 0.0),
             },
             PropertyKeyframe {
                 time: 1.0,
-                value: AnimatedValue::Vec2(10.0, 20.0),
+                value: PropValue::Vec2(10.0, 20.0),
             },
             PropertyKeyframe {
                 time: 2.0,
-                value: AnimatedValue::Vec2(20.0, 0.0),
+                value: PropValue::Vec2(20.0, 0.0),
             },
         ];
 
@@ -453,7 +447,7 @@ mod tests {
                 0.75,
                 None,
             ),
-            Some(AnimatedValue::Vec2(0.0, 0.0))
+            Some(PropValue::Vec2(0.0, 0.0))
         );
 
         // Linear Vec2 lerp.
@@ -465,7 +459,7 @@ mod tests {
                 0.5,
                 None,
             ),
-            Some(AnimatedValue::Vec2(5.0, 10.0))
+            Some(PropValue::Vec2(5.0, 10.0))
         );
 
         // Cubic Catmull-Rom at midpoint between k0=(0,0), k1=(10,20), k2=(20,0).
@@ -481,7 +475,7 @@ mod tests {
         )
         .expect("cubic value");
         match cubic_val {
-            AnimatedValue::Vec2(x, y) => {
+            PropValue::Vec2(x, y) => {
                 assert!((x - 4.375).abs() < 1e-9, "expected x=4.375, got {x}");
                 assert!((y - 11.25).abs() < 1e-9, "expected y=11.25, got {y}");
             }
@@ -492,11 +486,11 @@ mod tests {
         let color_keys = vec![
             PropertyKeyframe {
                 time: 0.0,
-                value: AnimatedValue::Color(0, 100, 200, 0),
+                value: PropValue::Color(0, 100, 200, 0),
             },
             PropertyKeyframe {
                 time: 1.0,
-                value: AnimatedValue::Color(100, 200, 100, 255),
+                value: PropValue::Color(100, 200, 100, 255),
             },
         ];
         assert_eq!(
@@ -507,18 +501,18 @@ mod tests {
                 0.5,
                 None,
             ),
-            Some(AnimatedValue::Color(50, 150, 150, 128))
+            Some(PropValue::Color(50, 150, 150, 128))
         );
 
         // Discrete mode: emits when prev_time is None, or when prev_time -> time crosses a keyframe.
         let discrete_keys = vec![
             PropertyKeyframe {
                 time: 0.5,
-                value: AnimatedValue::Str("idle".to_string()),
+                value: PropValue::Str("idle".to_string()),
             },
             PropertyKeyframe {
                 time: 1.5,
-                value: AnimatedValue::Str("run".to_string()),
+                value: PropValue::Str("run".to_string()),
             },
         ];
 
@@ -530,7 +524,7 @@ mod tests {
                 0.6,
                 None,
             ),
-            Some(AnimatedValue::Str("idle".to_string()))
+            Some(PropValue::Str("idle".to_string()))
         );
         assert_eq!(
             eval_property_track(
@@ -550,7 +544,7 @@ mod tests {
                 1.6,
                 Some(0.8),
             ),
-            Some(AnimatedValue::Str("run".to_string()))
+            Some(PropValue::Str("run".to_string()))
         );
     }
 }

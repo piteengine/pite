@@ -4,9 +4,10 @@
 use eframe::egui;
 use egui_phosphor::regular;
 use pite_anim::{
-    AnimatedValue, AnimationClip, BezierHandleMode, BezierKeyframe, Interpolation, MethodKeyframe,
+    AnimationClip, BezierHandleMode, BezierKeyframe, Interpolation, MethodKeyframe,
     PropertyKeyframe, Track, UpdateMode,
 };
+use pite_core::PropValue;
 
 use super::super::animation_curve::show_bezier_curve_canvas;
 use super::super::EditorApp;
@@ -143,13 +144,13 @@ fn drag_kf_time(ui: &mut egui::Ui, time: &mut f64, duration: f64) -> bool {
     .changed()
 }
 
-fn edit_animated_value(ui: &mut egui::Ui, val: &mut AnimatedValue) -> bool {
+fn edit_animated_value(ui: &mut egui::Ui, val: &mut PropValue) -> bool {
     match val {
-        AnimatedValue::Num(n) => ui.add(egui::DragValue::new(n).speed(0.1)).changed(),
-        AnimatedValue::Int(i) => ui.add(egui::DragValue::new(i).speed(1.0)).changed(),
-        AnimatedValue::Bool(b) => ui.checkbox(b, "Value").changed(),
-        AnimatedValue::Str(s) => ui.text_edit_singleline(s).changed(),
-        AnimatedValue::Vec2(x, y) => {
+        PropValue::Num(n) => ui.add(egui::DragValue::new(n).speed(0.1)).changed(),
+        PropValue::Int(i) => ui.add(egui::DragValue::new(i).speed(1.0)).changed(),
+        PropValue::Bool(b) => ui.checkbox(b, "Value").changed(),
+        PropValue::Str(s) => ui.text_edit_singleline(s).changed(),
+        PropValue::Vec2(x, y) => {
             let mut changed = false;
             ui.horizontal(|ui| {
                 changed |= ui
@@ -161,7 +162,7 @@ fn edit_animated_value(ui: &mut egui::Ui, val: &mut AnimatedValue) -> bool {
             });
             changed
         }
-        AnimatedValue::Color(r, g, b, a) => {
+        PropValue::Color(r, g, b, a) => {
             let mut c = egui::Color32::from_rgba_unmultiplied(*r, *g, *b, *a);
             if ui.color_edit_button_srgba(&mut c).changed() {
                 *r = c.r();
@@ -294,16 +295,16 @@ fn inspect_method_track(
     mutated
 }
 
-fn parse_method_arg(raw: &str) -> AnimatedValue {
+fn parse_method_arg(raw: &str) -> PropValue {
     if let Ok(i) = raw.parse::<i64>() {
-        AnimatedValue::Int(i)
+        PropValue::Int(i)
     } else if let Ok(f) = raw.parse::<f64>() {
-        AnimatedValue::Num(f)
+        PropValue::Num(f)
     } else if raw == "true" {
-        AnimatedValue::Bool(true)
+        PropValue::Bool(true)
     } else if raw == "false" {
-        AnimatedValue::Bool(false)
+        PropValue::Bool(false)
     } else {
-        AnimatedValue::Str(raw.to_string())
+        PropValue::Str(raw.to_string())
     }
 }

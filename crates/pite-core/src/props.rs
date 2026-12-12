@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt};
+
+use serde::{
+    de::{self, MapAccess, Visitor},
+    ser::SerializeMap,
+    Deserialize, Deserializer, Serialize, Serializer,
+};
 
 /// An 8-bit per channel sRGB color with straight (unmultiplied) alpha.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +108,96 @@ impl PropValue {
             PropValue::Vec2(_, _) => "vec2",
             PropValue::Color(_, _, _, _) => "color",
         }
+    }
+}
+
+impl Serialize for PropValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Str(s) => serializer.serialize_str(s),
+            Self::Num(n) => serializer.serialize_f64(*n),
+            Self::Int(i) => serializer.serialize_i64(*i),
+            Self::Bool(b) => serializer.serialize_bool(*b),
+            Self::Vec2(x, y) => {
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("vec2", &[*x, *y])?;
+                map.end()
+            }
+            Self::Color(r, g, b, a) => {
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("color", &[*r, *g, *b, *a])?;
+                map.end()
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for PropValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct PropValueVisitor;
+
+        impl<'de> Visitor<'de> for PropValueVisitor {
+            type Value = PropValue;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a string, number, boolean, or { vec2 = [x, y] } / { color = [r, g, b, a] } table")
+            }
+
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
+                Ok(PropValue::Bool(v))
+            }
+
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+                Ok(PropValue::Int(v))
+            }
+
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+                i64::try_from(v)
+                    .map(PropValue::Int)
+                    .map_err(|_| E::custom(format!("integer {v} out of i64 range")))
+            }
+
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+                Ok(PropValue::Num(v))
+            }
+
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+                Ok(PropValue::Str(v.to_string()))
+            }
+
+            fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
+                Ok(PropValue::Str(v))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let Some(key) = map.next_key::<String>()? else {
+                    return Err(de::Error::custom(
+                        "expected a { vec2 = ... } or { color = ... } table",
+                    ));
+                };
+                let value = match key.as_str() {
+                    "vec2" => {
+                        let [x, y]: [f64; 2] = map.next_value()?;
+                        PropValue::Vec2(x, y)
+                    }
+                    "color" => {
+                        let [r, g, b, a]: [u8; 4] = map.next_value()?;
+                        PropValue::Color(r, g, b, a)
+                    }
+                    other => {
+                        return Err(de::Error::unknown_field(other, &["vec2", "color"]));
+                    }
+                };
+                if let Some(extra) = map.next_key::<String>()? {
+                    return Err(de::Error::custom(format!(
+                        "unexpected extra field '{extra}' in PropValue table"
+                    )));
+                }
+                Ok(value)
+            }
+        }
+
+        deserializer.deserialize_any(PropValueVisitor)
     }
 }
 
