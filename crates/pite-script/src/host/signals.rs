@@ -74,7 +74,7 @@ impl ScriptHost {
 
     pub fn connect_callable(
         &self,
-        _py: Python<'_>,
+        py: Python<'_>,
         source: &str,
         signal: &str,
         callable: Py<PyAny>,
@@ -88,10 +88,16 @@ impl ScriptHost {
             anyhow::bail!("{source}: connect to unknown signal {signal:?}");
         }
         drop(signals);
+        let target_node = callable
+            .bind(py)
+            .getattr("__self__")
+            .and_then(|owner| owner.getattr("node_path"))
+            .and_then(|path| path.extract::<String>())
+            .ok();
         lock_or_recover(&self.callable_connections)
             .entry((source.to_string(), signal.to_string()))
             .or_default()
-            .push(callable);
+            .push((target_node, callable));
         Ok(())
     }
 
@@ -121,7 +127,7 @@ impl ScriptHost {
         }
         let callables: Vec<Py<PyAny>> = lock_or_recover(&self.callable_connections)
             .get(&(source.to_string(), signal.to_string()))
-            .map(|list| list.iter().map(|c| c.clone_ref(py)).collect())
+            .map(|list| list.iter().map(|(_, c)| c.clone_ref(py)).collect())
             .unwrap_or_default();
         if !callables.is_empty() {
             let py_args: Vec<Py<PyAny>> = values.iter().map(|v| v.to_object(py)).collect();
@@ -174,7 +180,13 @@ impl ScriptHost {
             targets.retain(|(t, _)| t != node);
             !targets.is_empty()
         });
-        lock_or_recover(&self.callable_connections).retain(|(src, _), _| src != node);
+        lock_or_recover(&self.callable_connections).retain(|(src, _), list| {
+            if src == node {
+                return false;
+            }
+            list.retain(|(target, _)| target.as_deref() != Some(node));
+            !list.is_empty()
+        });
         lock_or_recover(&self.proxy_cache).retain(|(src, _), _| src != node);
     }
 }

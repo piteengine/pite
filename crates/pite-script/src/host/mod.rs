@@ -108,13 +108,15 @@ struct TilemapStore {
     dirty_chunks: HashMap<String, TileSet>,
 }
 
+type CallableConnection = (Option<String>, Py<PyAny>);
+
 /// Central host managing embedded Python script execution, node proxies, and signal routing.
 pub struct ScriptHost {
     tree: Mutex<NodeTree>,
     instances: Mutex<PyInstanceRegistry>,
     signals: Mutex<HashMap<String, SignalRegistry>>,
     connections: Mutex<SignalConnectionRegistry>,
-    callable_connections: Mutex<HashMap<SignalSource, Vec<Py<PyAny>>>>,
+    callable_connections: Mutex<HashMap<SignalSource, Vec<CallableConnection>>>,
     proxy_cache: Mutex<HashMap<(String, String), Py<NodeProxy>>>,
     /// Declared custom props from `[props]`: `name -> type name`. Populated
     /// by `GameSession::open` from the project manifest. Read by

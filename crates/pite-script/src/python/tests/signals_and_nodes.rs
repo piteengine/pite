@@ -429,3 +429,67 @@ class Btn(pite.Button):
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn disconnect_node_drops_target_bound_callable_connections() {
+    let _guard = crate::host::HOST_SERIAL.lock().unwrap();
+    crate::python::ensure_init();
+
+    let dir = std::env::temp_dir().join(format!("pite-sig-callable-drop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dst_file = dir.join("dst.py");
+    std::fs::write(
+        &dst_file,
+        r#"import pite
+class Dst(pite.Node):
+    def _ready(self):
+        self.calls = 0
+    def on_ping(self):
+        self.calls += 1
+"#,
+    )
+    .unwrap();
+
+    let mut tree = pite_core::NodeTree::new();
+    tree.insert(pite_core::NodeDesc::new(
+        pite_core::NodeId::from("src".to_string()),
+        "Node",
+    ))
+    .unwrap();
+    let mut dst_desc = pite_core::NodeDesc::new(pite_core::NodeId::from("dst".to_string()), "Node");
+    dst_desc.parent = Some(pite_core::NodeId::from("src".to_string()));
+    tree.insert(dst_desc).unwrap();
+
+    let host = std::sync::Arc::new(crate::ScriptHost::new(tree));
+    crate::set_current_host(host.clone());
+    host.declare_signals("src", vec![("ping".to_string(), vec![])])
+        .unwrap();
+
+    let mut dst = Pyo3Backend::new("dst");
+    dst.set_host(host.clone());
+    dst.load(dst_file.to_str().unwrap(), "Dst").unwrap();
+    dst.call_ready().unwrap();
+
+    Python::attach(|py| {
+        let inst = host.lookup_instance(py, "dst").unwrap();
+        let method = inst.bind(py).getattr("on_ping").unwrap().unbind();
+        host.connect_callable(py, "src", "ping", method).unwrap();
+        let empty = pyo3::types::PyTuple::empty(py);
+        host.emit(py, "src", "ping", &empty).unwrap();
+        let calls: i64 = inst.bind(py).getattr("calls").unwrap().extract().unwrap();
+        assert_eq!(calls, 1);
+    });
+
+    host.disconnect_node("dst");
+
+    Python::attach(|py| {
+        let inst = host.lookup_instance(py, "dst").unwrap();
+        let empty = pyo3::types::PyTuple::empty(py);
+        host.emit(py, "src", "ping", &empty).unwrap();
+        let calls: i64 = inst.bind(py).getattr("calls").unwrap().extract().unwrap();
+        assert_eq!(calls, 1);
+    });
+
+    std::fs::remove_dir_all(&dir).ok();
+}
