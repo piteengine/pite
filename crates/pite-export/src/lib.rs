@@ -5,7 +5,9 @@
 //! packaging the lean `pite-player` runner, referenced assets, and a portable
 //! CPython 3.12 environment requiring no system dependencies on players' machines.
 
+mod collect;
 mod error;
+mod launchers;
 pub mod pack;
 pub mod player;
 pub mod progress;
@@ -15,13 +17,11 @@ pub use error::{ExportError, Result};
 pub use player::{candidate_player_names, player_bin_name};
 pub use progress::Progress;
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use collect::collect_referenced;
 use error::io_err;
-use pite_assets::played_assets;
-use pite_render::atlas::{sheet_for_sidecar, SIDECAR_EXT};
-
+use launchers::{readme, unix_launcher, windows_launcher, windows_pth};
 pub const SUPPORTED_PLATFORMS: &[&str] = &["linux", "windows", "macos"];
 
 /// Human display name for an export platform (`windows` → `Windows`).
@@ -403,117 +403,6 @@ fn export_packed(
     })
 }
 
-/// Bundled mode needs no Python on PATH: the loader finds `libpython` through
-/// `LD_LIBRARY_PATH` / `DYLD_LIBRARY_PATH` (or a `$ORIGIN` RUNPATH when the binary was built with one)
-/// and the stdlib comes from the zip. Proved on Linux and macOS.
-fn unix_launcher(
-    game: &str,
-    bin: &str,
-    main_rel: &str,
-    out: &Path,
-    bundle: Option<&python_bundle::StagedBundle>,
-) -> String {
-    match bundle {
-        Some(bundle) => {
-            let lib_dir = bundle.lib.parent().unwrap_or(&bundle.root);
-            format!(
-                "#!/bin/sh\n\
-                 set -e\n\
-                 HERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
-                 LD_LIBRARY_PATH=\"$HERE/{lib_rel}\"${{LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}}\n\
-                 export LD_LIBRARY_PATH\n\
-                 DYLD_LIBRARY_PATH=\"$HERE/{lib_rel}\"${{DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}}\n\
-                 export DYLD_LIBRARY_PATH\n\
-                 PYTHONPATH=\"$HERE/{zip_rel}\"\n\
-                 export PYTHONPATH\n\
-                 exec \"$HERE/bin/{bin}\" \"$HERE/game/{main_rel}\" \"$@\"\n",
-                lib_rel = rel_to(out, lib_dir),
-                zip_rel = rel_to(out, &bundle.stdlib_zip),
-            )
-        }
-        None => format!(
-            "#!/bin/sh\n\
-             set -e\n\
-             HERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
-             if [ -n \"$PITE_PYTHON\" ]; then PY=\"$PITE_PYTHON\"; else PY=\"python3.12\"; fi\n\
-             if ! command -v \"$PY\" >/dev/null 2>&1; then\n\
-             echo \"error: {game} needs system Python 3.12 (tried $PY).\" >&2\n\
-             echo \"This export has no bundled interpreter; install CPython 3.12 or set PITE_PYTHON.\" >&2\n\
-             exit 1\n\
-             fi\n\
-              exec \"$HERE/bin/{bin}\" \"$HERE/game/{main_rel}\" \"$@\"\n"
-        ),
-    }
-}
-
-/// Body of the Windows loader config. The interpreter reads this from beside its
-/// own DLL and ignores `PYTHONPATH` entirely once it exists, so it is the only
-/// thing that points it at the stdlib zip. Entries resolve against the DLL's
-/// directory, and must stay relative: an absolute path would break the export as
-/// soon as the folder is moved or copied to another machine.
-fn windows_pth(bin_dir: &Path, bundle: &python_bundle::StagedBundle) -> Result<String> {
-    let python_dir = bundle
-        .root
-        .file_name()
-        .ok_or_else(|| ExportError::Message("staged python directory has no name".into()))?
-        .to_string_lossy();
-    let zip = bundle
-        .stdlib_zip
-        .file_name()
-        .ok_or_else(|| ExportError::Message("staged stdlib zip has no name".into()))?
-        .to_string_lossy();
-    if bundle.root.parent() == Some(bin_dir) {
-        return Ok(format!("{python_dir}\\{zip}\r\n.\r\n"));
-    }
-    let parent = bin_dir
-        .parent()
-        .ok_or_else(|| ExportError::Message("bin directory has no parent".into()))?;
-    if bundle.root.parent() != Some(parent) {
-        return Err(ExportError::Message(format!(
-            "staged python directory {} is not a sibling of {}; the loader config \
-             cannot name a relative path to the stdlib",
-            bundle.root.display(),
-            bin_dir.display()
-        )));
-    }
-    Ok(format!("..\\{python_dir}\\{zip}\r\n.\r\n"))
-}
-
-/// Windows resolves DLLs from the exe's own directory first, so the staged
-/// interpreter sits next to `bin/<game>.exe`, and the `_pth` file beside it
-/// carries the stdlib zip. No Python install, no PATH juggling.
-fn windows_launcher(
-    game: &str,
-    bin: &str,
-    main_rel: &str,
-    bundle: Option<&python_bundle::StagedBundle>,
-) -> String {
-    match bundle {
-        Some(_) => format!(
-            "@echo off\r\n\
-             set HERE=%~dp0\r\n\
-             \"%HERE%bin\\{bin}\" \"%HERE%game/{main_rel}\" %*\r\n"
-        ),
-        None => format!(
-            "@echo off\r\n\
-             set HERE=%~dp0\r\n\
-             if defined PITE_PYTHON (set PY=%PITE_PYTHON%) else (set PY=python3.12)\r\n\
-             where %PY% >nul 2>nul\r\n\
-             if errorlevel 1 (\r\n\
-             echo error: {game} needs system Python 3.12 on PATH. 1>&2\r\n\
-             echo This export has no bundled interpreter; install CPython 3.12 or set PITE_PYTHON. 1>&2\r\n\
-             exit /b 1\r\n\
-             )\r\n\
-             \"%HERE%bin\\{bin}\" \"%HERE%game/{main_rel}\" %*\r\n"
-        ),
-    }
-}
-
-/// Which binary an export ships: an explicit `--binary`, else a `pite-player`
-/// sibling named for the target platform. Engine bundles ship player binaries
-/// for all platforms. If no sibling binary is found beside the engine, export
-/// automatically downloads and caches the target platform's player binary.
-/// The full `pite` binary is never shipped: it carries the editor.
 fn select_binary(opts: &ExportOptions, progress: &mut dyn Progress) -> Result<PathBuf> {
     select_binary_from(opts, std::env::current_exe().ok(), progress)
 }
@@ -567,200 +456,6 @@ fn rel_to(root: &Path, target: &Path) -> String {
         .strip_prefix(root)
         .map(|rel| rel.to_string_lossy().replace('\\', "/"))
         .unwrap_or_else(|_| target.to_string_lossy().into_owned())
-}
-
-fn readme(game: &str, platform: &str, python: &PythonChoice) -> String {
-    let python_line = match python {
-        PythonChoice::Bundled { .. } => format!(
-            "Python: bundled CPython {} (pinned build {})
-",
-            python_bundle::PINNED_PYTHON,
-            python_bundle::PINNED_BUILD
-        ),
-        PythonChoice::System => {
-            "Requires system Python 3.12 on PATH (PITE_PYTHON overrides detection).\n".to_string()
-        }
-    };
-    format!(
-        "{game} ({platform} export)\n\
-         \n\
-         Run: ./run.sh   (or run.bat on Windows)\n\
-         {python_line}\
-         Exported runs never watch files: hot reload is a dev-only feature.\n"
-    )
-}
-
-fn stage_plugin_tree(
-    plugin_root: &Path,
-    dir: &Path,
-    editor_root: Option<&str>,
-    out: &mut std::collections::HashSet<PathBuf>,
-) -> Result<()> {
-    for entry in
-        std::fs::read_dir(dir).map_err(|e| io_err(format!("cannot read {}", dir.display()), e))?
-    {
-        let path = entry
-            .map_err(|e| io_err(format!("cannot list entry in {}", dir.display()), e))?
-            .path();
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default();
-        if matches!(name, ".git" | "__pycache__" | "_cache") {
-            continue;
-        }
-        if dir == plugin_root {
-            if let Some(ed) = editor_root {
-                if name == ed || name == format!("{ed}.py") {
-                    continue;
-                }
-            }
-        }
-        if path.is_dir() {
-            stage_plugin_tree(plugin_root, &path, editor_root, out)?;
-        } else if path.is_file() {
-            out.insert(path);
-        }
-    }
-    Ok(())
-}
-
-fn collect_referenced(root: &Path, manifest: &pite_project::PiteManifest) -> Result<Vec<PathBuf>> {
-    let mut files = HashSet::new();
-    let mut scenes = vec![manifest.project.main_scene.clone()];
-    let mut visited: HashSet<String> = HashSet::new();
-    while let Some(scene_ref) = scenes.pop() {
-        if !visited.insert(scene_ref.clone()) {
-            continue;
-        }
-        let scene_path = resolve_ref(root, None, &scene_ref).ok_or_else(|| {
-            ExportError::UnresolvedReference {
-                kind: "scene",
-                reference: scene_ref.clone(),
-            }
-        })?;
-        files.insert(scene_path.clone());
-        let scene_dir = scene_path
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| root.to_path_buf());
-        let doc = pite_scene::load_scene(&scene_path)?;
-        for node in &doc.node {
-            if let Some(script) = &node.script {
-                let p = resolve_ref(root, Some(&scene_dir), &script.path).ok_or_else(|| {
-                    ExportError::UnresolvedReference {
-                        kind: "script",
-                        reference: script.path.clone(),
-                    }
-                })?;
-                files.insert(p.clone());
-                let script_text = std::fs::read_to_string(&p)
-                    .map_err(|e| io_err(format!("export cannot read {}", p.display()), e))?;
-                for audio in played_assets(&script_text) {
-                    files.insert(resolve_ref(root, Some(&scene_dir), audio).ok_or_else(|| {
-                        ExportError::UnresolvedReference {
-                            kind: "audio",
-                            reference: audio.to_string(),
-                        }
-                    })?);
-                }
-                for scene_ref in pite_assets::changed_scenes(&script_text) {
-                    scenes.push(scene_ref.to_string());
-                }
-            }
-            for value in node.props.values() {
-                if let toml::Value::String(s) = value {
-                    if s.starts_with("res://") {
-                        let asset = resolve_ref(root, Some(&scene_dir), s).ok_or_else(|| {
-                            ExportError::UnresolvedReference {
-                                kind: "asset",
-                                reference: s.clone(),
-                            }
-                        })?;
-                        if let Some(sheet) = atlas_sheet(&asset) {
-                            files.insert(sheet);
-                        }
-                        files.insert(asset);
-                    }
-                }
-            }
-        }
-        for inst in &doc.instance {
-            scenes.push(inst.scene.clone());
-        }
-    }
-    for extra in &manifest.export.include {
-        files.insert(root.join(extra));
-    }
-    if !manifest.project.default_font.trim().is_empty() {
-        let font = resolve_ref(root, None, &manifest.project.default_font).ok_or_else(|| {
-            ExportError::UnresolvedReference {
-                kind: "default_font",
-                reference: manifest.project.default_font.clone(),
-            }
-        })?;
-        files.insert(font);
-    }
-    // Vendored third-party wheels ship as `.whl` files: the lock pins them,
-    // the runtime puts them on sys.path in dev and export alike.
-    let vendor_dir = root.join("vendor");
-    if vendor_dir.is_dir() {
-        let entries = std::fs::read_dir(&vendor_dir).map_err(|source| ExportError::Io {
-            context: format!("reading {}", vendor_dir.display()),
-            source,
-        })?;
-        for entry in entries {
-            let entry = entry.map_err(|source| ExportError::Io {
-                context: format!("reading {}", vendor_dir.display()),
-                source,
-            })?;
-            let path = entry.path();
-            if path.is_file() && path.extension().is_some_and(|e| e == "whl") {
-                files.insert(path);
-            }
-        }
-    }
-
-    // Stage enabled plugins' runtime files while stripping disabled plugins
-    // and editor-only entrypoints so `pite-player` bundles stay lean.
-    let loaded_plugins = pite_project::load_enabled_plugins(root, manifest);
-    if let Some(err) = loaded_plugins.errors.first() {
-        return Err(ExportError::Message(format!("plugin error: {err}")));
-    }
-    for plug in &loaded_plugins.plugins {
-        let editor_root = plug
-            .manifest
-            .editor
-            .as_deref()
-            .and_then(|ep| ep.split(':').next())
-            .and_then(|m| m.split('.').next())
-            .filter(|s| !s.is_empty());
-        stage_plugin_tree(&plug.dir, &plug.dir, editor_root, &mut files)?;
-    }
-    let mut files: Vec<PathBuf> = files.into_iter().collect();
-    for f in &files {
-        if !f.is_file() {
-            return Err(ExportError::MissingReferencedFile { path: f.clone() });
-        }
-    }
-    files.sort();
-    Ok(files)
-}
-
-fn resolve_ref(root: &Path, scene_dir: Option<&Path>, r: &str) -> Option<PathBuf> {
-    let base = scene_dir.unwrap_or(root);
-    pite_core::resolve_project_ref(Some(root), base, r).ok()
-}
-
-/// An atlas sidecar is only half an asset: without its sheet the runtime draws
-/// its magenta fallback. Resolved through the same helper `pite_runtime` uses,
-/// so an export can never ship a different file than the game looks for.
-fn atlas_sheet(atlas: &Path) -> Option<PathBuf> {
-    atlas
-        .file_name()?
-        .to_str()?
-        .ends_with(SIDECAR_EXT)
-        .then(|| sheet_for_sidecar(atlas))
 }
 
 #[cfg(test)]
