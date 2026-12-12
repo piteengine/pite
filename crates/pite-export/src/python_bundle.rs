@@ -124,7 +124,7 @@ pub fn toolchain_dir() -> PathBuf {
         return dir;
     }
     let base = non_empty("XDG_CACHE_HOME")
-        .or_else(|| {
+        .or({
             #[cfg(windows)]
             {
                 non_empty("LOCALAPPDATA").or_else(|| non_empty("APPDATA"))
@@ -135,7 +135,7 @@ pub fn toolchain_dir() -> PathBuf {
             }
         })
         .or_else(|| non_empty("HOME").map(|h| h.join(".cache")))
-        .or_else(|| {
+        .or({
             #[cfg(windows)]
             {
                 non_empty("USERPROFILE").map(|h| h.join(".cache"))
