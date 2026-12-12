@@ -40,6 +40,10 @@ impl PyButton {
     fn _process(slf: &Bound<'_, Self>, _delta: f64) -> PyResult<()> {
         let py = slf.py();
         let (host, node) = crate::python::host_and_path(slf.as_any())?;
+        if host.get_bool(&node, "disabled") {
+            slf.borrow_mut().armed = false;
+            return Ok(());
+        }
 
         // Size + world-space top-left origin for hit-testing.
         let (w, h) = {

@@ -331,3 +331,101 @@ fn load_base_animated_sprite2d() {
         assert_eq!(host.get_i64("anim", "frame"), 0);
     });
 }
+
+#[test]
+fn disabled_button_does_not_emit_pressed() {
+    let _guard = crate::host::HOST_SERIAL.lock().unwrap();
+    crate::python::ensure_init();
+
+    let dir = std::env::temp_dir().join(format!("pite-btn-disabled-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let btn_file = dir.join("btn.py");
+    std::fs::write(
+        &btn_file,
+        r#"import pite
+class Btn(pite.Button):
+    def _ready(self):
+        self.clicks = 0
+        self.pressed.connect(self.on_pressed)
+    def on_pressed(self):
+        self.clicks += 1
+"#,
+    )
+    .unwrap();
+
+    let mut tree = pite_core::NodeTree::new();
+    tree.insert(pite_core::NodeDesc::new(
+        pite_core::NodeId::from("root".to_string()),
+        "Node",
+    ))
+    .unwrap();
+    let mut btn_desc =
+        pite_core::NodeDesc::new(pite_core::NodeId::from("btn".to_string()), "Button");
+    btn_desc.parent = Some(pite_core::NodeId::from("root".to_string()));
+    btn_desc
+        .props
+        .insert("position".to_string(), pite_core::PropValue::Vec2(0.0, 0.0));
+    btn_desc
+        .props
+        .insert("size".to_string(), pite_core::PropValue::Vec2(100.0, 40.0));
+    btn_desc
+        .props
+        .insert("disabled".to_string(), pite_core::PropValue::Bool(true));
+    tree.insert(btn_desc).unwrap();
+
+    let host = std::sync::Arc::new(crate::ScriptHost::new(tree));
+    crate::set_current_host(host.clone());
+    crate::set_camera_view((0.0, 0.0), 1.0, (0, 0));
+
+    let mut btn = Pyo3Backend::new("btn");
+    btn.set_host(host.clone());
+    btn.load(btn_file.to_str().unwrap(), "Btn").unwrap();
+    host.declare_signals("btn", vec![("pressed".to_string(), vec![])])
+        .unwrap();
+    btn.call_ready().unwrap();
+
+    let click = |btn: &mut Pyo3Backend| {
+        crate::input_clear();
+        crate::input_set_mouse(10.0, 10.0);
+        crate::input_begin_frame();
+        crate::input_set_key("MouseLeft", true);
+        btn.call_process(0.016).unwrap();
+        crate::input_begin_frame();
+        crate::input_set_key("MouseLeft", false);
+        btn.call_process(0.016).unwrap();
+    };
+
+    click(&mut btn);
+    let clicks_while_disabled: i64 = Python::attach(|py| {
+        host.lookup_instance(py, "btn")
+            .unwrap()
+            .bind(py)
+            .getattr("clicks")
+            .unwrap()
+            .extract()
+            .unwrap()
+    });
+    assert_eq!(clicks_while_disabled, 0);
+
+    host.with_tree_mut(|t| {
+        if let Some(n) = t.get_mut(&pite_core::NodeId::from("btn".to_string())) {
+            n.props
+                .insert("disabled".to_string(), pite_core::PropValue::Bool(false));
+        }
+    });
+
+    click(&mut btn);
+    let clicks_after_enable: i64 = Python::attach(|py| {
+        host.lookup_instance(py, "btn")
+            .unwrap()
+            .bind(py)
+            .getattr("clicks")
+            .unwrap()
+            .extract()
+            .unwrap()
+    });
+    assert_eq!(clicks_after_enable, 1);
+
+    std::fs::remove_dir_all(&dir).ok();
+}
