@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Sprite-source rules (`texture` vs `atlas` + `frame`) and project-wide
-//! atlas reference checks for `pite check`.
-//!
-//! Frame tables are parsed by `pite-render` (it owns UVs and batching); this
-//! crate reuses that parser so a file can never be valid for the renderer and
-//! invalid for the checker.
+//! Validates sprite atlas references and sprite-source properties across a project.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -13,20 +8,14 @@ use pite_render::atlas::{self, Atlas};
 
 use crate::{AssetError, Result, SpriteSourceError};
 
-/// Where a `Sprite2D` gets its pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpriteSource {
-    /// No texture at all: the node draws nothing (today's behavior).
     Empty,
     Texture(String),
-    Atlas {
-        atlas: String,
-        frame: String,
-    },
+    Atlas { atlas: String, frame: String },
 }
 
-/// `texture` and `atlas` are mutually exclusive, and `frame` is meaningless
-/// without an atlas. Every violation is an error, never a silent preference.
+/// `texture` and `atlas` are mutually exclusive; `frame` requires `atlas`.
 pub fn resolve_sprite_source(
     texture: Option<&str>,
     atlas_ref: Option<&str>,
@@ -49,7 +38,6 @@ pub fn resolve_sprite_source(
     }
 }
 
-/// One scene node drawing a named frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtlasUse {
     pub scene: String,
@@ -58,7 +46,6 @@ pub struct AtlasUse {
     pub frame: String,
 }
 
-/// One scene node referencing a named animation in an atlas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnimationUse {
     pub scene: String,
@@ -71,7 +58,6 @@ fn atlas_path(root: &Path, atlas_ref: &str) -> Result<PathBuf> {
     Ok(pite_core::resolve_project_ref(Some(root), root, atlas_ref)?)
 }
 
-/// Structured atlas validation finding returned by [`atlas_report_structured`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AtlasIssue {
     InvalidFrame {
@@ -471,8 +457,6 @@ fps = 4.0
             "should list alternatives: {errors:?}"
         );
 
-        // "idle" was unreferenced, so it should produce a warning.
-        // "f1" and "f2" were used in "walk", so NO frame warnings!
         assert_eq!(warnings.len(), 1, "got warnings: {warnings:?}");
         assert!(
             warnings[0].contains("animation \"idle\" is never referenced"),

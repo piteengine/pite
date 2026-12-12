@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for asset scanning, importers, reconciliation, and reference rewriting.
+
 use super::*;
-use crate::importers::PNG_SIG;
+use crate::import::image::PNG_SIG;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -145,7 +147,6 @@ fn importers_reject_bad_magic() {
     assert!(WavImporter.match_ext("WAV"));
     assert!(!WavImporter.match_ext("png"));
 
-    // Ogg tests
     let bad_ogg = root.join("bad.ogg");
     std::fs::write(&bad_ogg, b"NOT_OGG").unwrap();
     assert!(OggImporter
@@ -159,7 +160,6 @@ fn importers_reject_bad_magic() {
     assert!(OggImporter.match_ext("ogg"));
     assert!(OggImporter.match_ext("OGG"));
 
-    // MP3 tests
     let bad_mp3 = root.join("bad.mp3");
     std::fs::write(&bad_mp3, b"NOT_MP3").unwrap();
     assert!(Mp3Importer
@@ -178,7 +178,6 @@ fn importers_reject_bad_magic() {
     assert!(Mp3Importer.match_ext("mp3"));
     assert!(Mp3Importer.match_ext("MP3"));
 
-    // FLAC tests
     let bad_flac = root.join("bad.flac");
     std::fs::write(&bad_flac, b"NOT_FLAC").unwrap();
     assert!(FlacImporter
@@ -192,7 +191,6 @@ fn importers_reject_bad_magic() {
     assert!(FlacImporter.match_ext("flac"));
     assert!(FlacImporter.match_ext("FLAC"));
 
-    // Font tests
     let bad_font = root.join("bad.ttf");
     std::fs::write(&bad_font, b"NOT_FONT").unwrap();
     assert!(FontImporter

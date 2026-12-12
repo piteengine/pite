@@ -1,38 +1,32 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reference rewriting, legacy atlas migration, and project reimport pipeline.
+//! Rewrites asset references across project files and migrates legacy atlases.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AssetError, Result};
-use crate::importers::default_importers;
+use crate::import::default_importers;
 use crate::{res_path_for, save_registry, scan_project, AssetRegistry};
 
-/// Rewrite result for one `(old, new)` rename.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenameRewrite {
     pub old: String,
     pub new: String,
-    /// Total quote-wrapped references replaced across all files.
     pub references: usize,
-    /// `res://`-style paths of the files that were rewritten.
     pub files: Vec<String>,
 }
 
-/// Outcome of [`reimport_project`]: importer results plus ref rewrites.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReimportReport {
     pub reimported: Vec<String>,
     pub failed: Vec<String>,
     pub refs_updated: Vec<String>,
-    /// Per-rename reference counts, in the order the renames were applied.
     #[serde(default)]
     pub rewrites: Vec<RenameRewrite>,
 }
 
-/// Replace only quote-wrapped `res://` refs (`"res://old"`, `'res://old'`)
-/// with the new ref. Bare, unquoted occurrences are left untouched.
+/// Replaces only quote-wrapped occurrences (`"old"` / `'old'`); bare occurrences are untouched.
 pub fn replace_res_ref(text: &str, old: &str, new: &str) -> (String, usize) {
     let dq_old = format!("\"{old}\"");
     let dq_new = format!("\"{new}\"");
@@ -45,10 +39,7 @@ pub fn replace_res_ref(text: &str, old: &str, new: &str) -> (String, usize) {
     (out, dq_count + sq_count)
 }
 
-/// Rewrite every `*.ptscn` / `*.py` file under `root` (same skip
-/// rules as [`crate::scan_files`]) for each `(old, new)` rename. Only files
-/// with at least one quote-wrapped hit are written back. Returns the
-/// sorted `res://`-style paths of touched files.
+/// Rewrites matching `*.ptscn` and `*.py` files under `root`, returning sorted `res://` paths of touched files.
 pub fn apply_renames(root: &Path, renames: &[(String, String)]) -> Result<Vec<String>> {
     let mut touched: Vec<String> = apply_renames_detailed(root, renames)?
         .into_iter()
@@ -59,7 +50,6 @@ pub fn apply_renames(root: &Path, renames: &[(String, String)]) -> Result<Vec<St
     Ok(touched)
 }
 
-/// [`apply_renames`], keeping per-rename reference counts and file lists.
 pub fn apply_renames_detailed(
     root: &Path,
     renames: &[(String, String)],
@@ -121,7 +111,6 @@ pub fn apply_renames_detailed(
     Ok(rewrites)
 }
 
-/// Finds legacy `.atlas.json` sidecar files under `root`, returning their relative paths.
 pub fn find_legacy_atlases(root: &Path) -> Vec<String> {
     let mut found = Vec::new();
     let _ = crate::walk_project_files(root, false, |path, name| {
@@ -141,9 +130,7 @@ pub fn find_legacy_atlases(root: &Path) -> Vec<String> {
     found
 }
 
-/// Migrates legacy `.atlas.json` sidecar files in the project to `.ptatlas` TOML.
-/// Converts the content to `.ptatlas` format, removes the old file, and returns
-/// rename pairs `("res://path/sheet.atlas.json", "res://path/sheet.ptatlas")`.
+/// Migrates `.atlas.json` sidecars to `.ptatlas` and returns `("res://...atlas.json", "res://...ptatlas")` pairs.
 pub fn migrate_legacy_atlases(root: &Path) -> Result<Vec<(String, String)>> {
     let mut renames = Vec::new();
     crate::walk_project_files(root, false, |path, name| {
@@ -178,9 +165,7 @@ pub fn migrate_legacy_atlases(root: &Path) -> Result<Vec<(String, String)>> {
     Ok(renames)
 }
 
-/// Scan, re-run the matching importer over every `changed`/`added` path
-/// (one failure never aborts the rest), rewrite refs for `renamed`
-/// paths, save, and return the fresh registry plus the report.
+/// Re-imports changed/added assets (one failure never aborts the rest), rewrites renames, and saves.
 pub fn reimport_project(root: &Path) -> Result<(AssetRegistry, ReimportReport)> {
     let atlas_renames = migrate_legacy_atlases(root)?;
     let (reg, scan) = scan_project(root)?;
@@ -237,21 +222,12 @@ pub fn reimport_project(root: &Path) -> Result<(AssetRegistry, ReimportReport)> 
     ))
 }
 
-/// Extract every `pite.play("...")` / `pite.play('...')` literal from
-/// Python source.
-///
-/// A byte scan, not a parser: it strips line comments (`#` to EOL) and
-/// then looks for `play("` or `play('` preceded by a non-identifier
-/// character, so `x = display("...")` is correctly *not* matched. The
-/// close quote must be on the same line. Anything dynamic — f-strings,
-/// concatenation, variables — is out of scope, so a miss here is safe
-/// noise, not a bug: both callers use this to verify that literal
-/// references exist, not to prove the set is complete.
+/// Scans same-line `pite.play("...")` string literals outside `#` comments.
 pub fn played_assets(text: &str) -> Vec<&str> {
     call_string_literals(text, "pite.play")
 }
 
-/// Extract literal `res://…` or relative scene arguments from `change_scene("…")` calls.
+/// Scans same-line `change_scene("...")` string literals outside `#` comments.
 pub fn changed_scenes(text: &str) -> Vec<&str> {
     call_string_literals(text, "change_scene")
 }

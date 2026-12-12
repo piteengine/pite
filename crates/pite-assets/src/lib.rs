@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Asset scanning, rename reconciliation, and reimporting for Pite.
-//!
-//! A single `assets.pite.toml` manifest file at the project root maps `res://` paths
-//! to content hashes and file metadata. Scans are content-aware:
-//! identical file hashes track filesystem renames and moves, while
-//! modified file bytes trigger reimporting.
+//! Tracks project assets, content hashes, and rename reconciliation.
 
 pub mod atlas;
 mod error;
-mod importers;
+pub mod import;
 mod reimport;
 #[cfg(test)]
 mod tests;
@@ -18,7 +13,7 @@ pub use atlas::{
     AnimationUse, AtlasIssue, AtlasUse, SpriteSource,
 };
 pub use error::{AssetError, Result, SpriteSourceError};
-pub use importers::{
+pub use import::{
     default_importers, FlacImporter, FontImporter, Importer, Mp3Importer, OggImporter, PngImporter,
     WavImporter,
 };
@@ -33,28 +28,22 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// The asset registry manifest filename located at the project root.
 pub const MANIFEST_FILE: &str = "assets.pite.toml";
 
-/// A recorded asset entry in the project manifest.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AssetEntry {
-    /// Project-relative resource path (e.g., `"res://sprites/player.png"`).
     pub path: String,
-    /// Hexadecimal FNV-1a content hash computed during the last scan.
+    /// Hexadecimal FNV-1a content hash.
     pub hash: String,
-    /// File size in bytes.
     pub size: u64,
 }
 
-/// On-disk manifest shape: a diffable `[[asset]]` array sorted by path.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct ManifestDoc {
     #[serde(default)]
     asset: Vec<AssetEntry>,
 }
 
-/// In-memory asset registry mapping resource paths to [`AssetEntry`] records.
 #[derive(Debug, Default, Clone)]
 pub struct AssetRegistry {
     by_path: HashMap<String, AssetEntry>,

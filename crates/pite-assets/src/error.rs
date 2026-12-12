@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Typed errors for `pite-assets`.
+//! Defines error types for asset scanning, importing, and atlas validation.
 
 use std::path::PathBuf;
 
 use thiserror::Error;
 
-/// Validation errors for `Sprite2D` source properties (`texture` vs `atlas` + `frame`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum SpriteSourceError {
     #[error("`texture` and `atlas` are mutually exclusive")]
@@ -18,7 +17,6 @@ pub enum SpriteSourceError {
     FrameRequiresAtlas,
 }
 
-/// Errors returned when importing, scanning, reconciling, or validating assets.
 #[derive(Debug, Error)]
 pub enum AssetError {
     #[error("cannot {op} {}: {source}", path.display())]
@@ -58,5 +56,4 @@ pub enum AssetError {
     Atlas { context: String, message: String },
 }
 
-/// Convenience result alias for `pite-assets`.
 pub type Result<T> = std::result::Result<T, AssetError>;
