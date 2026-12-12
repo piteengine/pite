@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Advances playback time across loop boundaries and samples clip tracks.
 use std::collections::HashMap;
 
 use pite_core::PropValue;
@@ -11,11 +12,6 @@ use crate::{
 use super::{AnimationPlayerState, BlendState, MethodCall, PropUpdate, StepOutput, TimeSegment};
 
 impl AnimationPlayerState {
-    /// Configures the crossfade blend for a new `play` call.
-    ///
-    /// A negative `custom_blend` uses `default_blend_time`. Blending is skipped
-    /// (and any active blend cleared) when the duration is zero or there is
-    /// no valid clip to fade from.
     pub(super) fn setup_blend(&mut self, lib: &AnimationLibrary, custom_blend: f64) {
         let blend_time = if custom_blend < 0.0 {
             self.default_blend_time
@@ -39,8 +35,6 @@ impl AnimationPlayerState {
         };
     }
 
-    /// Advances the playback cursor and returns the traversed segments plus
-    /// whether a non-looping clip reached its end.
     pub(super) fn advance_inner(
         &mut self,
         loop_mode: LoopMode,
@@ -56,7 +50,6 @@ impl AnimationPlayerState {
             }
         };
 
-        // Zero-length clip: only a boundary marker can be emitted.
         if len == 0.0 {
             self.time = 0.0;
             let finished = loop_mode == LoopMode::None;
@@ -78,7 +71,6 @@ impl AnimationPlayerState {
         }
     }
 
-    /// Non-looping advance: clamps at `0` and `len`, stopping playback.
     fn advance_none(
         &mut self,
         remaining: f64,
@@ -106,7 +98,15 @@ impl AnimationPlayerState {
         (segments, at_boundary)
     }
 
-    /// Looping advance: wraps from `len` to `0` (or vice versa) any number of times.
+    fn push_step(&mut self, segments: &mut Vec<TimeSegment>, to: f64, include_from: bool) {
+        segments.push(TimeSegment {
+            from: self.time,
+            to,
+            include_from,
+        });
+        self.time = to;
+    }
+
     fn advance_loop(
         &mut self,
         mut remaining: f64,
@@ -120,40 +120,24 @@ impl AnimationPlayerState {
             let dist_to_edge = if forward { len - self.time } else { self.time };
 
             if remaining.abs() < dist_to_edge {
-                // Partial step: no wrap.
-                let next = self.time + remaining;
-                segments.push(TimeSegment {
-                    from: self.time,
-                    to: next,
-                    include_from,
-                });
-                self.time = next;
-                remaining = 0.0;
+                self.push_step(&mut segments, self.time + remaining, include_from);
+                break;
+            }
+            self.push_step(&mut segments, edge, include_from);
+            remaining = if forward {
+                remaining - dist_to_edge
             } else {
-                // Step to the edge and wrap.
-                segments.push(TimeSegment {
-                    from: self.time,
-                    to: edge,
-                    include_from,
-                });
-                remaining = if forward {
-                    remaining - dist_to_edge
-                } else {
-                    remaining + dist_to_edge
-                };
-                self.time = if forward { 0.0 } else { len };
-                include_from = true;
-
-                // Landing exactly on the wrap point still emits a zero-length marker.
-                if remaining == 0.0 {
-                    segments.push(TimeSegment::marker(self.time));
-                }
+                remaining + dist_to_edge
+            };
+            self.time = if forward { 0.0 } else { len };
+            include_from = true;
+            if remaining == 0.0 {
+                segments.push(TimeSegment::marker(self.time));
             }
         }
         segments
     }
 
-    /// Ping-pong advance: reverses direction at each boundary.
     fn advance_ping_pong(
         &mut self,
         mut remaining: f64,
@@ -167,37 +151,21 @@ impl AnimationPlayerState {
             let dist_to_edge = if forward { len - self.time } else { self.time };
 
             if remaining.abs() <= dist_to_edge {
-                // Partial step: no bounce.
-                let next = self.time + remaining;
-                segments.push(TimeSegment {
-                    from: self.time,
-                    to: next,
-                    include_from,
-                });
-                self.time = next;
-                remaining = 0.0;
-            } else {
-                // Step to the edge and bounce.
-                segments.push(TimeSegment {
-                    from: self.time,
-                    to: edge,
-                    include_from,
-                });
-                remaining = if forward {
-                    -(remaining - dist_to_edge)
-                } else {
-                    -(remaining + dist_to_edge)
-                };
-                self.time = edge;
-                self.ping_pong_dir = -self.ping_pong_dir;
-                include_from = false;
+                self.push_step(&mut segments, self.time + remaining, include_from);
+                break;
             }
+            self.push_step(&mut segments, edge, include_from);
+            remaining = -if forward {
+                remaining - dist_to_edge
+            } else {
+                remaining + dist_to_edge
+            };
+            self.ping_pong_dir = -self.ping_pong_dir;
+            include_from = false;
         }
         segments
     }
 
-    /// Applies the active crossfade (if any) on top of `output.prop_updates`,
-    /// blending each property toward the previous clip's value.
     pub(super) fn apply_blend(
         &mut self,
         lib: &AnimationLibrary,
@@ -237,10 +205,6 @@ impl AnimationPlayerState {
     }
 }
 
-/// Evaluates every property and bezier track in `clip` at `time`.
-///
-/// `discrete_prev` is the previous time fed into discrete tracks (or `None`
-/// on a seek).
 pub(super) fn eval_clip_props(
     clip: &AnimationClip,
     time: f64,
@@ -282,7 +246,6 @@ pub(super) fn eval_clip_props(
     updates
 }
 
-/// Appends matching method calls from `iter` for segment `seg`.
 fn push_method_calls<'a>(
     out: &mut Vec<MethodCall>,
     node: &str,
@@ -299,11 +262,6 @@ fn push_method_calls<'a>(
     );
 }
 
-/// Collects all method keyframes crossed by `seg`, in traversal order.
-///
-/// For forward segments (`from <= to`) keyframes are emitted ascending; for
-/// backward segments they are emitted descending, so calls fire in the order
-/// they were actually passed over.
 pub(super) fn collect_method_calls(
     clip: &AnimationClip,
     seg: TimeSegment,

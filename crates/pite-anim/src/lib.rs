@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Data model for timeline animation libraries, clips, tracks, and keyframes.
 
 pub mod eval;
 pub mod format;
@@ -14,10 +15,8 @@ pub use eval::{blend_animated_values, eval_bezier_track, eval_property_track};
 pub use format::{load_library, save_library, AnimFormatError};
 pub use player::{AnimationPlayerState, MethodCall, PlayerEvent, PropUpdate, StepOutput};
 
-/// Current `.ptanim` format version.
 pub const FORMAT_VERSION: u32 = 1;
 
-/// A collection of named animation clips, one `.ptanim` file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnimationLibrary {
     pub format_version: u32,
@@ -33,7 +32,6 @@ impl Default for AnimationLibrary {
     }
 }
 
-/// A single animation clip containing tracks over a fixed duration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnimationClip {
     pub duration: f64,
@@ -42,7 +40,6 @@ pub struct AnimationClip {
     pub tracks: Vec<Track>,
 }
 
-/// Playback looping behavior for an [`AnimationClip`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LoopMode {
@@ -52,8 +49,6 @@ pub enum LoopMode {
     PingPong,
 }
 
-/// Identifies a node property (and optional scalar sub-channel for multi-channel
-/// properties like color and 2D vector) targeted by a track.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TrackTarget {
     pub node: String,
@@ -62,7 +57,6 @@ pub struct TrackTarget {
 }
 
 impl TrackTarget {
-    /// Parses a node name and property path (such as `"position.y"`) into a [`TrackTarget`].
     pub fn parse(node: impl Into<String>, property_path: &str) -> Self {
         let (property, channel) = match property_path.rsplit_once('.') {
             Some((prop, suffix)) => match ScalarSubChannel::from_str(suffix) {
@@ -78,7 +72,6 @@ impl TrackTarget {
         }
     }
 
-    /// Formats the property and optional channel back into a dotted path (e.g. `"position.y"`).
     pub fn property_path(&self) -> String {
         match self.channel {
             Some(ch) => format!("{}.{}", self.property, ch.as_str()),
@@ -93,7 +86,6 @@ impl fmt::Display for TrackTarget {
     }
 }
 
-/// Scalar sub-channel of a vector or color property.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScalarSubChannel {
@@ -118,7 +110,6 @@ impl ScalarSubChannel {
         }
     }
 
-    /// Returns the lowercase channel suffix string.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::X => "x",
@@ -131,7 +122,6 @@ impl ScalarSubChannel {
     }
 }
 
-/// Keyframe interpolation mode for property tracks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Interpolation {
@@ -141,7 +131,6 @@ pub enum Interpolation {
     Cubic,
 }
 
-/// Property track sampling behavior.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UpdateMode {
@@ -150,7 +139,6 @@ pub enum UpdateMode {
     Discrete,
 }
 
-/// Tangent handle constraint mode for a [`BezierKeyframe`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BezierHandleMode {
@@ -160,14 +148,12 @@ pub enum BezierHandleMode {
     Auto,
 }
 
-/// A single keyframe on a property track.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PropertyKeyframe {
     pub time: f64,
     pub value: PropValue,
 }
 
-/// A single keyframe on a scalar bezier curve track.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BezierKeyframe {
     pub time: f64,
@@ -178,7 +164,6 @@ pub struct BezierKeyframe {
     pub mode: BezierHandleMode,
 }
 
-/// A single keyframe on a method call track.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MethodKeyframe {
     pub time: f64,
@@ -187,7 +172,6 @@ pub struct MethodKeyframe {
     pub args: Vec<PropValue>,
 }
 
-/// A track within an [`AnimationClip`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Track {
     Property {

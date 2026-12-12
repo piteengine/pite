@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Persists animation libraries in the `.ptanim` TOML format.
 
 use std::collections::BTreeMap;
 
@@ -10,7 +11,6 @@ use crate::{
     PropertyKeyframe, Track, TrackTarget, UpdateMode, FORMAT_VERSION,
 };
 
-/// Errors returned when loading or saving `.ptanim` TOML files.
 #[derive(Debug, Error)]
 pub enum AnimFormatError {
     #[error("failed to parse .ptanim TOML: {0}")]
@@ -150,7 +150,6 @@ pub fn load_library(toml_str: &str) -> Result<AnimationLibrary, AnimFormatError>
     })
 }
 
-/// Serializes an [`AnimationLibrary`] to a deterministic `.ptanim` TOML string.
 pub fn save_library(lib: &AnimationLibrary) -> Result<String, AnimFormatError> {
     let clips = lib
         .clips

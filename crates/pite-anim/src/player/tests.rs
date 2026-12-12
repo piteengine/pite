@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for animation playback, looping, seeking, and crossfading.
 use super::*;
 use crate::{
     AnimationClip, Interpolation, LoopMode, MethodKeyframe, PropertyKeyframe, Track, UpdateMode,
@@ -87,21 +88,17 @@ fn loop_mode_loop_wraps_and_fires_method_at_zero_once_per_cycle() {
     let mut player = AnimationPlayerState::new();
     player.play(&lib, Some("run"), -1.0, 1.0, false);
 
-    // First step from 0.0 -> 0.3 fires t=0.0 once.
     let out1 = player.step(&lib, 0.3);
     assert_eq!(out1.method_calls.len(), 1);
     assert_eq!(out1.method_calls[0].method, "footstep");
 
-    // Mid-cycle step 0.3 -> 0.8 does not fire t=0.0.
     let out2 = player.step(&lib, 0.5);
     assert_eq!(out2.method_calls.len(), 0);
 
-    // Wrapping step 0.8 -> 1.2 (wraps to 0.2) fires t=0.0 once.
     let out3 = player.step(&lib, 0.4);
     assert_eq!(out3.method_calls.len(), 1);
     assert!((player.position() - 0.2).abs() < 1e-9);
 
-    // Next step 0.2 -> 0.5 does not fire t=0.0 again.
     let out4 = player.step(&lib, 0.3);
     assert_eq!(out4.method_calls.len(), 0);
 }
@@ -117,11 +114,9 @@ fn loop_mode_ping_pong_reverses_direction_at_bounds() {
     let mut player = AnimationPlayerState::new();
     player.play(&lib, Some("pulse"), -1.0, 1.0, false);
 
-    // 0.0 -> 0.8
     let _ = player.step(&lib, 0.8);
     assert!((player.position() - 0.8).abs() < 1e-9);
 
-    // 0.8 + 0.5 = 1.3 -> bounces at 1.0 back to 0.7
     let out = player.step(&lib, 0.5);
     assert!((player.position() - 0.7).abs() < 1e-9);
     match &out.prop_updates[0].value {
@@ -129,7 +124,6 @@ fn loop_mode_ping_pong_reverses_direction_at_bounds() {
         other => panic!("unexpected value: {other:?}"),
     }
 
-    // 0.7 - 0.9 = -0.2 -> bounces at 0.0 forward to 0.2
     let out2 = player.step(&lib, 0.9);
     assert!((player.position() - 0.2).abs() < 1e-9);
     match &out2.prop_updates[0].value {
@@ -201,10 +195,8 @@ fn crossfade_blend_interpolates_between_previous_and_new_clip() {
     player.play(&lib, Some("a"), -1.0, 1.0, false);
     let _ = player.step(&lib, 0.1);
 
-    // Crossfade from "a" (0.0) to "b" (10.0) over 0.4s.
     player.play(&lib, Some("b"), 0.4, 1.0, false);
 
-    // At elapsed = 0.2s (alpha = 0.5), value should be 5.0.
     let out_mid = player.step(&lib, 0.2);
     assert_eq!(
         out_mid.prop_updates,
@@ -214,7 +206,6 @@ fn crossfade_blend_interpolates_between_previous_and_new_clip() {
         }]
     );
 
-    // At elapsed = 0.4s (alpha = 1.0), blend completes and value is 10.0.
     let out_end = player.step(&lib, 0.2);
     assert_eq!(
         out_end.prop_updates,

@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Evaluates animation curves and property tracks at a playback time.
 
 use pite_core::PropValue;
 
 use crate::{BezierKeyframe, Interpolation, PropertyKeyframe, UpdateMode};
 
-/// Evaluates a scalar Bezier curve track at `time`.
-///
-/// Clamps to the first/last keyframe outside the track's time range. Between
-/// keyframes, solves the cubic Bezier defined by the surrounding handles and
-/// returns its `y` value at the given `time` (see [`solve_bezier_y_at_t`]).
 pub fn eval_bezier_track(keyframes: &[BezierKeyframe], time: f64) -> Option<f64> {
     let first = keyframes.first()?;
     let last = keyframes.last()?;
@@ -19,28 +15,24 @@ pub fn eval_bezier_track(keyframes: &[BezierKeyframe], time: f64) -> Option<f64>
         return Some(last.value);
     }
 
-    // `idx - 1` is the last keyframe at or before `time`; `idx` is the next one.
     let idx = keyframes.partition_point(|k| k.time <= time);
     let k0 = &keyframes[idx - 1];
     let k1 = &keyframes[idx];
 
-    // Exact hit on a keyframe: return the stored value without going through the solver.
     if time == k0.time {
         return Some(k0.value);
     }
 
-    // Segment from k0 to k1; handles are offsets relative to their keyframes.
+    let abs_handle =
+        |base_t: f64, base_v: f64, offset: [f64; 2]| [base_t + offset[0], base_v + offset[1]];
     let p0 = [k0.time, k0.value];
-    let c0 = [k0.time + k0.out_handle[0], k0.value + k0.out_handle[1]];
-    let c1 = [k1.time + k1.in_handle[0], k1.value + k1.in_handle[1]];
+    let c0 = abs_handle(k0.time, k0.value, k0.out_handle);
+    let c1 = abs_handle(k1.time, k1.value, k1.in_handle);
     let p1 = [k1.time, k1.value];
     Some(solve_bezier_y_at_t(p0, c0, c1, p1, time))
 }
 
-/// Evaluates a property track at `time`.
-///
-/// Returns `Some` with the held or interpolated value, or `None` only for a
-/// `Discrete` track that has not crossed a keyframe (see [`eval_discrete_property`]).
+/// Returns `None` only for a `Discrete` track that has not crossed a keyframe.
 pub fn eval_property_track(
     keyframes: &[PropertyKeyframe],
     interpolation: Interpolation,
@@ -65,13 +57,11 @@ pub fn eval_property_track(
         return Some(last.value.clone());
     }
 
-    // `k1`/`k2` bracket `time`; `k1` is the last keyframe at or before it.
     let idx = keyframes.partition_point(|k| k.time <= time);
     let k1 = &keyframes[idx - 1];
     let k2 = &keyframes[idx];
     let dt = k2.time - k1.time;
 
-    // Degenerate span: hold the earlier value rather than dividing by zero.
     if dt <= 0.0 {
         return Some(k1.value.clone());
     }
@@ -81,13 +71,8 @@ pub fn eval_property_track(
         Interpolation::Nearest => Some(k1.value.clone()),
         Interpolation::Linear => Some(blend_animated_values(&k1.value, &k2.value, t)),
         Interpolation::Cubic => {
-            // Clamp the outer control points to the track edges.
-            let k0 = if idx >= 2 { &keyframes[idx - 2] } else { k1 };
-            let k3 = if idx + 1 < keyframes.len() {
-                &keyframes[idx + 1]
-            } else {
-                k2
-            };
+            let k0 = idx.checked_sub(2).map_or(k1, |i| &keyframes[i]);
+            let k3 = keyframes.get(idx + 1).unwrap_or(k2);
             Some(catmull_rom_anim_values(
                 &k0.value, &k1.value, &k2.value, &k3.value, t,
             ))
@@ -95,18 +80,14 @@ pub fn eval_property_track(
     }
 }
 
-/// Linearly blends two [`PropValue`]s by `alpha` (`0.0` to `1.0`).
-///
-/// Color channels are rounded and clamped to `0..=255`; `Int` values are
-/// rounded. Mismatched variants fall back to a step at `alpha = 0.5`.
-pub fn blend_animated_values(a: &PropValue, b: &PropValue, alpha: f64) -> PropValue {
+/// Color channels are rounded/clamped to `0..=255`; mismatched variants step at `alpha = 0.5`.
+pub fn blend_animated_values(from: &PropValue, to: &PropValue, alpha: f64) -> PropValue {
     let lerp = |x: f64, y: f64| x + (y - x) * alpha;
 
-    // Interpolates a single color channel and clamps it to the valid 0..=255 range.
     let color_channel =
         |c0: u8, c1: u8| -> u8 { lerp(c0 as f64, c1 as f64).round().clamp(0.0, 255.0) as u8 };
 
-    match (a, b) {
+    match (from, to) {
         (PropValue::Num(x), PropValue::Num(y)) => PropValue::Num(lerp(*x, *y)),
 
         (PropValue::Vec2(x0, y0), PropValue::Vec2(x1, y1)) => {
@@ -124,110 +105,128 @@ pub fn blend_animated_values(a: &PropValue, b: &PropValue, alpha: f64) -> PropVa
             PropValue::Int(lerp(*x as f64, *y as f64).round() as i64)
         }
 
-        // Mixed variants: no meaningful blend, step at the midpoint.
         _ => {
             if alpha < 0.5 {
-                a.clone()
+                from.clone()
             } else {
-                b.clone()
+                to.clone()
             }
         }
     }
 }
 
-/// Solves `x(u) = target_t` on a 2D cubic Bezier segment and returns `y(u)`.
-///
-/// Assumes the segment runs left-to-right (`p0[0] < p1[0]`); handle X
-/// coordinates are clamped into that range so `x(u)` stays monotonic, which
-/// makes the solve well-defined. Uses a handful of Newton–Raphson iterations
-/// seeded by a linear guess, falling back to bisection when Newton stalls.
 fn solve_bezier_y_at_t(
-    p0: [f64; 2],
-    c0: [f64; 2],
-    c1: [f64; 2],
-    p1: [f64; 2],
-    target_t: f64,
+    start: [f64; 2],
+    out_ctrl: [f64; 2],
+    in_ctrl: [f64; 2],
+    end: [f64; 2],
+    target_time: f64,
 ) -> f64 {
-    const X_TOL: f64 = 1e-6; // acceptable |x(u) - target_t|
+    const X_TOLERANCE: f64 = 1e-6;
 
-    let dt = p1[0] - p0[0];
+    let dt = end[0] - start[0];
     if dt <= 1e-12 {
-        return p0[1];
+        return start[1];
     }
 
-    // Clamp handle X coordinates inside [p0[0], p1[0]] for monotonicity.
-    let c0_x = c0[0].clamp(p0[0], p1[0]);
-    let c1_x = c1[0].clamp(p0[0], p1[0]);
+    let (ctrl0_x, ctrl1_x) = clamp_handles_monotonic(start[0], end[0], out_ctrl[0], in_ctrl[0]);
 
-    let x_at = |u: f64| eval_cubic(p0[0], c0_x, c1_x, p1[0], u);
-    let y_at = |u: f64| eval_cubic(p0[1], c0[1], c1[1], p1[1], u);
+    let initial_u = ((target_time - start[0]) / dt).clamp(0.0, 1.0);
+    let u = newton_bezier_u(
+        start[0],
+        ctrl0_x,
+        ctrl1_x,
+        end[0],
+        target_time,
+        initial_u,
+        X_TOLERANCE,
+    )
+    .unwrap_or_else(|| {
+        bisect_bezier_u(start[0], ctrl0_x, ctrl1_x, end[0], target_time, X_TOLERANCE)
+    });
 
-    // Initial guess: linear parameterization from p0 to p1.
-    let mut u = ((target_t - p0[0]) / dt).clamp(0.0, 1.0);
+    eval_cubic(start[1], out_ctrl[1], in_ctrl[1], end[1], u)
+}
 
-    // Newton-Raphson refinement.
+fn clamp_handles_monotonic(
+    start_x: f64,
+    end_x: f64,
+    out_ctrl_x: f64,
+    in_ctrl_x: f64,
+) -> (f64, f64) {
+    (
+        out_ctrl_x.clamp(start_x, end_x),
+        in_ctrl_x.clamp(start_x, end_x),
+    )
+}
+
+fn newton_bezier_u(
+    start_x: f64,
+    ctrl0_x: f64,
+    ctrl1_x: f64,
+    end_x: f64,
+    target_time: f64,
+    mut u: f64,
+    tolerance: f64,
+) -> Option<f64> {
     for _ in 0..4 {
-        let err = x_at(u) - target_t;
-        if err.abs() <= X_TOL {
-            return y_at(u);
+        let err = eval_cubic(start_x, ctrl0_x, ctrl1_x, end_x, u) - target_time;
+        if err.abs() <= tolerance {
+            return Some(u);
         }
-        let dx_du = eval_cubic_deriv(p0[0], c0_x, c1_x, p1[0], u);
+        let dx_du = eval_cubic_deriv(start_x, ctrl0_x, ctrl1_x, end_x, u);
         if dx_du.abs() <= 1e-9 {
-            break;
+            return None;
         }
         u = (u - err / dx_du).clamp(0.0, 1.0);
     }
-
-    // Fall back to bisection if Newton did not converge.
-    if (x_at(u) - target_t).abs() > X_TOL {
-        let mut lo = 0.0_f64;
-        let mut hi = 1.0_f64;
-        for _ in 0..48 {
-            let mid = 0.5 * (lo + hi);
-            u = mid;
-            let x_mid = x_at(mid);
-            if (x_mid - target_t).abs() <= X_TOL || (hi - lo) < 1e-9 {
-                break;
-            }
-            if x_mid < target_t {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-    }
-
-    y_at(u)
+    ((eval_cubic(start_x, ctrl0_x, ctrl1_x, end_x, u) - target_time).abs() <= tolerance)
+        .then_some(u)
 }
 
-/// Evaluates a discrete (stepped) property at `time`.
-///
-/// Returns `Some` only when the held value actually changes: on the initial
-/// call (`prev_time = None`), or when `time` crosses a keyframe boundary
-/// relative to `prev_time` in either direction. Returns `None` when the held
-/// value is unchanged.
+fn bisect_bezier_u(
+    start_x: f64,
+    ctrl0_x: f64,
+    ctrl1_x: f64,
+    end_x: f64,
+    target_time: f64,
+    tolerance: f64,
+) -> f64 {
+    let mut lo = 0.0_f64;
+    let mut hi = 1.0_f64;
+    let mut u = 0.5;
+    for _ in 0..48 {
+        u = 0.5 * (lo + hi);
+        let x_mid = eval_cubic(start_x, ctrl0_x, ctrl1_x, end_x, u);
+        if (x_mid - target_time).abs() <= tolerance || (hi - lo) < 1e-9 {
+            break;
+        }
+        if x_mid < target_time {
+            lo = u;
+        } else {
+            hi = u;
+        }
+    }
+    u
+}
+
 fn eval_discrete_property(
     keyframes: &[PropertyKeyframe],
     time: f64,
     prev_time: Option<f64>,
 ) -> Option<PropValue> {
     match prev_time {
-        // Initial evaluation: hold the last keyframe at or before `time`.
         None => {
             let idx = keyframes.partition_point(|k| k.time <= time);
             idx.checked_sub(1).map(|i| keyframes[i].value.clone())
         }
 
-        // Forward playback: a keyframe was crossed iff the last keyframe
-        // at or before `time` lies strictly after `prev_time`.
         Some(pt) if time > pt => {
             let idx = keyframes.partition_point(|k| k.time <= time);
             let i = idx.checked_sub(1)?;
             (keyframes[i].time > pt).then(|| keyframes[i].value.clone())
         }
 
-        // Backward playback: the crossed keyframe is the first one at or
-        // after `time`, provided it lies strictly before `prev_time`.
         Some(pt) if time < pt => {
             let idx = keyframes.partition_point(|k| k.time < time);
             keyframes
@@ -240,17 +239,11 @@ fn eval_discrete_property(
     }
 }
 
-/// Interpolates four [`PropValue`]s at parameter `t` using Catmull-Rom
-/// spline interpolation, applied component-wise.
-///
-/// All four inputs must share the same variant; otherwise `v1` is returned
-/// unchanged. `t` is expected to be in `[0, 1]` (behavior outside this range
-/// is determined by `catmull_rom_scalar`).
 fn catmull_rom_anim_values(
-    v0: &PropValue,
-    v1: &PropValue,
-    v2: &PropValue,
-    v3: &PropValue,
+    prev: &PropValue,
+    from: &PropValue,
+    to: &PropValue,
+    next: &PropValue,
     t: f64,
 ) -> PropValue {
     let interp = |a: f64, b: f64, c: f64, d: f64| catmull_rom_scalar(a, b, c, d, t);
@@ -265,7 +258,7 @@ fn catmull_rom_anim_values(
         interp(a as f64, b as f64, c as f64, d as f64).round() as i64
     };
 
-    match (v0, v1, v2, v3) {
+    match (prev, from, to, next) {
         (PropValue::Num(a), PropValue::Num(b), PropValue::Num(c), PropValue::Num(d)) => {
             PropValue::Num(interp(*a, *b, *c, *d))
         }
@@ -293,53 +286,39 @@ fn catmull_rom_anim_values(
             PropValue::Int(int_value(*a, *b, *c, *d))
         }
 
-        // Mismatched variants (or unsupported types): fall back to the second input.
-        _ => v1.clone(),
+        _ => from.clone(),
     }
 }
 
-/// Evaluates one Cartesian coordinate of a cubic Bézier curve at parameter `u ∈ [0, 1]`.
-///
-/// The return value is `B₀(u)·a + B₁(u)·b + B₂(u)·c + B₃(u)·d`, where the `Bᵢ` are the
-/// Bernstein polynomials of degree 3.
 #[inline]
-fn eval_cubic(a: f64, b: f64, c: f64, d: f64, u: f64) -> f64 {
+fn eval_cubic(start: f64, ctrl0: f64, ctrl1: f64, end: f64, u: f64) -> f64 {
     let inv_u = 1.0 - u;
 
-    let b0 = inv_u * inv_u * inv_u; // (1-u)³
-    let b1 = 3.0 * inv_u * inv_u * u; // 3(1-u)²u
-    let b2 = 3.0 * inv_u * u * u; // 3(1-u)u²
-    let b3 = u * u * u; // u³
+    let b0 = inv_u * inv_u * inv_u;
+    let b1 = 3.0 * inv_u * inv_u * u;
+    let b2 = 3.0 * inv_u * u * u;
+    let b3 = u * u * u;
 
-    b0 * a + b1 * b + b2 * c + b3 * d
+    b0 * start + b1 * ctrl0 + b2 * ctrl1 + b3 * end
 }
 
-/// Evaluates the derivative (with respect to `u`) of a cubic Bézier coordinate.
-///
-/// Uses the standard form `3·[(1-u)²(b−a) + 2(1-u)u(c−b) + u²(d−c)]`.
 #[inline]
-fn eval_cubic_deriv(a: f64, b: f64, c: f64, d: f64, u: f64) -> f64 {
+fn eval_cubic_deriv(start: f64, ctrl0: f64, ctrl1: f64, end: f64, u: f64) -> f64 {
     let inv_u = 1.0 - u;
 
-    let t0 = inv_u * inv_u * (b - a); // (1-u)²(b-a)
-    let t1 = 2.0 * inv_u * u * (c - b); // 2(1-u)u(c-b)
-    let t2 = u * u * (d - c); // u²(d-c)
+    let t0 = inv_u * inv_u * (ctrl0 - start);
+    let t1 = 2.0 * inv_u * u * (ctrl1 - ctrl0);
+    let t2 = u * u * (end - ctrl1);
 
     3.0 * (t0 + t1 + t2)
 }
 
-/// Evaluates one Cartesian coordinate of a Catmull–Rom spline at parameter `t ∈ [0, 1]`.
-///
-/// Uses the uniform (centripetal-free) form `0.5·(c₀ + c₁·t + c₂·t² + c₃·t³)` with the
-/// four neighbor points `p0, p1, p2, p3`; the segment of interest lies between `p1` and
-/// `p2`.
 #[inline]
-fn catmull_rom_scalar(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
-    // Polynomial coefficients (the outer 0.5 factor is applied at the end).
-    let c0 = 2.0 * p1;
-    let c1 = -p0 + p2;
-    let c2 = 2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3;
-    let c3 = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
+fn catmull_rom_scalar(prev: f64, from: f64, to: f64, next: f64, t: f64) -> f64 {
+    let c0 = 2.0 * from;
+    let c1 = -prev + to;
+    let c2 = 2.0 * prev - 5.0 * from + 4.0 * to - next;
+    let c3 = -prev + 3.0 * from - 3.0 * to + next;
 
     let t2 = t * t;
     let t3 = t2 * t;
@@ -399,7 +378,6 @@ mod tests {
             assert!(val.is_finite(), "expected finite value at t={t}, got {val}");
         }
 
-        // Also test duplicate keyframe times (dt == 0.0 between keyframes).
         let same_time = vec![
             BezierKeyframe {
                 time: 0.5,
@@ -437,7 +415,6 @@ mod tests {
             },
         ];
 
-        // Nearest holds previous keyframe.
         assert_eq!(
             eval_property_track(
                 &vec_keys,
@@ -449,7 +426,6 @@ mod tests {
             Some(PropValue::Vec2(0.0, 0.0))
         );
 
-        // Linear Vec2 lerp.
         assert_eq!(
             eval_property_track(
                 &vec_keys,
@@ -461,10 +437,6 @@ mod tests {
             Some(PropValue::Vec2(5.0, 10.0))
         );
 
-        // Cubic Catmull-Rom at midpoint between k0=(0,0), k1=(10,20), k2=(20,0).
-        // With boundary clamped k_prev=k0=(0,0) and k_next=k2=(20,0):
-        // y(0.5) on segment [0, 1] = 0.5 * (2*0 + (-0 + 10)*0.5 + (0 - 0 + 40 - 20)*0.25 + (-0 + 0 - 30 + 20)*0.125)
-        // = 0.5 * (5.0 + 5.0 - 1.25) = 4.375 for x, and for y: 0.5 * (10 + 20 - 7.5) = 11.25
         let cubic_val = eval_property_track(
             &vec_keys,
             Interpolation::Cubic,
@@ -481,7 +453,6 @@ mod tests {
             other => panic!("expected Vec2, got {other:?}"),
         }
 
-        // Color RGBA lerp.
         let color_keys = vec![
             PropertyKeyframe {
                 time: 0.0,
@@ -503,7 +474,6 @@ mod tests {
             Some(PropValue::Color(50, 150, 150, 128))
         );
 
-        // Discrete mode: emits when prev_time is None, or when prev_time -> time crosses a keyframe.
         let discrete_keys = vec![
             PropertyKeyframe {
                 time: 0.5,
