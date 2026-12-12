@@ -143,25 +143,12 @@ impl NodeProxy {
 
     #[setter]
     fn set_color(&self, val: &Bound<'_, PyAny>) -> PyResult<()> {
-        let (r, g, b, a) = if let Ok(s) = val.extract::<String>() {
-            let c = pite_scene::parse_hex_color(&s).ok_or_else(|| {
-                pyo3::exceptions::PyValueError::new_err(format!("invalid hex color: {s}"))
-            })?;
-            (c.r, c.g, c.b, c.a)
-        } else if let Ok(rgba) = val.extract::<(u8, u8, u8, u8)>() {
-            rgba
-        } else if let Ok(rgb) = val.extract::<(u8, u8, u8)>() {
-            (rgb.0, rgb.1, rgb.2, 255)
-        } else {
-            return Err(pyo3::exceptions::PyTypeError::new_err(
-                "color must be a hex string (e.g. '#EF4444') or (r, g, b[, a]) tuple",
-            ));
-        };
+        let c = crate::python::extract_color_from_py(val)?;
         use pite_core::PropValue;
         self.host.with_tree_mut(|tree| {
             if let Some(node) = tree.get_mut(&NodeId::from(self.target.clone())) {
                 node.props
-                    .insert("color".to_string(), PropValue::Color(r, g, b, a));
+                    .insert("color".to_string(), PropValue::Color(c.r, c.g, c.b, c.a));
             }
         });
         Ok(())
@@ -286,21 +273,8 @@ pub(crate) fn prop_val_from_py(
 ) -> PyResult<pite_core::PropValue> {
     match hint {
         pite_core::PropHintSpec::Color => {
-            let (r, g, b, a) = if let Ok(s) = val.extract::<String>() {
-                let c = pite_scene::parse_hex_color(&s).ok_or_else(|| {
-                    pyo3::exceptions::PyValueError::new_err(format!("invalid hex color: {s}"))
-                })?;
-                (c.r, c.g, c.b, c.a)
-            } else if let Ok(rgba) = val.extract::<(u8, u8, u8, u8)>() {
-                rgba
-            } else if let Ok(rgb) = val.extract::<(u8, u8, u8)>() {
-                (rgb.0, rgb.1, rgb.2, 255)
-            } else {
-                return Err(pyo3::exceptions::PyTypeError::new_err(
-                    "color must be hex string or tuple",
-                ));
-            };
-            Ok(pite_core::PropValue::Color(r, g, b, a))
+            let c = crate::python::extract_color_from_py(val)?;
+            Ok(pite_core::PropValue::Color(c.r, c.g, c.b, c.a))
         }
         pite_core::PropHintSpec::Num { .. } | pite_core::PropHintSpec::AngleDeg => {
             Ok(pite_core::PropValue::Num(val.extract::<f64>()?))

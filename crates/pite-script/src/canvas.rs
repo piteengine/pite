@@ -96,22 +96,9 @@ fn extract_vec2(val: &Bound<'_, PyAny>) -> PyResult<(f64, f64)> {
 }
 
 fn extract_color(val: Option<&Bound<'_, PyAny>>) -> PyResult<[u8; 4]> {
-    let Some(val) = val else {
-        return Ok([255, 255, 255, 255]);
-    };
-    if let Ok(s) = val.extract::<String>() {
-        let c = pite_scene::parse_hex_color(&s).ok_or_else(|| {
-            pyo3::exceptions::PyValueError::new_err(format!("invalid hex color: {s}"))
-        })?;
-        Ok([c.r, c.g, c.b, c.a])
-    } else if let Ok((r, g, b, a)) = val.extract::<(u8, u8, u8, u8)>() {
-        Ok([r, g, b, a])
-    } else if let Ok((r, g, b)) = val.extract::<(u8, u8, u8)>() {
-        Ok([r, g, b, 255])
-    } else {
-        Err(pyo3::exceptions::PyTypeError::new_err(
-            "color must be hex string, (r, g, b), or (r, g, b, a)",
-        ))
+    match val {
+        Some(v) => crate::python::extract_color_from_py(v).map(pite_core::Color::to_array),
+        None => Ok([255, 255, 255, 255]),
     }
 }
 

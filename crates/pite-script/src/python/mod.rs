@@ -76,3 +76,20 @@ pub(crate) fn host_and_path(
         .ok_or_else(|| pyo3::exceptions::PyRuntimeError::new_err("no script host"))?;
     Ok((host, node_path))
 }
+
+/// Extracts a [`pite_core::Color`] from a Python `#hex` string or `(r, g, b[, a])` tuple.
+pub(crate) fn extract_color_from_py(val: &Bound<'_, PyAny>) -> PyResult<pite_core::Color> {
+    if let Ok(s) = val.extract::<String>() {
+        pite_core::Color::from_hex(&s).ok_or_else(|| {
+            pyo3::exceptions::PyValueError::new_err(format!("invalid hex color: {s}"))
+        })
+    } else if let Ok((r, g, b, a)) = val.extract::<(u8, u8, u8, u8)>() {
+        Ok(pite_core::Color::new(r, g, b, a))
+    } else if let Ok((r, g, b)) = val.extract::<(u8, u8, u8)>() {
+        Ok(pite_core::Color::rgb(r, g, b))
+    } else {
+        Err(pyo3::exceptions::PyTypeError::new_err(
+            "color must be a hex string (e.g. '#EF4444') or (r, g, b[, a]) tuple",
+        ))
+    }
+}
