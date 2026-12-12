@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Per-user workspace trust persistence (`trusted_workspaces.toml`).
-//!
-//! Stores trusted project/workspace root paths outside the repository in the
-//! user's Pite configuration directory (`$XDG_CONFIG_HOME/pite` or
-//! `$HOME/.config/pite`) so untrusted projects cannot self-approve execution.
+//! Persists per-user trusted workspace roots outside project repositories.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -76,13 +72,7 @@ pub fn normalize_workspace_path(workspace: &Path) -> String {
     resolved.to_string_lossy().into_owned()
 }
 
-/// Loads the trusted workspace registry from `store_path`.
-///
 /// Missing files yield an empty registry.
-///
-/// # Errors
-/// Returns [`ProjectError::Io`] if reading fails for a reason other than
-/// `NotFound`, or [`ProjectError::TomlParse`] if the file contains invalid TOML.
 pub fn load_trusted_workspaces_from(store_path: &Path) -> Result<TrustedWorkspaces> {
     match crate::load_toml_fs(store_path) {
         Ok(store) => Ok(store),
@@ -93,17 +83,10 @@ pub fn load_trusted_workspaces_from(store_path: &Path) -> Result<TrustedWorkspac
     }
 }
 
-/// Persists `store` as deterministic pretty-printed TOML at `store_path`.
-///
-/// # Errors
-/// Returns [`ProjectError::Io`] on directory creation or write failure, or
-/// [`ProjectError::TomlEncode`] if serialization fails.
 pub fn save_trusted_workspaces_to(store_path: &Path, store: &TrustedWorkspaces) -> Result<()> {
     crate::save_toml(store_path, store)
 }
 
-/// Returns `true` if `workspace` is recorded in `store_path`.
-///
 /// Fails closed (`false`) if `store_path` is missing or unreadable/corrupt.
 pub fn is_workspace_trusted_in(store_path: &Path, workspace: &Path) -> bool {
     let Ok(store) = load_trusted_workspaces_from(store_path) else {
@@ -113,10 +96,6 @@ pub fn is_workspace_trusted_in(store_path: &Path, workspace: &Path) -> bool {
     store.trusted.contains(&key)
 }
 
-/// Records `workspace` as trusted in `store_path` (idempotent).
-///
-/// # Errors
-/// Returns an error if loading, creating parent directories, or writing fails.
 pub fn trust_workspace_in(store_path: &Path, workspace: &Path) -> Result<()> {
     let mut store = load_trusted_workspaces_from(store_path)?;
     let key = normalize_workspace_path(workspace);
@@ -126,10 +105,6 @@ pub fn trust_workspace_in(store_path: &Path, workspace: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Removes `workspace` from `store_path`, returning `true` if it was present.
-///
-/// # Errors
-/// Returns an error if reading or writing `store_path` fails.
 pub fn untrust_workspace_in(store_path: &Path, workspace: &Path) -> Result<bool> {
     let mut store = load_trusted_workspaces_from(store_path)?;
     let key = normalize_workspace_path(workspace);
@@ -185,10 +160,8 @@ mod tests {
 
         trust_workspace_in(&store, &project).unwrap();
         assert!(is_workspace_trusted_in(&store, &project));
-        // Relative dot segment resolves to the same canonical workspace.
         assert!(is_workspace_trusted_in(&store, &project.join(".")));
 
-        // Idempotent second trust call keeps single entry.
         trust_workspace_in(&store, &project).unwrap();
         let loaded = load_trusted_workspaces_from(&store).unwrap();
         assert_eq!(loaded.trusted.len(), 1);

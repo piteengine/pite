@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Project manifest management, `res://` resource resolution, and project templates for Pite.
-//!
-//! Provides:
-//! - [`PiteManifest`]: Strongly-typed parsing and serialization of `pite.toml` manifests.
-//! - Resource path resolution: converting between filesystem paths and `res://` project-relative URI strings.
-//! - Validation rules: schema checks, deprecation warnings, and unknown property diagnostics.
-//! - Project scaffolding: [`create_project`] for generating starter scenes, scripts, and configurations.
+//! Manages project manifests, `res://` path resolution, validation, and starter templates.
 
 #![forbid(unsafe_code)]
 
@@ -36,10 +30,8 @@ pub use trust::{
     trust_workspace_in, untrust_workspace_in, workspace_root, TrustedWorkspaces, TRUST_STORE_FILE,
 };
 
-/// Standard manifest filename located at the root of every Pite project.
 pub const MANIFEST_FILE: &str = "pite.toml";
 
-/// Complete configuration document represented by `pite.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PiteManifest {
     #[serde(default)]

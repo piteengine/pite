@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Project input action mapping (`res://input.pite.toml`).
+//! Parses, validates, and persists project input action bindings.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -8,13 +8,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{ProjectError, Result};
 
-/// Filename of the project input action map at the project root.
 pub const INPUT_MAP_FILE: &str = "input.pite.toml";
 
-/// Current schema version for `input.pite.toml`.
 pub const INPUT_MAP_FORMAT_VERSION: u32 = 1;
 
-/// All canonical key and mouse-button names accepted by Pite's runtime input layer.
 pub const KNOWN_INPUT_KEYS: &[&str] = &[
     "ArrowLeft",
     "ArrowRight",

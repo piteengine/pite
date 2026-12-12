@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Typed errors for `pite-project`.
+//! Defines error types for project manifests, input maps, plugins, and workspace trust.
 
 use std::path::PathBuf;
 
 use thiserror::Error;
 
-/// Errors produced when loading, saving, or scaffolding a Pite project.
 #[derive(Debug, Error)]
 pub enum ProjectError {
     #[error("failed to access {path}: {source}")]
@@ -41,5 +40,4 @@ pub enum ProjectError {
     Validation(String),
 }
 
-/// Convenience result alias for `pite-project`.
 pub type Result<T> = std::result::Result<T, ProjectError>;

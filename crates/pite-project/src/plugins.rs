@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Plugin manifest (`plugin.toml`), `[plugins]` entries in `pite.toml`, and
-//! declarative schema loading for Pite project plugins.
+//! Loads project plugin manifests and builds plugin node and property schemas.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
@@ -15,7 +14,6 @@ use thiserror::Error;
 use crate::error::Result;
 use crate::PiteManifest;
 
-/// Standard plugin manifest filename located inside `res://plugins/<id>/`.
 pub const PLUGIN_MANIFEST_FILE: &str = "plugin.toml";
 
 /// Directory name under the project root where plugins live.
@@ -288,18 +286,10 @@ pub fn is_pite_version_compatible(required: &str, engine: &str) -> bool {
     }
 }
 
-/// Loads and parses `plugin.toml` from `dir`.
-///
-/// # Errors
-/// Returns [`ProjectError::Io`] or [`ProjectError::TomlParse`] on failure.
 pub fn load_plugin_manifest(dir: &Path) -> Result<PluginManifest> {
     crate::load_toml_fs(&dir.join(PLUGIN_MANIFEST_FILE))
 }
 
-/// Writes `manifest` as pretty-printed `plugin.toml` inside `dir`.
-///
-/// # Errors
-/// Returns [`ProjectError::Io`] or [`ProjectError::TomlEncode`] on failure.
 pub fn save_plugin_manifest(dir: &Path, manifest: &PluginManifest) -> Result<()> {
     crate::save_toml(&dir.join(PLUGIN_MANIFEST_FILE), manifest)
 }
