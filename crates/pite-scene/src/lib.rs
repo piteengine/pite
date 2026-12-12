@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Scene serialization, node tree instantiation, validation, and binary caching
-//! for the Pite game engine.
-//!
-//! Human-readable TOML files (`.ptscn`) serve as the canonical source of truth
-//! for scene layouts, while derived binary snapshots (`_cache/*.bin`) accelerate
-//! runtime loading. Depends solely on `pite-core`.
+//! Parses, validates, instantiates, and saves `.ptscn` scene documents.
 
 #![forbid(unsafe_code)]
 
@@ -281,13 +276,14 @@ pub fn prop_to_toml(value: &PropValue) -> toml::Value {
     }
 }
 
-/// Build `NodeDesc`s from a scene doc, filling schema defaults (inherited
-/// props included) for every declared prop not present in the scene. Ids,
-/// parents, and scripts copy verbatim; callers that remap (e.g.
-/// `instantiate`) do so after.
-///
-/// After this, every schema prop for each node's type is present with a
-/// compatible value — the invariant the runtime getters rely on.
+fn coerce_toml_prop(schema_default: Option<&PropValue>, value: &toml::Value) -> PropValue {
+    let raw = toml_to_prop(value);
+    match (schema_default, raw) {
+        (Some(PropValue::Num(_)), PropValue::Int(i)) => PropValue::Num(i as f64),
+        (_, other) => other,
+    }
+}
+
 fn descs_from_doc_with_schemas(doc: &SceneDoc, schemas: &SchemaRegistry) -> Vec<NodeDesc> {
     doc.node
         .iter()
@@ -296,19 +292,8 @@ fn descs_from_doc_with_schemas(doc: &SceneDoc, schemas: &SchemaRegistry) -> Vec<
             for prop in schemas.all_props(&n.type_name) {
                 props.insert(prop.key.as_ref(), prop.default_value.clone());
             }
-            // Overlay scene-set values. Coerce integer literals into floats
-            // when the schema expects `Num`, so `mass = 1` (integer syntax)
-            // lands as `Num(1.0)` — matching `mass = 1.0`. Other shape
-            // conversions (array → Vec2, hex → Color) already happen in
-            // `toml_to_prop`.
             for (k, v) in &n.props {
-                let raw = toml_to_prop(v);
-                let coerced = match (props.get(k), raw) {
-                    (Some(pite_core::PropValue::Num(_)), pite_core::PropValue::Int(i)) => {
-                        pite_core::PropValue::Num(i as f64)
-                    }
-                    (_, other) => other,
-                };
+                let coerced = coerce_toml_prop(props.get(k), v);
                 props.insert(k.clone(), coerced);
             }
             NodeDesc {
@@ -626,10 +611,8 @@ typing_speed = 45
         .unwrap();
         let tree = to_node_tree_with_schemas(&doc, &schemas).unwrap();
         let dlg = tree.get(&NodeId::from("dlg".to_string())).unwrap();
-        // Inherited Control/Node2D props are populated from SchemaRegistry.
         assert_eq!(dlg.props.get("font_size"), Some(&PropValue::Num(16.0)));
         assert_eq!(dlg.props.get("position"), Some(&PropValue::Vec2(0.0, 0.0)));
-        // Integer literal `45` coerces to `Num(45.0)` because schema default is `Num`.
         assert_eq!(dlg.props.get("typing_speed"), Some(&PropValue::Num(45.0)));
     }
 }

@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! TileMap document schema, TOML serialization, coordinate math, and layer management.
-//!
-//! Stores sparse tile layers referencing atlas frames. TOML (`.ptmap`) is canonical
-//! and human-readable, consistent with `.ptscn`.
+//! Models, serializes, and converts coordinates for `.ptmap` tilemap documents.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -19,53 +16,40 @@ fn default_one() -> u32 {
     1
 }
 
-/// An individual placed tile entry in a sparse layer: `(column, row, frame_name)`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TileCell(pub i32, pub i32, pub String);
 
 impl TileCell {
-    /// Creates a new tile cell placement.
     pub fn new(col: i32, row: i32, frame: impl Into<String>) -> Self {
         Self(col, row, frame.into())
     }
 
-    /// Column index (X grid coordinate).
     pub fn col(&self) -> i32 {
         self.0
     }
 
-    /// Row index (Y grid coordinate).
     pub fn row(&self) -> i32 {
         self.1
     }
 
-    /// Atlas frame name for this tile.
     pub fn frame(&self) -> &str {
         &self.2
     }
 }
 
-/// A named layer of placed tiles within a [`TileMapDoc`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TileMapLayer {
-    /// Layer display name.
     pub name: String,
-    /// Visibility flag for rendering.
     #[serde(default = "default_true")]
     pub visible: bool,
-    /// Whether this layer generates physics collision bodies.
     #[serde(default)]
     pub collision_enabled: bool,
-    /// Physics collision layer bitmask.
     #[serde(default = "default_one")]
     pub collision_layer: u32,
-    /// Physics collision mask bitmask.
     #[serde(default = "default_one")]
     pub collision_mask: u32,
-    /// Optional whitelist of atlas frame names treated as solid for collisions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub solid_frames: Option<Vec<String>>,
-    /// Sparse array of placed tiles in this layer.
     #[serde(default)]
     pub tiles: Vec<TileCell>,
 }
@@ -84,7 +68,6 @@ impl TileMapLayer {
     }
 }
 
-/// Canonical `.ptmap` document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TileMapDoc {
     pub atlas: String,
@@ -157,7 +140,7 @@ impl TileMapDoc {
         layer.tiles.iter().map(|t| (t.0, t.1)).collect()
     }
 
-    /// Solid cells for a layer taking `collision_enabled` and `solid_frames` into account.
+    /// Empty when collision is disabled; filters by `solid_frames` when set.
     pub fn solid_cells(&self, layer_idx: usize) -> Vec<(i32, i32)> {
         let Some(layer) = self.layers.get(layer_idx) else {
             return Vec::new();
@@ -180,47 +163,40 @@ impl TileMapDoc {
     }
 }
 
-/// Convert world position to tilemap grid coordinate `(col, row)`.
+fn effective_tile_size(tile_size: (f64, f64)) -> (f64, f64) {
+    (
+        if tile_size.0 <= 0.0 {
+            16.0
+        } else {
+            tile_size.0
+        },
+        if tile_size.1 <= 0.0 {
+            16.0
+        } else {
+            tile_size.1
+        },
+    )
+}
+
 pub fn world_to_map(world: (f64, f64), origin: (f64, f64), tile_size: (f64, f64)) -> (i32, i32) {
-    let w = if tile_size.0 <= 0.0 {
-        16.0
-    } else {
-        tile_size.0
-    };
-    let h = if tile_size.1 <= 0.0 {
-        16.0
-    } else {
-        tile_size.1
-    };
+    let (w, h) = effective_tile_size(tile_size);
     let col = ((world.0 - origin.0) / w).floor() as i32;
     let row = ((world.1 - origin.1) / h).floor() as i32;
     (col, row)
 }
 
-/// Convert grid coordinate `(col, row)` to world center position `(x, y)`.
 pub fn map_to_world(cell: (i32, i32), origin: (f64, f64), tile_size: (f64, f64)) -> (f64, f64) {
-    let w = if tile_size.0 <= 0.0 {
-        16.0
-    } else {
-        tile_size.0
-    };
-    let h = if tile_size.1 <= 0.0 {
-        16.0
-    } else {
-        tile_size.1
-    };
+    let (w, h) = effective_tile_size(tile_size);
     (
         origin.0 + (cell.0 as f64 + 0.5) * w,
         origin.1 + (cell.1 as f64 + 0.5) * h,
     )
 }
 
-/// Parses a tilemap document from a TOML string.
 pub fn parse_tilemap_str(text: &str) -> Result<TileMapDoc> {
     toml::from_str(text).map_err(SceneError::InvalidTilemapToml)
 }
 
-/// Loads and validates a `.ptmap` file from disk.
 pub fn load_tilemap(path: &Path) -> Result<TileMapDoc> {
     let text = std::fs::read_to_string(path).map_err(|source| SceneError::TilemapIo {
         op: "read",
@@ -236,7 +212,6 @@ pub fn load_tilemap(path: &Path) -> Result<TileMapDoc> {
     })
 }
 
-/// Serializes and writes a [`TileMapDoc`] to disk at the specified path.
 pub fn save_tilemap(path: &Path, doc: &TileMapDoc) -> Result<()> {
     let text = toml::to_string(doc)?;
     std::fs::write(path, text).map_err(|source| SceneError::TilemapIo {
@@ -287,11 +262,9 @@ tiles = [
         assert_eq!(doc.get_cell(0, 2, 0), Some("path"));
         assert_eq!(doc.get_cell(0, 3, 0), None);
 
-        // Check collision query: only wall_brick is solid on layer 1
         let solids = doc.solid_cells(1);
         assert_eq!(solids, vec![(0, 1)]);
 
-        // Reserialize
         let serialized = toml::to_string(&doc).unwrap();
         let doc2 = parse_tilemap_str(&serialized).unwrap();
         assert_eq!(doc, doc2);
@@ -309,7 +282,6 @@ tiles = [
         let back_cell = world_to_map(world, origin, size);
         assert_eq!(back_cell, cell);
 
-        // Negative coordinates
         let neg_cell = (-3, -5);
         let neg_world = map_to_world(neg_cell, origin, size);
         let back_neg = world_to_map(neg_world, origin, size);
@@ -325,11 +297,9 @@ tiles = [
         doc.set_cell(0, 0, 0, "stone");
         assert_eq!(doc.get_cell(0, 0, 0), Some("stone"));
 
-        // Overwrite
         doc.set_cell(0, 0, 0, "wood");
         assert_eq!(doc.get_cell(0, 0, 0), Some("wood"));
 
-        // Erase
         assert!(doc.erase_cell(0, 0, 0));
         assert_eq!(doc.get_cell(0, 0, 0), None);
         assert!(!doc.erase_cell(0, 0, 0));

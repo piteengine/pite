@@ -1,29 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Binary scene cache: TOML stays source of truth; `_cache/` holds
-//! content-hash-keyed, version-stamped binaries.
-//!
-//! Pure logic lives here (hash, paths, encode/decode, stale matching);
-//! `lib.rs` owns the filesystem flow (`load_cached`).
+//! Encodes, decodes, and keys binary scene cache snapshots.
 
 use std::path::{Path, PathBuf};
 
 use crate::{Result, SceneDoc, SceneError, SceneInstance, SceneNode, SceneScript, FORMAT_VERSION};
 
-/// Cache container version. A bump rebuilds every cache from TOML
-/// instead of misreading it.
+/// A bump rebuilds every cache from TOML instead of misreading it.
 pub const CACHE_VERSION: u32 = 1;
 
-/// Sibling directory next to each scene file holding its binaries.
 pub const CACHE_DIR_NAME: &str = "_cache";
 
-/// Extension for cache files: `<stem>.<content-hash>.bin`.
 pub const CACHE_EXT: &str = "bin";
 
-/// Magic prefix of every cache file; anything else is corruption.
 const MAGIC: &[u8; 8] = b"PITSCN01";
 
-/// Header carried by every cache file: which container and scene
-/// versions it was written with, plus the exact source it came from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CacheHeader {
     pub cache_version: u32,
@@ -32,8 +22,6 @@ pub struct CacheHeader {
     pub source_hash: u64,
 }
 
-/// How a scene load resolved: cache hit, clean miss (no usable cache),
-/// or rebuild (cache existed but was stale/corrupt/mismatched).
 #[derive(Debug, Clone, PartialEq)]
 pub enum CacheStatus {
     Hit,

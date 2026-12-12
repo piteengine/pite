@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Hex color encoding for the scene file format.
-//!
-//! Accepted input shapes: `#RGB`, `#RRGGBB`, `#RRGGBBAA` (case-insensitive,
-//! `#` optional). Canonical output is lowercase `#rrggbbaa` (always 8 digits).
-//!
-//! The `Color` type itself is bare (`pite-core::Color`); this module owns
-//! the scene-file representation, sitting alongside `toml_to_prop` and
-//! `prop_to_toml`.
+//! Formats and parses hex colors for scene files.
 
 use pite_core::Color;
 
-/// Parse `#RGB`, `#RRGGBB`, or `#RRGGBBAA` (case-insensitive, `#` optional).
-/// Returns `None` for other lengths or non-hex characters.
-pub fn parse_hex_color(s: &str) -> Option<Color> {
-    Color::from_hex(s)
+/// Accepts `#RGB`, `#RRGGBB`, or `#RRGGBBAA` (case-insensitive, `#` optional).
+pub fn parse_hex_color(raw: &str) -> Option<Color> {
+    Color::from_hex(raw)
 }
 
-/// Canonical lowercase `#rrggbbaa` (always 8 digits, alpha included).
-pub fn format_hex_color(c: Color) -> String {
-    c.to_hex()
+/// Formats as lowercase `#rrggbbaa`.
+pub fn format_hex_color(color: Color) -> String {
+    color.to_hex()
 }
 
 #[cfg(test)]

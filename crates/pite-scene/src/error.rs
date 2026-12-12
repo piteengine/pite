@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Typed errors for `pite-scene`.
+//! Defines error types for scene, tilemap, and cache operations.
 
 use std::path::PathBuf;
 
 use thiserror::Error;
 
-/// Errors returned when parsing, caching, instantiating, or saving scenes and tilemaps.
 #[derive(Debug, Error)]
 pub enum SceneError {
     #[error("cannot {op} scene file {}: {source}", path.display())]
@@ -89,5 +88,4 @@ pub enum SceneError {
     },
 }
 
-/// Convenience result alias for `pite-scene`.
 pub type Result<T> = std::result::Result<T, SceneError>;
