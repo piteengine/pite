@@ -123,39 +123,39 @@ impl PyTileMap2D {
                 "world_to_map expects 1 or 2 arguments (pos: Vec2 or x, y)",
             ));
         };
-        let node_path: String = slf.getattr("node_path")?.extract()?;
-        let origin = if let Some(host) = crate::host::current_host() {
-            host.get_node_position(&node_path).unwrap_or((0.0, 0.0))
-        } else {
-            let pos_attr = slf.getattr("position")?;
-            let v = pos_attr.extract::<crate::vec2::Vec2>()?;
-            (v.x(), v.y())
-        };
-        let tile_size = if let Some(host) = crate::host::current_host() {
-            host.get_tilemap_tile_size(&node_path)
-        } else {
-            (16.0, 16.0)
-        };
-        Ok(pite_scene::world_to_map((wx, wy), origin, tile_size))
+        let grid = read_tilemap_grid(slf)?;
+        Ok(pite_scene::world_to_map(
+            (wx, wy),
+            grid.origin,
+            grid.tile_size,
+        ))
     }
 
     fn map_to_world(slf: &Bound<'_, Self>, col: i32, row: i32) -> PyResult<Py<crate::vec2::Vec2>> {
-        let py = slf.py();
-        let node_path: String = slf.getattr("node_path")?.extract()?;
-        let origin = if let Some(host) = crate::host::current_host() {
-            host.get_node_position(&node_path).unwrap_or((0.0, 0.0))
-        } else {
-            let pos_attr = slf.getattr("position")?;
-            let v = pos_attr.extract::<crate::vec2::Vec2>()?;
-            (v.x(), v.y())
-        };
-        let tile_size = if let Some(host) = crate::host::current_host() {
-            host.get_tilemap_tile_size(&node_path)
-        } else {
-            (16.0, 16.0)
-        };
-        let (wx, wy) = pite_scene::map_to_world((col, row), origin, tile_size);
-        Py::new(py, crate::vec2::Vec2::new(wx, wy))
+        let grid = read_tilemap_grid(slf)?;
+        let (wx, wy) = pite_scene::map_to_world((col, row), grid.origin, grid.tile_size);
+        Py::new(slf.py(), crate::vec2::Vec2::new(wx, wy))
+    }
+}
+
+struct TilemapGrid {
+    origin: (f64, f64),
+    tile_size: (f64, f64),
+}
+
+fn read_tilemap_grid(slf: &Bound<'_, PyTileMap2D>) -> PyResult<TilemapGrid> {
+    let node_path: String = slf.getattr("node_path")?.extract()?;
+    if let Some(host) = crate::host::current_host() {
+        Ok(TilemapGrid {
+            origin: host.get_node_position(&node_path).unwrap_or((0.0, 0.0)),
+            tile_size: host.get_tilemap_tile_size(&node_path),
+        })
+    } else {
+        let v = slf.getattr("position")?.extract::<crate::vec2::Vec2>()?;
+        Ok(TilemapGrid {
+            origin: (v.x(), v.y()),
+            tile_size: (16.0, 16.0),
+        })
     }
 }
 
