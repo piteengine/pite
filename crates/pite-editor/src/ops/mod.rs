@@ -426,12 +426,15 @@ pub fn build_doc_with_schemas(
                 );
             }
         }
+        let source_props = source
+            .and_then(|doc| doc.node.iter().find(|sn| sn.id == n.id.as_str()))
+            .map(|sn| &sn.props);
         node.push(SceneNode {
             id: n.id.to_string(),
             type_name: n.type_name.clone(),
             name: n.name.clone(),
             parent: n.parent.clone().map(|p| p.to_string()),
-            props: props_to_toml_filtered(schemas, &n.type_name, &n.props),
+            props: props_to_toml_filtered(schemas, &n.type_name, &n.props, source_props),
             script: n.script.as_ref().map(|s| SceneScript {
                 path: s.path.clone(),
                 class: s.class_name.clone(),
@@ -449,22 +452,23 @@ pub fn build_doc_with_schemas(
     })
 }
 
-fn props_to_toml(props: &Props) -> BTreeMap<String, toml::Value> {
-    let mut out = BTreeMap::new();
-    for (k, v) in &props.0 {
-        out.insert(k.clone(), prop_to_toml(v));
+fn prop_to_toml_preserving(value: &PropValue, original: Option<&toml::Value>) -> toml::Value {
+    if let Some(orig) = original {
+        if &pite_scene::toml_to_prop(orig) == value {
+            return orig.clone();
+        }
     }
-    out
+    prop_to_toml(value)
 }
 
-/// Like `props_to_toml` but omits props whose value equals the schema
-/// default for `type_name`, keeping scene files minimal. Unknown (non-schema)
-/// props always save. A save → load → save round-trip is byte-identical
-/// because load fills the same defaults before comparing.
+/// Omits props whose value equals the schema default for `type_name`, keeping
+/// scene files minimal. Unknown (non-schema) props always save, preserving
+/// their original TOML shape when untouched.
 fn props_to_toml_filtered(
     schemas: &SchemaRegistry,
     type_name: &str,
     props: &Props,
+    source_props: Option<&BTreeMap<String, toml::Value>>,
 ) -> BTreeMap<String, toml::Value> {
     let schema_defaults: std::collections::HashMap<&str, pite_core::PropValue> = schemas
         .all_props(type_name)
@@ -473,12 +477,15 @@ fn props_to_toml_filtered(
         .collect();
     let mut out = BTreeMap::new();
     for (k, v) in &props.0 {
-        if let Some(default) = schema_defaults.get(k.as_str()) {
-            if default == v {
-                continue;
-            }
+        if schema_defaults.get(k.as_str()) == Some(v) {
+            continue;
         }
-        out.insert(k.clone(), prop_to_toml(v));
+        let orig = if schema_defaults.contains_key(k.as_str()) {
+            None
+        } else {
+            source_props.and_then(|m| m.get(k))
+        };
+        out.insert(k.clone(), prop_to_toml_preserving(v, orig));
     }
     out
 }
@@ -556,10 +563,11 @@ fn plan_instance(
                 );
             }
         }
-        for (key, value) in props_to_toml(&live.props) {
-            let ref_value = ref_filled.props.get(&key).map(prop_to_toml);
-            if ref_value.as_ref() != Some(&value) {
-                overrides.insert(format!("{}.{}", ref_node.id, key), value);
+        for (key, live_val) in &live.props.0 {
+            if ref_filled.props.get(key) != Some(live_val) {
+                let override_key = format!("{}.{}", ref_node.id, key);
+                let value = prop_to_toml_preserving(live_val, inst.overrides.get(&override_key));
+                overrides.insert(override_key, value);
             }
         }
     }

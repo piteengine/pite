@@ -571,3 +571,31 @@ fn plugin_schema_defaults_inside_instance_do_not_become_overrides() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn non_scalar_unknown_props_survive_save_round_trip() {
+    let raw = r#"format_version = 1
+root = "root"
+
+[[node]]
+id = "root"
+type = "Node"
+name = "Root"
+
+[node.props]
+future_list = [1, 2, 3]
+future_table = { a = 1, b = "two" }
+"#;
+    let source = pite_scene::parse_scene_str(raw).unwrap();
+    let tree = pite_scene::to_node_tree(&source).unwrap();
+    let doc = build_doc(&tree, Some(&source), None).unwrap();
+
+    assert_eq!(
+        doc.node[0].props.get("future_list"),
+        source.node[0].props.get("future_list")
+    );
+    assert_eq!(
+        doc.node[0].props.get("future_table"),
+        source.node[0].props.get("future_table")
+    );
+}
