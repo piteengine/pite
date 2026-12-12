@@ -157,6 +157,25 @@ fn flush(spans: &mut Vec<Span>, plain: &mut usize, end: usize) {
     *plain = end;
 }
 
+fn push_span(spans: &mut Vec<Span>, plain: &mut usize, i: &mut usize, end: usize, kind: Kind) {
+    flush(spans, plain, *i);
+    spans.push(Span {
+        start: *i,
+        end,
+        kind,
+    });
+    *i = end;
+    *plain = end;
+}
+
+fn scan_line_comment(text: &[u8], start: usize) -> usize {
+    let mut j = start;
+    while j < text.len() && text[j] != b'\n' {
+        j += 1;
+    }
+    j
+}
+
 fn tokenize_python(text: &[u8]) -> Vec<Span> {
     let mut spans = Vec::new();
     let mut i = 0;
@@ -164,40 +183,16 @@ fn tokenize_python(text: &[u8]) -> Vec<Span> {
     while i < text.len() {
         let c = text[i];
         if c == b'#' {
-            flush(&mut spans, &mut plain, i);
-            let mut j = i;
-            while j < text.len() && text[j] != b'\n' {
-                j += 1;
-            }
-            spans.push(Span {
-                start: i,
-                end: j,
-                kind: Kind::Comment,
-            });
-            i = j;
-            plain = j;
+            let end = scan_line_comment(text, i);
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Comment);
         } else if c == b'"' || c == b'\'' {
-            flush(&mut spans, &mut plain, i);
             let end = scan_string(text, i, false);
-            spans.push(Span {
-                start: i,
-                end,
-                kind: Kind::Str,
-            });
-            i = end;
-            plain = end;
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Str);
         } else if c.is_ascii_digit()
             || (c == b'.' && text.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
         {
-            flush(&mut spans, &mut plain, i);
             let end = scan_number(text, i);
-            spans.push(Span {
-                start: i,
-                end,
-                kind: Kind::Number,
-            });
-            i = end;
-            plain = end;
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Number);
         } else if is_word(c) {
             let mut j = i;
             while j < text.len() && is_word(text[j]) {
@@ -206,29 +201,16 @@ fn tokenize_python(text: &[u8]) -> Vec<Span> {
             let word = &text[i..j];
             let next = text.get(j);
             if next.is_some_and(|&q| q == b'"' || q == b'\'') && is_string_prefix(word) {
-                flush(&mut spans, &mut plain, i);
                 let raw = word.iter().any(|&b| b == b'r' || b == b'R');
                 let end = scan_string(text, j, raw);
-                spans.push(Span {
-                    start: i,
-                    end,
-                    kind: Kind::Str,
-                });
-                i = end;
-                plain = end;
+                push_span(&mut spans, &mut plain, &mut i, end, Kind::Str);
             } else {
-                flush(&mut spans, &mut plain, i);
-                spans.push(Span {
-                    start: i,
-                    end: j,
-                    kind: if is_keyword(word) {
-                        Kind::Keyword
-                    } else {
-                        Kind::Plain
-                    },
-                });
-                i = j;
-                plain = j;
+                let kind = if is_keyword(word) {
+                    Kind::Keyword
+                } else {
+                    Kind::Plain
+                };
+                push_span(&mut spans, &mut plain, &mut i, j, kind);
             }
         } else {
             i += 1;
@@ -247,52 +229,21 @@ fn tokenize_config(text: &[u8]) -> Vec<Span> {
     while i < text.len() {
         let c = text[i];
         if c == b'#' || c == b';' {
-            flush(&mut spans, &mut plain, i);
-            let mut j = i;
-            while j < text.len() && text[j] != b'\n' {
-                j += 1;
-            }
-            spans.push(Span {
-                start: i,
-                end: j,
-                kind: Kind::Comment,
-            });
-            i = j;
-            plain = j;
+            let end = scan_line_comment(text, i);
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Comment);
         } else if c == b'"' || c == b'\'' {
-            flush(&mut spans, &mut plain, i);
             let end = scan_string(text, i, false);
-            spans.push(Span {
-                start: i,
-                end,
-                kind: Kind::Str,
-            });
-            i = end;
-            plain = end;
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Str);
         } else if c.is_ascii_digit() {
-            flush(&mut spans, &mut plain, i);
             let end = scan_number(text, i);
-            spans.push(Span {
-                start: i,
-                end,
-                kind: Kind::Number,
-            });
-            i = end;
-            plain = end;
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Number);
         } else if c == b'[' {
             let mut j = i + 1;
             while j < text.len() && text[j] != b'\n' && text[j] != b']' {
                 j += 1;
             }
             if j < text.len() && text[j] == b']' {
-                flush(&mut spans, &mut plain, i);
-                spans.push(Span {
-                    start: i,
-                    end: j + 1,
-                    kind: Kind::Keyword,
-                });
-                i = j + 1;
-                plain = j + 1;
+                push_span(&mut spans, &mut plain, &mut i, j + 1, Kind::Keyword);
             } else {
                 i += 1;
             }
