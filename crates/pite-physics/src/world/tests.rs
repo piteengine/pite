@@ -168,3 +168,30 @@ fn test_raycast_detects_solid() {
     let miss = world.raycast((0.0, 0.0), (200.0, 0.0), 2);
     assert!(miss.is_none());
 }
+
+#[test]
+fn remove_body_cleans_attached_collider_maps() {
+    let mut world = PhysicsWorld::new();
+    let body_id = NodeId::from("Body");
+    let shape_id = NodeId::from("BodyShape");
+    world.add_rigid_body(body_id.clone(), (0.0, 0.0), 0.0, 1.0, 1.0, false);
+    world.attach_shape(
+        &body_id,
+        shape_id.clone(),
+        ShapeConfig::Box {
+            width: 10.0,
+            height: 10.0,
+        },
+        &CollisionData::default(),
+        ColliderProps::default(),
+    );
+
+    world.remove_node(&body_id);
+
+    assert!(world.node_to_body.is_empty());
+    assert!(world.body_to_node.is_empty());
+    assert!(world.node_to_collider.is_empty());
+    assert!(world.collider_to_node.is_empty());
+    assert!(world.collider_to_body.is_empty());
+    assert!(world.shape_configs.is_empty());
+}

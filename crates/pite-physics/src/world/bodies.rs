@@ -179,6 +179,18 @@ impl PhysicsWorld {
             self.character_nodes.remove(id);
             self.rigid_nodes.remove(id);
             self.static_nodes.remove(id);
+            let attached = self
+                .rigid_body_set
+                .get(body_handle)
+                .map(|rb| rb.colliders().to_vec())
+                .unwrap_or_default();
+            for collider_handle in attached {
+                if let Some(shape_id) = self.collider_to_node.remove(&collider_handle) {
+                    self.node_to_collider.remove(&shape_id);
+                    self.shape_configs.remove(&shape_id);
+                }
+                self.collider_to_body.remove(&collider_handle);
+            }
             self.rigid_body_set.remove(
                 body_handle,
                 &mut self.island_manager,
