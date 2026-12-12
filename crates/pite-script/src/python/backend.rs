@@ -265,84 +265,49 @@ impl Pyo3Backend {
         self.physics_process_fn = physics_fn;
     }
 
-    fn call_cached_py(
+    fn record_script_error(&mut self, py: Python<'_>, method: &str, err: &PyErr) {
+        let ctx = format!(
+            "{} ({}:{}.{})",
+            self.node_path,
+            self.file.display(),
+            self.class,
+            method
+        );
+        let script_err = extract_script_error(py, err, &ctx);
+        self.last_error = Some(script_err.message.clone());
+        self.last_script_error = Some(script_err);
+    }
+
+    fn finish_hook_call(
         &mut self,
         py: Python<'_>,
-        cached: Option<&Py<PyAny>>,
         method: &str,
-        py_delta: &Bound<'_, pyo3::types::PyFloat>,
+        res: Option<PyResult<Bound<'_, PyAny>>>,
     ) -> Result<()> {
-        let Some(func) = cached else {
-            return Ok(());
-        };
-        if let Err(err) = func.bind(py).call1((py_delta,)) {
-            let ctx = format!(
-                "{} ({}:{}.{})",
-                self.node_path,
-                self.file.display(),
-                self.class,
-                method
-            );
-            let script_err = extract_script_error(py, &err, &ctx);
-            let msg = script_err.message.clone();
-            self.last_script_error = Some(script_err);
-            self.last_error = Some(msg.clone());
-            anyhow::bail!("{msg}");
+        if let Some(Err(err)) = res {
+            self.record_script_error(py, method, &err);
+            anyhow::bail!("{}", self.last_error.as_deref().unwrap_or_default());
         }
         Ok(())
     }
 
-    fn call_opt(&mut self, method: &str, arg: Option<f64>) -> Result<()> {
+    fn call_optional_hook(&mut self, method: &str, delta: Option<f64>) -> Result<()> {
         Python::attach(|py| {
             let Some(inst) = &self.instance else {
                 return Ok(());
             };
             let bound = inst.bind(py);
-            let result = match method {
-                "_process" => {
-                    let name = pyo3::intern!(py, "_process");
-                    match arg {
-                        Some(delta) => bound.call_method1(name, (delta,)),
-                        None => bound.call_method0(name),
-                    }
-                }
-                "_physics_process" => {
-                    let name = pyo3::intern!(py, "_physics_process");
-                    match arg {
-                        Some(delta) => bound.call_method1(name, (delta,)),
-                        None => bound.call_method0(name),
-                    }
-                }
-                "_ready" => {
-                    let name = pyo3::intern!(py, "_ready");
-                    match arg {
-                        Some(delta) => bound.call_method1(name, (delta,)),
-                        None => bound.call_method0(name),
-                    }
-                }
-                other => match arg {
-                    Some(delta) => bound.call_method1(other, (delta,)),
-                    None => bound.call_method0(other),
-                },
+            let res = match delta {
+                Some(d) => bound.call_method1(method, (d,)),
+                None => bound.call_method0(method),
             };
-            if let Err(err) = result {
-                if err.is_instance_of::<pyo3::exceptions::PyAttributeError>(py)
-                    && !bound.hasattr(method).unwrap_or(false)
-                {
-                    return Ok(());
+            if let Err(err) = res {
+                let is_missing_hook = err.is_instance_of::<pyo3::exceptions::PyAttributeError>(py)
+                    && !bound.hasattr(method).unwrap_or(false);
+                if !is_missing_hook {
+                    self.record_script_error(py, method, &err);
+                    anyhow::bail!("{}", self.last_error.as_deref().unwrap_or_default());
                 }
-                let ctx = format!(
-                    "{} ({}:{}.{})",
-                    self.node_path,
-                    self.file.display(),
-                    self.class,
-                    method
-                );
-                let script_err = extract_script_error(py, &err, &ctx);
-                let msg = script_err.message.clone();
-                self.last_script_error = Some(script_err);
-                self.last_error = Some(msg.clone());
-                anyhow::bail!("{msg}");
             }
             Ok(())
         })
@@ -430,15 +395,15 @@ impl ScriptBackend for Pyo3Backend {
     }
 
     fn call_ready(&mut self) -> Result<()> {
-        self.call_opt("_ready", None)
+        self.call_optional_hook("_ready", None)
     }
 
     fn call_process(&mut self, delta: f64) -> Result<()> {
-        self.call_opt("_process", Some(delta))
+        self.call_optional_hook("_process", Some(delta))
     }
 
     fn call_physics_process(&mut self, delta: f64) -> Result<()> {
-        self.call_opt("_physics_process", Some(delta))
+        self.call_optional_hook("_physics_process", Some(delta))
     }
 
     fn call_process_py(
@@ -446,8 +411,11 @@ impl ScriptBackend for Pyo3Backend {
         py: Python<'_>,
         py_delta: &Bound<'_, pyo3::types::PyFloat>,
     ) -> Result<()> {
-        let cached = self.process_fn.as_ref().map(|f| f.clone_ref(py));
-        self.call_cached_py(py, cached.as_ref(), "_process", py_delta)
+        let res = self
+            .process_fn
+            .as_ref()
+            .map(|f| f.bind(py).call1((py_delta,)));
+        self.finish_hook_call(py, "_process", res)
     }
 
     fn call_physics_process_py(
@@ -455,15 +423,17 @@ impl ScriptBackend for Pyo3Backend {
         py: Python<'_>,
         py_delta: &Bound<'_, pyo3::types::PyFloat>,
     ) -> Result<()> {
-        let cached = self.physics_process_fn.as_ref().map(|f| f.clone_ref(py));
-        self.call_cached_py(py, cached.as_ref(), "_physics_process", py_delta)
+        let res = self
+            .physics_process_fn
+            .as_ref()
+            .map(|f| f.bind(py).call1((py_delta,)));
+        self.finish_hook_call(py, "_physics_process", res)
     }
 
     fn call_draw(&mut self, origin: (f64, f64), z_index: i32) -> Result<Vec<crate::DrawCommand>> {
         if !self.has_draw {
             return Ok(Vec::new());
         }
-        let ctx = format!("{} ({}._draw)", self.node_path, self.class);
         Python::attach(|py| {
             let Some(inst) = &self.instance else {
                 return Ok(Vec::new());
@@ -473,11 +443,8 @@ impl ScriptBackend for Pyo3Backend {
             let res = inst.bind(py).call_method1("_draw", (&canvas_py,));
             active.store(false, std::sync::atomic::Ordering::Relaxed);
             if let Err(err) = res {
-                let script_err = extract_script_error(py, &err, &ctx);
-                let msg = script_err.message.clone();
-                self.last_script_error = Some(script_err);
-                self.last_error = Some(msg.clone());
-                anyhow::bail!("{msg}");
+                self.record_script_error(py, "_draw", &err);
+                anyhow::bail!("{}", self.last_error.as_deref().unwrap_or_default());
             }
             let out = commands.lock().map(|g| g.clone()).unwrap_or_default();
             Ok(out)
