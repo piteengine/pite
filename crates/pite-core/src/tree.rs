@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Manages the hierarchical scene node tree and parent-child mutations.
+
 use std::collections::HashMap;
 
 use crate::error::{CoreError, Result};

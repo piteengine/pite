@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Defines error types for scene-tree operations, paths, and schema validation.
+
 use thiserror::Error;
 
 /// Errors produced by the core tree and its registries.

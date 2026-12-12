@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Unit tests for UI container measurement and arrangement passes.
+
 use super::*;
 use crate::{NodeDesc, Props};
 

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Positions and sizes container children during the UI layout arrangement pass.
+
 use std::collections::HashMap;
 
 use crate::{NodeId, NodeTree, PropValue, SchemaRegistry};

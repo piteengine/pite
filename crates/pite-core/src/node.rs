@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Defines scene node identifiers, descriptors, script references, and node records.
+
 use std::fmt;
 
 use crate::{PropValue, Props, SchemaRegistry};

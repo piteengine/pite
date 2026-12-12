@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Computes minimum sizes bottom-up during the UI layout measurement pass.
+
 use std::collections::HashMap;
 
 use crate::{NodeId, NodeTree, SchemaRegistry};

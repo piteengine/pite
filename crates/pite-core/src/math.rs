@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Computes 2D transforms and global node positions across the scene tree.
+
 use std::collections::{HashMap, HashSet};
 
 use crate::{NodeId, NodeTree, PropValue};

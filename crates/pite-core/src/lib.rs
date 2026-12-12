@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Core scene-graph primitives for the Pite game engine: node handles, the
-//! hierarchical scene tree, properties, the node-type registry, signals, and
-//! lifecycle dispatch.
-//!
-//! Defines foundational abstractions of the scene model with no direct dependencies
-//! on Python scripting (`pite-script`), rendering (`pite-render`), or scene file
-//! serialization (`pite-scene`). External subsystems plug in through the traits
-//! re-exported here to maintain modular architectural boundaries.
+//! Provides core scene-graph primitives: node tree, handles, properties, schemas, signals, and layout.
 
 #![forbid(unsafe_code)]
 

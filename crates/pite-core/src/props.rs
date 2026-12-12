@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+//! Defines dynamic property values, typed accessors, colors, and property maps.
+
 use std::{collections::HashMap, fmt};
 
 use serde::{
