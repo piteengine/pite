@@ -480,3 +480,50 @@ impl EditorApp {
         self.log("debug info copied to clipboard.".to_string());
     }
 }
+
+pub(in crate::app) struct DragPreview {
+    pub(in crate::app) icon: &'static str,
+    pub(in crate::app) icon_color: egui::Color32,
+    pub(in crate::app) name: String,
+    pub(in crate::app) target: Option<String>,
+}
+
+/// Renders a floating drag-and-drop preview tooltip near the pointer when `P` is being dragged.
+pub(in crate::app) fn show_drag_preview<P: Send + Sync + 'static>(
+    ctx: &egui::Context,
+    id_salt: &str,
+    describe: impl FnOnce(&P) -> DragPreview,
+) {
+    let Some(payload) = egui::DragAndDrop::payload::<P>(ctx) else {
+        return;
+    };
+    let Some(pos) = ctx
+        .input(|i| i.pointer.latest_pos())
+        .or_else(|| ctx.pointer_interact_pos())
+    else {
+        return;
+    };
+    let preview = describe(&payload);
+
+    egui::Area::new(egui::Id::unique(id_salt))
+        .fixed_pos(pos + egui::vec2(16.0, 16.0))
+        .order(egui::Order::Tooltip)
+        .interactable(false)
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style())
+                .fill(egui::Color32::from_rgb(20, 24, 29))
+                .stroke(egui::Stroke::new(1.0, crate::theme::ACCENT))
+                .corner_radius(4.0)
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(preview.icon).color(preview.icon_color));
+                        ui.label(egui::RichText::new(&preview.name).strong());
+                        if let Some(target) = &preview.target {
+                            ui.label(egui::RichText::new("->").weak());
+                            ui.label(egui::RichText::new(target).color(crate::theme::ACCENT));
+                        }
+                    });
+                });
+        });
+}

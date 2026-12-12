@@ -203,83 +203,48 @@ impl EditorApp {
     }
 
     pub(in crate::app) fn show_asset_drag_preview(&self, ctx: &egui::Context) {
-        let Some(payload) = egui::DragAndDrop::payload::<AssetDndPayload>(ctx) else {
-            return;
-        };
-        let pointer_pos = ctx
-            .input(|i| i.pointer.latest_pos())
-            .or_else(|| ctx.pointer_interact_pos());
-        let Some(pos) = pointer_pos else {
-            return;
-        };
-
-        egui::Area::new(egui::Id::unique("asset_drag_preview"))
-            .fixed_pos(pos + egui::vec2(16.0, 16.0))
-            .order(egui::Order::Tooltip)
-            .interactable(false)
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style())
-                    .fill(egui::Color32::from_rgb(20, 24, 29))
-                    .stroke(egui::Stroke::new(
-                        1.0,
-                        egui::Color32::from_rgb(11, 147, 135),
-                    ))
-                    .corner_radius(4.0)
-                    .inner_margin(egui::Margin::symmetric(8, 4))
-                    .show(ui, |ui| {
-                        let icon_str = if payload.is_dir {
-                            regular::FOLDER
-                        } else {
-                            match payload
-                                .rel_path
-                                .rsplit('.')
-                                .next()
-                                .unwrap_or("")
-                                .to_ascii_lowercase()
-                                .as_str()
-                            {
-                                "py" => regular::FILE_CODE,
-                                "ptscn" => regular::FILM_SLATE,
-                                "toml" | "cfg" | "ini" | "json" | "yaml" | "yml" => regular::GEAR,
-                                "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "svg" => {
-                                    regular::IMAGE
-                                }
-                                "wav" | "ogg" | "mp3" | "flac" => regular::SPEAKER_HIGH,
-                                _ => regular::FILE,
-                            }
-                        };
-                        let name = std::path::Path::new(&payload.rel_path)
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or(&payload.rel_path);
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                egui::RichText::new(icon_str)
-                                    .color(egui::Color32::from_rgb(11, 147, 135)),
-                            );
-                            ui.label(egui::RichText::new(name).strong());
-                            if let Some(dest) = &self.hovered_asset_folder {
-                                ui.label(egui::RichText::new("->").weak());
-                                if dest.is_empty() {
-                                    ui.label(
-                                        egui::RichText::new("res://")
-                                            .color(egui::Color32::from_rgb(11, 147, 135)),
-                                    );
-                                } else {
-                                    ui.label(
-                                        egui::RichText::new(format!("{dest}/"))
-                                            .color(egui::Color32::from_rgb(11, 147, 135)),
-                                    );
-                                }
-                            } else if let Some((target_name, _)) = &self.hovered_node_target {
-                                ui.label(egui::RichText::new("->").weak());
-                                ui.label(
-                                    egui::RichText::new(target_name)
-                                        .color(egui::Color32::from_rgb(11, 147, 135)),
-                                );
-                            }
-                        });
-                    });
-            });
+        crate::app::show_drag_preview::<AssetDndPayload>(ctx, "asset_drag_preview", |payload| {
+            let icon = if payload.is_dir {
+                regular::FOLDER
+            } else {
+                match payload
+                    .rel_path
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+                    .as_str()
+                {
+                    "py" => regular::FILE_CODE,
+                    "ptscn" => regular::FILM_SLATE,
+                    "toml" | "cfg" | "ini" | "json" | "yaml" | "yml" => regular::GEAR,
+                    "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "svg" => regular::IMAGE,
+                    "wav" | "ogg" | "mp3" | "flac" => regular::SPEAKER_HIGH,
+                    _ => regular::FILE,
+                }
+            };
+            let name = std::path::Path::new(&payload.rel_path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&payload.rel_path)
+                .to_string();
+            let target = self
+                .hovered_asset_folder
+                .as_ref()
+                .map(|dest| {
+                    if dest.is_empty() {
+                        "res://".to_string()
+                    } else {
+                        format!("{dest}/")
+                    }
+                })
+                .or_else(|| self.hovered_node_target.as_ref().map(|(n, _)| n.clone()));
+            crate::app::DragPreview {
+                icon,
+                icon_color: crate::theme::ACCENT,
+                name,
+                target,
+            }
+        });
     }
 }

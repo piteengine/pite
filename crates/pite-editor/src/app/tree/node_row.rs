@@ -497,60 +497,22 @@ impl EditorApp {
     }
 
     pub(in crate::app) fn show_node_drag_preview(&self, ctx: &egui::Context) {
-        let Some(payload) = egui::DragAndDrop::payload::<NodeDndPayload>(ctx) else {
-            return;
-        };
-        let pointer_pos = ctx
-            .input(|i| i.pointer.latest_pos())
-            .or_else(|| ctx.pointer_interact_pos());
-        let Some(pos) = pointer_pos else {
-            return;
-        };
-
-        egui::Area::new(egui::Id::unique("node_drag_preview"))
-            .fixed_pos(pos + egui::vec2(16.0, 16.0))
-            .order(egui::Order::Tooltip)
-            .interactable(false)
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style())
-                    .fill(egui::Color32::from_rgb(20, 24, 29))
-                    .stroke(egui::Stroke::new(
-                        1.0,
-                        egui::Color32::from_rgb(11, 147, 135),
-                    ))
-                    .corner_radius(4.0)
-                    .inner_margin(egui::Margin::symmetric(8, 4))
-                    .show(ui, |ui| {
-                        let icon = icons::node_type_icon(&payload.type_name);
-                        let color = icons::node_type_color(&payload.type_name);
-                        ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new(icon.as_str()).color(color));
-                            ui.label(egui::RichText::new(&payload.name).strong());
-                            if let Some((target_name, zone)) = &self.hovered_node_target {
-                                match zone {
-                                    DropZone::Under => {
-                                        ui.label(
-                                            egui::RichText::new(format!("-> Inside {target_name}"))
-                                                .color(egui::Color32::from_rgb(11, 147, 135)),
-                                        );
-                                    }
-                                    DropZone::Before => {
-                                        ui.label(
-                                            egui::RichText::new(format!("-> Before {target_name}"))
-                                                .color(egui::Color32::from_rgb(11, 147, 135)),
-                                        );
-                                    }
-                                    DropZone::After => {
-                                        ui.label(
-                                            egui::RichText::new(format!("-> After {target_name}"))
-                                                .color(egui::Color32::from_rgb(11, 147, 135)),
-                                        );
-                                    }
-                                    DropZone::None => {}
-                                }
-                            }
-                        });
-                    });
+        crate::app::show_drag_preview::<NodeDndPayload>(ctx, "node_drag_preview", |payload| {
+            let target = self.hovered_node_target.as_ref().and_then(|(name, zone)| {
+                let prefix = match zone {
+                    DropZone::Under => "Inside",
+                    DropZone::Before => "Before",
+                    DropZone::After => "After",
+                    DropZone::None => return None,
+                };
+                Some(format!("{prefix} {name}"))
             });
+            crate::app::DragPreview {
+                icon: icons::node_type_icon(&payload.type_name).as_str(),
+                icon_color: icons::node_type_color(&payload.type_name),
+                name: payload.name.clone(),
+                target,
+            }
+        });
     }
 }
