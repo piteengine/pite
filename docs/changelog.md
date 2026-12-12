@@ -4,6 +4,18 @@ All notable changes to the Pite game engine are documented here.
 
 ## Unreleased
 
+- **Runtime, Physics & Scripting Bug Fixes**:
+    - `Button.disabled` now blocks `pressed` signal emission and clears armed click state in `pite-script`.
+    - Fixed `ScriptHost::disconnect_node` to drop target-bound callable signal connections when a target node is disconnected.
+    - Fixed `tween_tick` lock-order inversion by avoiding Python GIL acquisition under `TWEENS` and `tree` locks, and stopped killing empty tweens before steps are added.
+    - Fixed `PhysicsWorld::remove_node` to clean up attached collider map entries (`collider_to_node`, `node_to_collider`, `shape_configs`, `collider_to_body`) when removing a body.
+    - Guarded `pite-anim` property and Bezier track evaluation against `NaN` time inputs.
+- **Editor & Scene Serialization Fixes**:
+    - Clamped LSP completion prefix offsets and inspector script-path truncation to valid UTF-8 character boundaries so non-ASCII text does not panic.
+    - Passed plugin `SchemaRegistry` into `plan_instance` so schema defaults on plugin nodes inside `[[instance]]` scenes are not recorded as overrides.
+    - Preserved untouched non-scalar unknown TOML properties (such as tables and multi-element arrays) across editor scene load/save round-trips.
+- **Workspace Refactoring & Code Style Guide**:
+    - Split oversized modules and test suites across workspace crates into focused submodules, extracted shared helpers, audited `//!` module headers and comments across all 15 crates, and added the Code Style Guide to `docs/contributing.md`.
 - **Windows Toolchain Cache Directory**:
     - Updated `pite_export::python_bundle::toolchain_dir()` to resolve `%LOCALAPPDATA%\pite\toolchains` (falling back to `%APPDATA%`, `$HOME/.cache`, `%USERPROFILE%\.cache`, or the system temp directory) on Windows instead of falling back to a relative `.pitetoolchain/` directory inside the project folder when `XDG_CACHE_HOME` and `HOME` are unset.
 
