@@ -358,7 +358,7 @@ pub(in crate::app) fn is_same_scene_path(a: &std::path::Path, b: &std::path::Pat
 #[allow(clippy::too_many_arguments)]
 fn render_node_hierarchy(
     ui: &mut egui::Ui,
-    schemas: &pite_core::SchemaRegistry,
+    schemas: &pite_core::NodeSchemaRegistry,
     items: &[NodeTypeInfo],
     search: &str,
     parent_matched: bool,

@@ -587,8 +587,8 @@ fn render_node_doc(schema: &pite_core::NodeTypeSchema) -> String {
     out
 }
 
-fn default_type_name(v: &pite_core::DefaultPropVal) -> &'static str {
-    use pite_core::DefaultPropVal::*;
+fn default_type_name(v: &pite_core::DefaultPropValue) -> &'static str {
+    use pite_core::DefaultPropValue::*;
     match v {
         Str(_) => "str",
         Num(_) => "number",
@@ -599,8 +599,8 @@ fn default_type_name(v: &pite_core::DefaultPropVal) -> &'static str {
     }
 }
 
-fn format_default(v: &pite_core::DefaultPropVal) -> String {
-    use pite_core::DefaultPropVal::*;
+fn format_default(v: &pite_core::DefaultPropValue) -> String {
+    use pite_core::DefaultPropValue::*;
     match v {
         Str(s) => format!("`{:?}`", s),
         Num(n) => format!("`{}`", n),

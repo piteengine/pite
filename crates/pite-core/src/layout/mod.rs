@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Two-pass UI layout solver for Control and Container nodes.
-//!
-//! 1. **Bottom-up pass**: computes each Control node's effective minimum size
-//!    (max(custom_minimum_size, content_or_container_min_size)).
-//! 2. **Top-down pass**: assigns local position (top-left origin) and size
-//!    to Control children of every Container in the tree.
 
 mod arrange;
 mod measure;
+
 #[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;
 
-use crate::{NodeId, NodeTree, PropValue, SchemaRegistry};
+use crate::{NodeId, NodeSchemaRegistry, NodeTree, PropValue};
 
 use arrange::layout_node;
 use measure::compute_min_sizes;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SizeFlag {
     Fill,
@@ -28,7 +25,7 @@ pub(super) enum SizeFlag {
 }
 
 impl SizeFlag {
-    fn parse(s: &str) -> Self {
+    fn from_str(s: &str) -> Self {
         match s {
             "expand" => Self::Expand,
             "expand_fill" => Self::ExpandFill,
@@ -56,7 +53,7 @@ pub(super) enum Alignment {
 }
 
 impl Alignment {
-    fn parse(s: &str) -> Self {
+    fn from_str(s: &str) -> Self {
         match s {
             "center" => Self::Center,
             "end" => Self::End,
@@ -67,7 +64,7 @@ impl Alignment {
 
 pub(super) fn prop_num(
     tree: &NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     key: &str,
     fallback: f64,
@@ -93,7 +90,7 @@ pub(super) fn prop_num(
 
 pub(super) fn prop_int(
     tree: &NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     key: &str,
     fallback: i64,
@@ -116,7 +113,12 @@ pub(super) fn prop_int(
         .unwrap_or(fallback)
 }
 
-pub(super) fn prop_bool(tree: &NodeTree, schemas: &SchemaRegistry, id: &NodeId, key: &str) -> bool {
+pub(super) fn prop_bool(
+    tree: &NodeTree,
+    schemas: &NodeSchemaRegistry,
+    id: &NodeId,
+    key: &str,
+) -> bool {
     let Some(node) = tree.get(id) else {
         return false;
     };
@@ -131,7 +133,7 @@ pub(super) fn prop_bool(tree: &NodeTree, schemas: &SchemaRegistry, id: &NodeId, 
 
 pub(super) fn prop_str(
     tree: &NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     key: &str,
     fallback: &str,
@@ -148,7 +150,7 @@ pub(super) fn prop_str(
 
 pub(super) fn prop_vec2(
     tree: &NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     key: &str,
 ) -> (f64, f64) {
@@ -167,17 +169,17 @@ pub(super) fn prop_vec2(
         .unwrap_or((0.0, 0.0))
 }
 
-pub(super) fn is_control(schemas: &SchemaRegistry, type_name: &str) -> bool {
+pub(super) fn is_control(schemas: &NodeSchemaRegistry, type_name: &str) -> bool {
     schemas.is_subtype_of(type_name, "Control")
 }
 
-pub(super) fn is_container(schemas: &SchemaRegistry, type_name: &str) -> bool {
+pub(super) fn is_container(schemas: &NodeSchemaRegistry, type_name: &str) -> bool {
     schemas.is_subtype_of(type_name, "Container")
 }
 
 pub(super) fn control_children(
     tree: &NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     parent: &NodeId,
 ) -> Vec<NodeId> {
     tree.children_of(parent)
@@ -255,8 +257,7 @@ pub(super) fn set_rect(tree: &mut NodeTree, id: &NodeId, pos: (f64, f64), size: 
     }
 }
 
-/// Runs a two-pass layout pass over every `Control` / `Container` hierarchy in `tree`.
-pub fn layout_containers(tree: &mut NodeTree, schemas: &SchemaRegistry) {
+pub fn layout_containers(tree: &mut NodeTree, schemas: &NodeSchemaRegistry) {
     let Some(root) = tree.root().cloned() else {
         return;
     };

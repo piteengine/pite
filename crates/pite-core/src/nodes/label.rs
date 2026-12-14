@@ -2,7 +2,7 @@
 //! Label: draws text at its global position. `font_size` and `color` are
 //! inherited from `Control`.
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "Label",
@@ -10,13 +10,14 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("Control"),
     abstract_class: false,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[PropSchema {
     key: "text",
     label: "Text",
     doc: "The string to draw. Empty text draws nothing.",
-    default_value: DefaultPropVal::Str(""),
+    default_value: DefaultPropValue::Str(""),
     hint: PropHint::Text,
     read_only: false,
 }];

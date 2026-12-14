@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! AnimatedSprite2D: plays 2D flipbook animations from a spritesheet atlas.
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema, SignalTypeSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "AnimatedSprite2D",
@@ -9,14 +9,26 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("Node2D"),
     abstract_class: false,
     props: PROPS,
+    signals: SIGNALS,
 };
+
+pub static SIGNALS: &[SignalTypeSchema] = &[
+    SignalTypeSchema {
+        name: "animation_finished",
+        payload: &["str"],
+    },
+    SignalTypeSchema {
+        name: "animation_looped",
+        payload: &["str"],
+    },
+];
 
 pub static PROPS: &[PropSchema] = &[
     PropSchema {
         key: "atlas",
         label: "Atlas",
         doc: "Path to a spritesheet sidecar (`.ptatlas`).",
-        default_value: DefaultPropVal::Str(""),
+        default_value: DefaultPropValue::Str(""),
         hint: PropHint::Asset {
             filter: &["ptatlas"],
         },
@@ -26,7 +38,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "animation",
         label: "Animation",
         doc: "Named animation sequence inside the atlas.",
-        default_value: DefaultPropVal::Str(""),
+        default_value: DefaultPropValue::Str(""),
         hint: PropHint::Text,
         read_only: false,
     },
@@ -34,7 +46,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "frame",
         label: "Frame",
         doc: "Current frame index of the playing animation.",
-        default_value: DefaultPropVal::Int(0),
+        default_value: DefaultPropValue::Int(0),
         hint: PropHint::Int {
             speed: 1.0,
             min: 0,
@@ -46,7 +58,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "speed_scale",
         label: "Speed Scale",
         doc: "Playback speed multiplier for the animation.",
-        default_value: DefaultPropVal::Num(1.0),
+        default_value: DefaultPropValue::Num(1.0),
         hint: PropHint::Num {
             speed: 0.1,
             min: -100.0,
@@ -58,7 +70,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "playing",
         label: "Playing",
         doc: "Whether the animation is currently playing.",
-        default_value: DefaultPropVal::Bool(false),
+        default_value: DefaultPropValue::Bool(false),
         hint: PropHint::Bool,
         read_only: false,
     },
@@ -66,7 +78,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "autoplay",
         label: "Autoplay",
         doc: "Animation name to begin playing automatically on ready.",
-        default_value: DefaultPropVal::Str(""),
+        default_value: DefaultPropValue::Str(""),
         hint: PropHint::Text,
         read_only: false,
     },
@@ -74,7 +86,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "modulate",
         label: "Modulate",
         doc: "RGBA color multiplier applied to the sprite.",
-        default_value: DefaultPropVal::Color([255, 255, 255, 255]),
+        default_value: DefaultPropValue::Color([255, 255, 255, 255]),
         hint: PropHint::Color,
         read_only: false,
     },

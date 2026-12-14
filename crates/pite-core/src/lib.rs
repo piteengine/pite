@@ -31,9 +31,12 @@ pub use props::{Color, PropValue, Props, CUSTOM_PROP_TYPES};
 pub use registry::{NodeFactory, NodeTypeRegistry};
 pub use schema::{
     all_props, inheritance_chain, is_valid_custom_prop_type, node_type_schema, type_props,
-    validate_custom_prop_type, DefaultPropVal, NodeTypeSchema, PropHint, PropSchema, SchemaError,
-    NODE_SCHEMAS,
+    validate_custom_prop_type, DefaultPropValue, NodeTypeSchema, PropHint, PropSchema, SchemaError,
+    SignalTypeSchema, NODE_SCHEMAS,
 };
-pub use schema_registry::{NodeSchema, PropDef, PropHintSpec, SchemaRegistry, SignalSchema};
+pub use schema_registry::{
+    NodeSchemaRegistry, RuntimeNodeTypeSchema, RuntimePropHint, RuntimePropSchema,
+    RuntimeSignalSchema,
+};
 pub use signals::{SignalDef, SignalRegistry};
 pub use tree::NodeTree;

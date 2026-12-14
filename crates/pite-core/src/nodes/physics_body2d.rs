@@ -2,7 +2,7 @@
 //! Abstract base for solid bodies: friction, restitution.
 //! `Area2D` inherits `CollisionObject2D` directly (sensors have no friction).
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "PhysicsBody2D",
@@ -11,6 +11,7 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("CollisionObject2D"),
     abstract_class: true,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[
@@ -18,7 +19,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "friction",
         label: "Friction",
         doc: "Coulomb friction coefficient applied to contacts. 0 = ice, 0.5 = wood, 1+ = sticky.",
-        default_value: DefaultPropVal::Num(0.5),
+        default_value: DefaultPropValue::Num(0.5),
         hint: PropHint::Num {
             speed: 0.05,
             min: 0.0,
@@ -30,7 +31,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "restitution",
         label: "Restitution",
         doc: "Bounciness of collisions: 0 absorbs the impact, 1 bounces back with equal speed.",
-        default_value: DefaultPropVal::Num(0.0),
+        default_value: DefaultPropValue::Num(0.0),
         hint: PropHint::Num {
             speed: 0.05,
             min: 0.0,

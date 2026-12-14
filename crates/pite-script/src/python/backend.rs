@@ -366,7 +366,7 @@ impl ScriptBackend for Pyo3Backend {
         Ok(())
     }
 
-    fn attach_plugin_props(&self, props: &[pite_core::PropDef]) -> Result<()> {
+    fn attach_plugin_props(&self, props: &[pite_core::RuntimePropSchema]) -> Result<()> {
         if props.is_empty() {
             return Ok(());
         }

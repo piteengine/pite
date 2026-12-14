@@ -4,7 +4,7 @@
 use eframe::egui;
 use egui_phosphor::regular;
 use pite_anim::{AnimationClip, Interpolation, Track, TrackTarget, UpdateMode};
-use pite_core::{all_props, DefaultPropVal, NodeId};
+use pite_core::{all_props, DefaultPropValue, NodeId};
 
 use super::super::animation_curve::fit_curve_view;
 use super::super::EditorApp;
@@ -482,21 +482,21 @@ fn build_node_groups(tracks: &[Track]) -> Vec<(String, Vec<usize>)> {
 
 fn collect_track_prop_choices(
     key: &str,
-    default_value: &DefaultPropVal,
+    default_value: &DefaultPropValue,
     kind: AddTrackKind,
     out: &mut Vec<String>,
 ) {
     match (kind, default_value) {
-        (AddTrackKind::Bezier, DefaultPropVal::Vec2(_, _)) => {
+        (AddTrackKind::Bezier, DefaultPropValue::Vec2(_, _)) => {
             out.push(format!("{key}.x"));
             out.push(format!("{key}.y"));
         }
-        (AddTrackKind::Bezier, DefaultPropVal::Color(_)) => {
+        (AddTrackKind::Bezier, DefaultPropValue::Color(_)) => {
             for ch in ["r", "g", "b", "a"] {
                 out.push(format!("{key}.{ch}"));
             }
         }
-        (AddTrackKind::Bezier, DefaultPropVal::Num(_)) => out.push(key.to_string()),
+        (AddTrackKind::Bezier, DefaultPropValue::Num(_)) => out.push(key.to_string()),
         (AddTrackKind::Property, _) => out.push(key.to_string()),
         _ => {}
     }

@@ -9,6 +9,7 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("Control"),
     abstract_class: true,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[];

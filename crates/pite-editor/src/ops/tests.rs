@@ -507,18 +507,18 @@ fn duplicate_node_clones_subtree_and_places_sibling() {
 fn plugin_schema_defaults_inside_instance_do_not_become_overrides() {
     use std::borrow::Cow;
 
-    let mut schemas = pite_core::SchemaRegistry::new();
+    let mut schemas = pite_core::NodeSchemaRegistry::new();
     schemas
-        .register(pite_core::NodeSchema {
+        .register(pite_core::RuntimeNodeTypeSchema {
             type_name: Cow::Borrowed("CustomCrate"),
             description: Cow::Borrowed("Custom crate"),
             inherits: Some(Cow::Borrowed("Node2D")),
-            props: vec![pite_core::PropDef {
+            props: vec![pite_core::RuntimePropSchema {
                 key: Cow::Borrowed("speed"),
                 label: Cow::Borrowed("Speed"),
                 doc: Cow::Borrowed("Movement speed"),
                 default_value: PropValue::Num(42.0),
-                hint: pite_core::PropHintSpec::Num {
+                hint: pite_core::RuntimePropHint::Num {
                     speed: 1.0,
                     min: 0.0,
                     max: 100.0,

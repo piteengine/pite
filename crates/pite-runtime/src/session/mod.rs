@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use anyhow::{Context, Result};
 #[cfg(feature = "hot-reload")]
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use pite_core::{global_position, NodeId, NodeTree, PropValue, SchemaRegistry};
+use pite_core::{global_position, NodeId, NodeSchemaRegistry, NodeTree, PropValue};
 use pite_physics::PhysicsWorld;
 use pite_script::{Pyo3Backend, ScriptBackend, ScriptHost};
 
@@ -45,7 +45,7 @@ pub struct SessionOptions {
 /// and live hot reload.
 pub struct GameSession {
     host: Arc<ScriptHost>,
-    schemas: Arc<SchemaRegistry>,
+    schemas: Arc<NodeSchemaRegistry>,
     plugin_host: Arc<pite_script::PluginHost>,
     plugin_node_classes: HashMap<String, String>,
     pub plugin_errors: Vec<String>,
@@ -92,7 +92,7 @@ impl GameSession {
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
         let project_dir = pite_project::find_project_root(scene);
-        let schemas = Arc::new(SchemaRegistry::new());
+        let schemas = Arc::new(NodeSchemaRegistry::new());
         let host = Arc::new(ScriptHost::new(NodeTree::new()));
         host.set_schema_registry(schemas.clone());
         let physics = Arc::new(Mutex::new(PhysicsWorld::new()));
@@ -262,13 +262,13 @@ impl GameSession {
         &self.host
     }
 
-    /// Returns the active [`SchemaRegistry`] for this session.
-    pub fn schemas(&self) -> &Arc<SchemaRegistry> {
+    /// Returns the active [`NodeSchemaRegistry`] for this session.
+    pub fn schemas(&self) -> &Arc<NodeSchemaRegistry> {
         &self.schemas
     }
 
-    /// Installs an updated [`SchemaRegistry`] and propagates it to the script host.
-    pub fn set_schemas(&mut self, schemas: Arc<SchemaRegistry>) {
+    /// Installs an updated [`NodeSchemaRegistry`] and propagates it to the script host.
+    pub fn set_schemas(&mut self, schemas: Arc<NodeSchemaRegistry>) {
         self.host.set_schema_registry(schemas.clone());
         self.schemas = schemas;
     }

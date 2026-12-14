@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::{NodeId, NodeTree, PropValue, SchemaRegistry};
+use crate::{NodeId, NodeSchemaRegistry, NodeTree, PropValue};
 
 use super::{
     control_children, fit_axis, flow_rows, is_container, prop_bool, prop_int, prop_num, prop_str,
@@ -53,7 +53,7 @@ impl ChildInfo {
 
 pub(super) fn layout_node(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     min_sizes: &HashMap<NodeId, (f64, f64)>,
 ) {
@@ -91,7 +91,7 @@ pub(super) fn layout_node(
 
 fn resolve_container_size(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     min_sizes: &HashMap<NodeId, (f64, f64)>,
 ) -> (f64, f64) {
@@ -107,7 +107,7 @@ fn resolve_container_size(
 
 fn collect_child_info(
     tree: &NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     children: &[NodeId],
     min_sizes: &HashMap<NodeId, (f64, f64)>,
 ) -> Vec<ChildInfo> {
@@ -116,14 +116,14 @@ fn collect_child_info(
         .map(|cid| ChildInfo {
             id: cid.clone(),
             min: min_sizes.get(cid).copied().unwrap_or((0.0, 0.0)),
-            fh: SizeFlag::parse(&prop_str(
+            fh: SizeFlag::from_str(&prop_str(
                 tree,
                 schemas,
                 cid,
                 "size_flags_horizontal",
                 "fill",
             )),
-            fv: SizeFlag::parse(&prop_str(tree, schemas, cid, "size_flags_vertical", "fill")),
+            fv: SizeFlag::from_str(&prop_str(tree, schemas, cid, "size_flags_vertical", "fill")),
         })
         .collect()
 }
@@ -154,14 +154,14 @@ fn orient_pair(horizontal: bool, main: f64, cross: f64) -> (f64, f64) {
 
 fn arrange_box(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     child_info: &[ChildInfo],
     container_size: (f64, f64),
     horizontal: bool,
 ) {
     let spacing = prop_num(tree, schemas, id, "spacing", 4.0).max(0.0);
-    let align = Alignment::parse(&prop_str(tree, schemas, id, "alignment", "begin"));
+    let align = Alignment::from_str(&prop_str(tree, schemas, id, "alignment", "begin"));
     let total_sep = total_separation(child_info.len(), spacing);
     let (main_size, cross_size) = orient_pair(horizontal, container_size.0, container_size.1);
 
@@ -201,7 +201,7 @@ fn arrange_box(
 
 fn arrange_center(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     child_info: &[ChildInfo],
     (cw, ch): (f64, f64),
@@ -219,7 +219,7 @@ fn arrange_center(
 
 fn arrange_margin(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     child_info: &[ChildInfo],
     (cw, ch): (f64, f64),
@@ -239,7 +239,7 @@ fn arrange_margin(
 
 fn arrange_grid(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     child_info: &[ChildInfo],
     (cw, ch): (f64, f64),
@@ -300,7 +300,7 @@ fn distribute_grid_tracks(
 
 fn arrange_flow(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     child_info: &[ChildInfo],
     container_size: (f64, f64),
@@ -308,7 +308,7 @@ fn arrange_flow(
 ) {
     let h_sep = prop_num(tree, schemas, id, "h_separation", 4.0).max(0.0);
     let v_sep = prop_num(tree, schemas, id, "v_separation", 4.0).max(0.0);
-    let align = Alignment::parse(&prop_str(tree, schemas, id, "alignment", "begin"));
+    let align = Alignment::from_str(&prop_str(tree, schemas, id, "alignment", "begin"));
     let (main_sep, cross_sep) = orient_pair(horizontal, h_sep, v_sep);
     let (main_limit, _) = orient_pair(horizontal, container_size.0, container_size.1);
 
@@ -346,7 +346,7 @@ fn arrange_flow(
 
 fn arrange_scroll(
     tree: &mut NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     child_info: &[ChildInfo],
     (cw, ch): (f64, f64),

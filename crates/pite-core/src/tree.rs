@@ -6,10 +6,6 @@ use std::collections::HashMap;
 use crate::error::{CoreError, Result};
 use crate::node::{Node, NodeDesc, NodeId};
 
-/// Hierarchical node tree managing node lifecycles and parent-child relationships.
-///
-/// Nodes are stored with ownership in the tree; removing or dropping a node subtree
-/// automatically cleans up associated child nodes and script attachments.
 #[derive(Debug, Default)]
 pub struct NodeTree {
     nodes: HashMap<String, Node>,
@@ -18,15 +14,11 @@ pub struct NodeTree {
 }
 
 impl NodeTree {
-    /// Creates an empty `NodeTree`.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Inserts a node into the tree from a [`NodeDesc`].
-    ///
-    /// Validates node ID uniqueness and updates parent-child links. If no root has been
-    /// established and the node has no parent, it is designated as the root.
+    /// Designates `desc` as root when the tree has no root and `desc.parent` is `None`.
     pub fn insert(&mut self, desc: NodeDesc) -> Result<()> {
         if desc.id.is_empty() {
             return Err(CoreError::EmptyNodeId);

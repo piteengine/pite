@@ -10,6 +10,7 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("PhysicsBody2D"),
     abstract_class: false,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[];

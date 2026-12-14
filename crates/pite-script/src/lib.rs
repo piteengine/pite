@@ -119,7 +119,7 @@ pub trait ScriptBackend {
     fn load_plugin_class(&mut self, _spec: &str) -> Result<()> {
         anyhow::bail!("this backend cannot instantiate plugin node classes")
     }
-    fn attach_plugin_props(&self, _props: &[pite_core::PropDef]) -> Result<()> {
+    fn attach_plugin_props(&self, _props: &[pite_core::RuntimePropSchema]) -> Result<()> {
         Ok(())
     }
     fn call_ready(&mut self) -> Result<()>;

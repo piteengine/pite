@@ -3,7 +3,7 @@
 //! `collision_layer`/`collision_mask` and `friction`/`restitution` are
 //! inherited from `PhysicsBody2D`.
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "CharacterBody2D",
@@ -11,13 +11,14 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("PhysicsBody2D"),
     abstract_class: false,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[PropSchema {
     key: "velocity",
     label: "Velocity",
     doc: "Desired velocity in world units per second. `move_and_slide()` consumes and updates it.",
-    default_value: DefaultPropVal::Vec2(0.0, 0.0),
+    default_value: DefaultPropValue::Vec2(0.0, 0.0),
     hint: PropHint::Vec2 { speed: 1.0 },
     read_only: false,
 }];

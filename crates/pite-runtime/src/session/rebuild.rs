@@ -48,7 +48,7 @@ impl GameSession {
         )?;
         self.host.with_tree_mut(|t| *t = tree);
 
-        // Built-in and plugin-declared signals come from `SchemaRegistry`; every
+        // Built-in and plugin-declared signals come from `NodeSchemaRegistry`; every
         // matching node declares its type's (and ancestors') signals before `_ready` runs.
         let nodes: Vec<(String, String)> = self.host.with_tree(|tree| {
             tree.iter()
@@ -56,7 +56,7 @@ impl GameSession {
                 .collect()
         });
         for (type_name, id) in &nodes {
-            let signals = self.schemas.signals_for(type_name);
+            let signals = self.schemas.all_signals(type_name);
             if signals.is_empty() {
                 continue;
             }
@@ -188,7 +188,7 @@ impl GameSession {
                 };
                 match load_res {
                     Ok(()) => {
-                        let props: Vec<pite_core::PropDef> = self
+                        let props: Vec<pite_core::RuntimePropSchema> = self
                             .schemas
                             .all_props(&type_name)
                             .into_iter()

@@ -4,7 +4,7 @@
 //! clock advanced by `PyTimer::_process`; exposed as a normal prop so
 //! scripts can inspect or reset it.
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema, SignalTypeSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "Timer",
@@ -12,14 +12,20 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("Node"),
     abstract_class: false,
     props: PROPS,
+    signals: SIGNALS,
 };
+
+pub static SIGNALS: &[SignalTypeSchema] = &[SignalTypeSchema {
+    name: "timeout",
+    payload: &[],
+}];
 
 pub static PROPS: &[PropSchema] = &[
     PropSchema {
         key: "wait_time",
         label: "Wait Time",
         doc: "Seconds between `timeout` emissions. Non-positive disables the timer.",
-        default_value: DefaultPropVal::Num(1.0),
+        default_value: DefaultPropValue::Num(1.0),
         hint: PropHint::Num {
             speed: 0.1,
             min: 0.01,
@@ -31,7 +37,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "current_elapsed",
         label: "Current Elapsed",
         doc: "Seconds accumulated toward the next fire. Reset to 0 on fire; scripts can reset it manually.",
-        default_value: DefaultPropVal::Num(0.0),
+        default_value: DefaultPropValue::Num(0.0),
         hint: PropHint::Num {
             speed: 0.01,
             min: 0.0,

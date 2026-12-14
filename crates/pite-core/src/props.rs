@@ -107,25 +107,17 @@ impl From<Color> for [u8; 4] {
     }
 }
 
-/// Dynamically-typed property values supported by the engine's scene and node model.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PropValue {
-    /// String text value.
     Str(String),
-    /// Floating-point number.
     Num(f64),
-    /// Signed integer value.
     Int(i64),
-    /// Boolean flag.
     Bool(bool),
-    /// 2D vector coordinate pair `(x, y)`.
     Vec2(f64, f64),
-    /// RGBA color represented as 8-bit channels `(r, g, b, a)`.
     Color(u8, u8, u8, u8),
 }
 
 impl PropValue {
-    /// Returns the value as a string slice if this is [`PropValue::Str`].
     pub fn as_str(&self) -> Option<&str> {
         match self {
             PropValue::Str(s) => Some(s.as_str()),
@@ -133,7 +125,7 @@ impl PropValue {
         }
     }
 
-    /// Returns the value as `f64`, coercing [`PropValue::Int`] to `f64`.
+    /// Coerces [`PropValue::Int`] to `f64`.
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             PropValue::Num(n) => Some(*n),
@@ -142,7 +134,7 @@ impl PropValue {
         }
     }
 
-    /// Returns the value as `i64`, truncating [`PropValue::Num`] to `i64`.
+    /// Truncates [`PropValue::Num`] to `i64`.
     pub fn as_i64(&self) -> Option<i64> {
         match self {
             PropValue::Int(i) => Some(*i),
@@ -151,7 +143,6 @@ impl PropValue {
         }
     }
 
-    /// Returns the value as `bool` if this is [`PropValue::Bool`].
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             PropValue::Bool(b) => Some(*b),
@@ -159,7 +150,6 @@ impl PropValue {
         }
     }
 
-    /// Returns the value as `(x, y)` if this is [`PropValue::Vec2`].
     pub fn as_vec2(&self) -> Option<(f64, f64)> {
         match self {
             PropValue::Vec2(x, y) => Some((*x, *y)),
@@ -167,7 +157,6 @@ impl PropValue {
         }
     }
 
-    /// Returns the value as [`Color`] if this is a [`PropValue::Color`] variant.
     pub fn as_color(&self) -> Option<Color> {
         match self {
             PropValue::Color(r, g, b, a) => Some(Color::new(*r, *g, *b, *a)),
@@ -175,7 +164,6 @@ impl PropValue {
         }
     }
 
-    /// Returns the canonical type name string (e.g. `"string"`, `"vec2"`), used in diagnostics.
     pub const fn type_name(&self) -> &'static str {
         match self {
             PropValue::Str(_) => "string",
@@ -184,6 +172,22 @@ impl PropValue {
             PropValue::Bool(_) => "bool",
             PropValue::Vec2(_, _) => "vec2",
             PropValue::Color(_, _, _, _) => "color",
+        }
+    }
+
+    pub fn approx_eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Num(a), Self::Num(b)) => (a - b).abs() < f64::EPSILON,
+            (Self::Vec2(x1, y1), Self::Vec2(x2, y2)) => {
+                (x1 - x2).abs() < f64::EPSILON && (y1 - y2).abs() < f64::EPSILON
+            }
+            (Self::Int(a), Self::Int(b)) => a == b,
+            (Self::Bool(a), Self::Bool(b)) => a == b,
+            (Self::Str(a), Self::Str(b)) => a == b,
+            (Self::Color(r1, g1, b1, a1), Self::Color(r2, g2, b2, a2)) => {
+                r1 == r2 && g1 == g2 && b1 == b2 && a1 == a2
+            }
+            _ => false,
         }
     }
 }
@@ -278,52 +282,40 @@ impl<'de> Deserialize<'de> for PropValue {
     }
 }
 
-/// Supported type declarations permitted in manifest `[props]` tables.
 pub const CUSTOM_PROP_TYPES: &[&str] = &["string", "int", "number", "bool", "vec2", "color"];
 
-/// Key-value property map associated with a [`Node`](crate::Node).
-///
-/// Unrecognized property keys are safely preserved during deserialization and serialization.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Props(pub HashMap<String, PropValue>);
 
 impl Props {
-    /// Retrieves a reference to a property value by key.
     pub fn get(&self, key: &str) -> Option<&PropValue> {
         self.0.get(key)
     }
 
-    /// Retrieves a string property value by key.
     pub fn get_str(&self, key: &str) -> Option<&str> {
         self.get(key).and_then(PropValue::as_str)
     }
 
-    /// Retrieves a numeric property value as `f64` (coercing `Int` to `f64`).
     pub fn get_f64(&self, key: &str) -> Option<f64> {
         self.get(key).and_then(PropValue::as_f64)
     }
 
-    /// Retrieves an integer property value as `i64` (truncating `Num` to `i64`).
     pub fn get_i64(&self, key: &str) -> Option<i64> {
         self.get(key).and_then(PropValue::as_i64)
     }
 
-    /// Retrieves a boolean property value by key.
     pub fn get_bool(&self, key: &str) -> Option<bool> {
         self.get(key).and_then(PropValue::as_bool)
     }
 
-    /// Retrieves a 2D vector property value by key.
     pub fn get_vec2(&self, key: &str) -> Option<(f64, f64)> {
         self.get(key).and_then(PropValue::as_vec2)
     }
 
-    /// Retrieves a color property value by key.
     pub fn get_color(&self, key: &str) -> Option<Color> {
         self.get(key).and_then(PropValue::as_color)
     }
 
-    /// Inserts or updates a property value by key.
     pub fn insert(&mut self, key: impl Into<String>, value: PropValue) {
         self.0.insert(key.into(), value);
     }

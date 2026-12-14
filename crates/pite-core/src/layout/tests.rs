@@ -31,7 +31,7 @@ fn pos_size(tree: &NodeTree, id: &str) -> ((f64, f64), (f64, f64)) {
 
 #[test]
 fn hbox_and_vbox_expand_and_align_children() {
-    let schemas = SchemaRegistry::new();
+    let schemas = NodeSchemaRegistry::new();
     let mut tree = NodeTree::new();
     let mut hbox_p = Props::default();
     hbox_p.insert("size", PropValue::Vec2(300.0, 50.0));
@@ -58,7 +58,7 @@ fn hbox_and_vbox_expand_and_align_children() {
 
 #[test]
 fn margin_center_and_grid_containers_layout_children() {
-    let schemas = SchemaRegistry::new();
+    let schemas = NodeSchemaRegistry::new();
     let mut tree = NodeTree::new();
     let mut margin_p = Props::default();
     margin_p.insert("size", PropValue::Vec2(220.0, 140.0));
@@ -89,7 +89,7 @@ fn margin_center_and_grid_containers_layout_children() {
 
 #[test]
 fn flow_and_scroll_and_center_containers_work() {
-    let schemas = SchemaRegistry::new();
+    let schemas = NodeSchemaRegistry::new();
     let mut tree = NodeTree::new();
     let mut flow_p = Props::default();
     flow_p.insert("size", PropValue::Vec2(100.0, 80.0));
@@ -104,12 +104,10 @@ fn flow_and_scroll_and_center_containers_work() {
     }
 
     layout_containers(&mut tree, &schemas);
-    // f0 (45) + 10 + f1 (45) = 100 -> fits row 0; f2 wraps to row 1 at y = 25
     assert_eq!(pos_size(&tree, "f0"), ((0.0, 0.0), (45.0, 20.0)));
     assert_eq!(pos_size(&tree, "f1"), ((55.0, 0.0), (45.0, 20.0)));
     assert_eq!(pos_size(&tree, "f2"), ((0.0, 25.0), (45.0, 20.0)));
 
-    // ScrollContainer clamps scroll offset and shifts child negatively
     let mut scroll_tree = NodeTree::new();
     let mut sp = Props::default();
     sp.insert("size", PropValue::Vec2(100.0, 100.0));

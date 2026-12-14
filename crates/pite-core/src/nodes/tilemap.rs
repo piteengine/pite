@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! TileMap2D: renders 2D tilemaps defined in an external .ptmap TOML sidecar.
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "TileMap2D",
@@ -9,13 +9,14 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("Node2D"),
     abstract_class: false,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[PropSchema {
     key: "tilemap",
     label: "TileMap",
     doc: "Path to a tilemap sidecar (`.ptmap`).",
-    default_value: DefaultPropVal::Str(""),
+    default_value: DefaultPropValue::Str(""),
     hint: PropHint::Asset { filter: &["ptmap"] },
     read_only: false,
 }];

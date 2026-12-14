@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Synchronizes scene-tree physics nodes with the Rapier2D world.
 
-use pite_core::{global_positions, Node, PropValue, SchemaRegistry};
+use pite_core::{global_positions, Node, NodeSchemaRegistry, PropValue};
 use pite_physics::{
     world::{ColliderProps, CollisionData},
     PhysicsWorld, ShapeConfig,
@@ -11,19 +11,19 @@ use super::GameSession;
 
 /// Read `key` from `node.props`, falling back to the type's schema default in `schemas`
 /// (and coercing integer literals to numbers).
-pub(crate) fn prop_num_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> f32 {
+pub(crate) fn prop_num_in(schemas: &NodeSchemaRegistry, node: &Node, key: &str) -> f32 {
     node.prop_or_default(key, schemas)
         .and_then(PropValue::as_f64)
         .unwrap_or(0.0) as f32
 }
 
-pub(crate) fn prop_int_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> i64 {
+pub(crate) fn prop_int_in(schemas: &NodeSchemaRegistry, node: &Node, key: &str) -> i64 {
     node.prop_or_default(key, schemas)
         .and_then(PropValue::as_i64)
         .unwrap_or(0)
 }
 
-pub(crate) fn prop_bool_in(schemas: &SchemaRegistry, node: &Node, key: &str) -> bool {
+pub(crate) fn prop_bool_in(schemas: &NodeSchemaRegistry, node: &Node, key: &str) -> bool {
     node.prop_or_default(key, schemas)
         .and_then(PropValue::as_bool)
         .unwrap_or(false)
@@ -40,7 +40,10 @@ pub(crate) enum PhysicsRole {
     Area,
 }
 
-pub(crate) fn physics_role_in(schemas: &SchemaRegistry, type_name: &str) -> Option<PhysicsRole> {
+pub(crate) fn physics_role_in(
+    schemas: &NodeSchemaRegistry,
+    type_name: &str,
+) -> Option<PhysicsRole> {
     for ancestor in schemas.inheritance_chain(type_name) {
         match ancestor {
             "StaticBody2D" => return Some(PhysicsRole::Static),

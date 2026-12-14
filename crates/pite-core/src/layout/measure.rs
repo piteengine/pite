@@ -3,12 +3,12 @@
 
 use std::collections::HashMap;
 
-use crate::{NodeId, NodeTree, SchemaRegistry};
+use crate::{NodeId, NodeSchemaRegistry, NodeTree};
 
 use super::{control_children, flow_rows, is_container, prop_int, prop_num, prop_vec2};
 pub(super) fn compute_min_sizes(
     tree: &NodeTree,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     id: &NodeId,
     out: &mut HashMap<NodeId, (f64, f64)>,
 ) -> (f64, f64) {
@@ -28,19 +28,17 @@ pub(super) fn compute_min_sizes(
     }
 
     let content_min = if !is_container(schemas, &node.type_name) {
-        // Leaf controls (Button, Label, custom Control) fall back to their `size` when
-        // `custom_minimum_size` is 0 on an axis.
-        let sz = prop_vec2(tree, schemas, id, "size");
+        let leaf_size = prop_vec2(tree, schemas, id, "size");
         (
             if custom.0 > 0.0 {
                 custom.0
             } else {
-                sz.0.max(0.0)
+                leaf_size.0.max(0.0)
             },
             if custom.1 > 0.0 {
                 custom.1
             } else {
-                sz.1.max(0.0)
+                leaf_size.1.max(0.0)
             },
         )
     } else {

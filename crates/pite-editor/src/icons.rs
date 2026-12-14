@@ -130,7 +130,7 @@ pub fn node_type_icon(type_name: &str) -> Icon {
 
 /// Resolves a node type's icon by walking `schemas.inheritance_chain(type_name)`
 /// so plugin-defined subclasses inherit their base node's icon.
-pub fn node_type_icon_in(schemas: &pite_core::SchemaRegistry, type_name: &str) -> Icon {
+pub fn node_type_icon_in(schemas: &pite_core::NodeSchemaRegistry, type_name: &str) -> Icon {
     for ancestor in schemas.inheritance_chain(type_name) {
         if let Some(icon) = builtin_node_type_icon(ancestor) {
             return icon;
@@ -145,11 +145,14 @@ pub fn node_type_icon_in(schemas: &pite_core::SchemaRegistry, type_name: &str) -
 /// everything else (root `Node`, unknown types) is silver. New types
 /// automatically land in the right family without an editor change.
 pub fn node_type_color(type_name: &str) -> egui::Color32 {
-    node_type_color_in(&pite_core::SchemaRegistry::new(), type_name)
+    node_type_color_in(&pite_core::NodeSchemaRegistry::new(), type_name)
 }
 
 /// Schema-registry-backed variant of [`node_type_color`] for plugin nodes.
-pub fn node_type_color_in(schemas: &pite_core::SchemaRegistry, type_name: &str) -> egui::Color32 {
+pub fn node_type_color_in(
+    schemas: &pite_core::NodeSchemaRegistry,
+    type_name: &str,
+) -> egui::Color32 {
     let chain = schemas.inheritance_chain(type_name);
     let has = |name: &str| chain.contains(&name);
 

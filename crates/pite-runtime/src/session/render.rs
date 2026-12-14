@@ -2,7 +2,7 @@
 //! Submits visible scene nodes to `Renderer2D` in tree order.
 
 use anyhow::Result;
-use pite_core::{global_position, Node, NodeTree, PropValue, SchemaRegistry};
+use pite_core::{global_position, Node, NodeSchemaRegistry, NodeTree, PropValue};
 use pite_render::Renderer2D;
 
 use super::physics::prop_num_in;
@@ -20,7 +20,7 @@ pub(crate) enum RenderRole {
     TileMap,
 }
 
-pub(crate) fn render_role_in(schemas: &SchemaRegistry, type_name: &str) -> Option<RenderRole> {
+pub(crate) fn render_role_in(schemas: &NodeSchemaRegistry, type_name: &str) -> Option<RenderRole> {
     for ancestor in schemas.inheritance_chain(type_name) {
         match ancestor {
             "Sprite2D" => return Some(RenderRole::Sprite),
@@ -85,7 +85,7 @@ pub(crate) enum NodeDraw {
 }
 
 pub(crate) fn extract_draw(
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     node: &Node,
     tree: &NodeTree,
 ) -> Option<NodeDraw> {
@@ -162,7 +162,7 @@ pub(crate) fn button_size(node: &pite_core::Node) -> (f64, f64) {
 }
 
 fn collect_draws(
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     tree: &pite_core::NodeTree,
     id: &pite_core::NodeId,
     out: &mut Vec<NodeDraw>,
@@ -369,7 +369,7 @@ impl GameSession {
     fn draw_custom_scripts(
         &mut self,
         r: &mut dyn Renderer2D,
-        schemas: &SchemaRegistry,
+        schemas: &NodeSchemaRegistry,
     ) -> Result<()> {
         let draw_targets: Vec<(usize, (f64, f64), i32)> = self.host.with_tree(|tree| {
             self.instances

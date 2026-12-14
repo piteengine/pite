@@ -9,6 +9,7 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: None,
     abstract_class: false,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[];

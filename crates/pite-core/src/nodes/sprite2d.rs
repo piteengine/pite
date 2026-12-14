@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Sprite2D: draws a texture or one atlas frame at its global position.
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "Sprite2D",
@@ -9,6 +9,7 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("Node2D"),
     abstract_class: false,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[
@@ -16,7 +17,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "texture",
         label: "Texture",
         doc: "Path to a `.png` image to draw. Mutually exclusive with `atlas`.",
-        default_value: DefaultPropVal::Str(""),
+        default_value: DefaultPropValue::Str(""),
         hint: PropHint::Asset { filter: &["png"] },
         read_only: false,
     },
@@ -24,7 +25,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "atlas",
         label: "Atlas",
         doc: "Path to a spritesheet sidecar (`.ptatlas`). Requires `frame`.",
-        default_value: DefaultPropVal::Str(""),
+        default_value: DefaultPropValue::Str(""),
         hint: PropHint::Asset {
             filter: &["ptatlas"],
         },
@@ -34,7 +35,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "frame",
         label: "Frame",
         doc: "Named frame inside the atlas. Ignored without `atlas`.",
-        default_value: DefaultPropVal::Str(""),
+        default_value: DefaultPropValue::Str(""),
         hint: PropHint::Text,
         read_only: false,
     },
@@ -42,7 +43,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "modulate",
         label: "Modulate",
         doc: "RGBA color multiplier applied to the sprite.",
-        default_value: DefaultPropVal::Color([255, 255, 255, 255]),
+        default_value: DefaultPropValue::Color([255, 255, 255, 255]),
         hint: PropHint::Color,
         read_only: false,
     },

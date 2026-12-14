@@ -6,7 +6,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pite_core::{Color, NodeDesc, NodeId, NodeTree, PropValue, Props, SchemaRegistry, ScriptRef};
+use pite_core::{
+    Color, NodeDesc, NodeId, NodeSchemaRegistry, NodeTree, PropValue, Props, ScriptRef,
+};
 use serde::{Deserialize, Serialize};
 
 pub mod cache;
@@ -284,7 +286,7 @@ fn coerce_toml_prop(schema_default: Option<&PropValue>, value: &toml::Value) -> 
     }
 }
 
-fn descs_from_doc_with_schemas(doc: &SceneDoc, schemas: &SchemaRegistry) -> Vec<NodeDesc> {
+fn descs_from_doc_with_schemas(doc: &SceneDoc, schemas: &NodeSchemaRegistry) -> Vec<NodeDesc> {
     doc.node
         .iter()
         .map(|n| {
@@ -313,12 +315,12 @@ fn descs_from_doc_with_schemas(doc: &SceneDoc, schemas: &SchemaRegistry) -> Vec<
 
 /// Convert a scene document into a runtime [`NodeTree`] using built-in engine schemas.
 pub fn to_node_tree(doc: &SceneDoc) -> Result<NodeTree> {
-    to_node_tree_with_schemas(doc, &SchemaRegistry::new())
+    to_node_tree_with_schemas(doc, &NodeSchemaRegistry::new())
 }
 
 /// Convert a scene document into a runtime [`NodeTree`] with schema defaults
 /// from `schemas` filled. Missing scripts are placeholders here, never a load failure.
-pub fn to_node_tree_with_schemas(doc: &SceneDoc, schemas: &SchemaRegistry) -> Result<NodeTree> {
+pub fn to_node_tree_with_schemas(doc: &SceneDoc, schemas: &NodeSchemaRegistry) -> Result<NodeTree> {
     let mut tree = NodeTree::new();
     for desc in descs_from_doc_with_schemas(doc, schemas) {
         let id_str = desc.id.to_string();
@@ -337,7 +339,7 @@ pub fn instantiate(
     prefix: &str,
     overrides: &BTreeMap<String, toml::Value>,
 ) -> Result<(Vec<NodeDesc>, String)> {
-    instantiate_with_schemas(scene_path, prefix, overrides, &SchemaRegistry::new())
+    instantiate_with_schemas(scene_path, prefix, overrides, &NodeSchemaRegistry::new())
 }
 
 /// Load the referenced scene using `schemas`, fill defaults, remap ids with `prefix`,
@@ -347,7 +349,7 @@ pub fn instantiate_with_schemas(
     scene_path: &Path,
     prefix: &str,
     overrides: &BTreeMap<String, toml::Value>,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
 ) -> Result<(Vec<NodeDesc>, String)> {
     let doc = load_scene_cached(scene_path)?;
     let mut descs = descs_from_doc_with_schemas(&doc, schemas);
@@ -396,7 +398,7 @@ pub fn build_tree(
     scene_dir: &Path,
     project_dir: Option<&Path>,
 ) -> Result<NodeTree> {
-    build_tree_with_schemas(doc, scene_dir, project_dir, &SchemaRegistry::new())
+    build_tree_with_schemas(doc, scene_dir, project_dir, &NodeSchemaRegistry::new())
 }
 
 /// Build the full runtime tree using `schemas`: host nodes plus every
@@ -405,7 +407,7 @@ pub fn build_tree_with_schemas(
     doc: &SceneDoc,
     scene_dir: &Path,
     project_dir: Option<&Path>,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
 ) -> Result<NodeTree> {
     let mut tree = to_node_tree_with_schemas(doc, schemas)?;
     let host_ids: std::collections::HashSet<&str> =
@@ -564,18 +566,18 @@ position = [0.0, 0.0]
     #[test]
     fn to_node_tree_with_schemas_fills_plugin_defaults_and_coerces_numbers() {
         use std::borrow::Cow;
-        let mut schemas = SchemaRegistry::new();
+        let mut schemas = NodeSchemaRegistry::new();
         schemas
-            .register(pite_core::NodeSchema {
+            .register(pite_core::RuntimeNodeTypeSchema {
                 type_name: Cow::Borrowed("DialogueBox"),
                 description: Cow::Borrowed("Plugin dialogue node"),
                 inherits: Some(Cow::Borrowed("Control")),
-                props: vec![pite_core::PropDef {
+                props: vec![pite_core::RuntimePropSchema {
                     key: Cow::Borrowed("typing_speed"),
                     label: Cow::Borrowed("Typing Speed"),
                     doc: Cow::Borrowed("Chars per sec"),
                     default_value: PropValue::Num(30.0),
-                    hint: pite_core::PropHintSpec::Num {
+                    hint: pite_core::RuntimePropHint::Num {
                         speed: 1.0,
                         min: 1.0,
                         max: 200.0,

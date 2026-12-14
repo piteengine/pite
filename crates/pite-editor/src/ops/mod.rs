@@ -8,16 +8,16 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use pite_core::{NodeDesc, NodeId, NodeTree, PropValue, Props, SchemaRegistry};
+use pite_core::{NodeDesc, NodeId, NodeSchemaRegistry, NodeTree, PropValue, Props};
 use pite_scene::{prop_to_toml, SceneDoc, SceneInstance, SceneNode, SceneScript, FORMAT_VERSION};
 
 /// Instantiable node types, excluding abstract base classes.
 pub fn registered_types() -> Vec<String> {
-    registered_types_in(&SchemaRegistry::new())
+    registered_types_in(&NodeSchemaRegistry::new())
 }
 
 /// Instantiable node types in `schemas`, excluding abstract base classes.
-pub fn registered_types_in(schemas: &SchemaRegistry) -> Vec<String> {
+pub fn registered_types_in(schemas: &NodeSchemaRegistry) -> Vec<String> {
     schemas
         .iter()
         .filter(|s| !s.abstract_class)
@@ -49,7 +49,7 @@ pub fn add_node(
     type_name: &str,
     name: &str,
 ) -> Result<NodeId> {
-    add_node_with_schemas(tree, parent, type_name, name, &SchemaRegistry::new())
+    add_node_with_schemas(tree, parent, type_name, name, &NodeSchemaRegistry::new())
 }
 
 pub fn add_node_with_schemas(
@@ -57,7 +57,7 @@ pub fn add_node_with_schemas(
     parent: Option<NodeId>,
     type_name: &str,
     name: &str,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
 ) -> Result<NodeId> {
     if schemas.get(type_name).is_some_and(|s| s.abstract_class) {
         anyhow::bail!("cannot instantiate abstract node type `{type_name}`");
@@ -383,7 +383,7 @@ pub fn build_doc(
     source: Option<&SceneDoc>,
     refs: Option<InstanceRefs<'_>>,
 ) -> Result<SceneDoc> {
-    build_doc_with_schemas(tree, source, refs, &SchemaRegistry::new())
+    build_doc_with_schemas(tree, source, refs, &NodeSchemaRegistry::new())
 }
 
 /// Schema-registry-backed variant of [`build_doc`].
@@ -391,7 +391,7 @@ pub fn build_doc_with_schemas(
     tree: &NodeTree,
     source: Option<&SceneDoc>,
     refs: Option<InstanceRefs<'_>>,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
 ) -> Result<SceneDoc> {
     if let Some(source) = source {
         if !source.instance.is_empty() && refs.is_none() {
@@ -465,7 +465,7 @@ fn prop_to_toml_preserving(value: &PropValue, original: Option<&toml::Value>) ->
 /// scene files minimal. Unknown (non-schema) props always save, preserving
 /// their original TOML shape when untouched.
 fn props_to_toml_filtered(
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
     type_name: &str,
     props: &Props,
     source_props: Option<&BTreeMap<String, toml::Value>>,
@@ -509,7 +509,7 @@ fn plan_instance(
     tree: &NodeTree,
     doc_root: &str,
     refs: InstanceRefs<'_>,
-    schemas: &SchemaRegistry,
+    schemas: &NodeSchemaRegistry,
 ) -> Result<InstancePlan> {
     let path = resolve_instance_path(&inst.scene, refs)?;
     let ref_doc = pite_scene::load_scene(&path)?;

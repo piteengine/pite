@@ -228,9 +228,9 @@ fn untrusted_workspace_opens_in_safe_mode_and_gates_play() {
 fn dynamic_schema_appears_in_node_hierarchy_and_inherits_icons() {
     use std::borrow::Cow;
 
-    let mut schemas = pite_core::SchemaRegistry::new();
+    let mut schemas = pite_core::NodeSchemaRegistry::new();
     schemas
-        .register(pite_core::NodeSchema {
+        .register(pite_core::RuntimeNodeTypeSchema {
             type_name: Cow::Borrowed("DialogueBox"),
             description: Cow::Borrowed("Dialogue UI node"),
             inherits: Some(Cow::Borrowed("Control")),
@@ -282,9 +282,9 @@ fn dynamic_schema_appears_in_node_hierarchy_and_inherits_icons() {
 fn abstract_branches_with_no_concrete_descendants_are_pruned_and_cannot_be_added() {
     use std::borrow::Cow;
 
-    let mut schemas = pite_core::SchemaRegistry::new();
+    let mut schemas = pite_core::NodeSchemaRegistry::new();
     schemas
-        .register(pite_core::NodeSchema {
+        .register(pite_core::RuntimeNodeTypeSchema {
             type_name: Cow::Borrowed("EmptyAbstractBase"),
             description: Cow::Borrowed("Abstract base with no concrete children"),
             inherits: Some(Cow::Borrowed("Node2D")),

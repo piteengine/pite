@@ -2,7 +2,7 @@
 //! Categorizes built-in and plugin node types for the Add Node dialog.
 use std::collections::{HashMap, HashSet};
 
-use pite_core::{NodeId, NodeSchema, SchemaRegistry};
+use pite_core::{NodeId, NodeSchemaRegistry, RuntimeNodeTypeSchema};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DropZone {
@@ -46,12 +46,12 @@ pub struct NodeTypeInfo {
     pub children: Vec<NodeTypeInfo>,
 }
 
-/// Add-node tree derived from a [`SchemaRegistry`]: includes both concrete
+/// Add-node tree derived from a [`NodeSchemaRegistry`]: includes both concrete
 /// and abstract node types along their `inherits` chain, pruning abstract
 /// branches that have no concrete descendants.
-pub fn build_node_hierarchy_from(schemas: &SchemaRegistry) -> Vec<NodeTypeInfo> {
-    let mut by_parent: HashMap<&str, Vec<&NodeSchema>> = HashMap::new();
-    let mut roots: Vec<&NodeSchema> = Vec::new();
+pub fn build_node_hierarchy_from(schemas: &NodeSchemaRegistry) -> Vec<NodeTypeInfo> {
+    let mut by_parent: HashMap<&str, Vec<&RuntimeNodeTypeSchema>> = HashMap::new();
+    let mut roots: Vec<&RuntimeNodeTypeSchema> = Vec::new();
     for schema in schemas.iter() {
         match schema
             .inherits
@@ -69,8 +69,8 @@ pub fn build_node_hierarchy_from(schemas: &SchemaRegistry) -> Vec<NodeTypeInfo> 
 }
 
 fn build_branch(
-    schema: &NodeSchema,
-    by_parent: &HashMap<&str, Vec<&NodeSchema>>,
+    schema: &RuntimeNodeTypeSchema,
+    by_parent: &HashMap<&str, Vec<&RuntimeNodeTypeSchema>>,
 ) -> Option<NodeTypeInfo> {
     let children: Vec<NodeTypeInfo> = by_parent
         .get(schema.type_name.as_ref())

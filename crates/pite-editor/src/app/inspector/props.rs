@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 
 use eframe::egui;
 use egui_phosphor::regular;
-use pite_core::{PropHintSpec, PropValue};
+use pite_core::{PropValue, RuntimePropHint};
 
 use super::super::assets;
 use super::super::EditorApp;
@@ -31,11 +31,11 @@ impl EditorApp {
         &self,
         ui: &mut egui::Ui,
         current: &PropValue,
-        hint: &PropHintSpec,
+        hint: &RuntimePropHint,
         available_w: f32,
     ) -> Option<PropValue> {
         match hint {
-            PropHintSpec::Vec2 { speed } => {
+            RuntimePropHint::Vec2 { speed } => {
                 let (x, y) = match current {
                     PropValue::Vec2(vx, vy) => (*vx, *vy),
                     _ => (0.0, 0.0),
@@ -47,7 +47,7 @@ impl EditorApp {
                     None
                 }
             }
-            PropHintSpec::AngleDeg => {
+            RuntimePropHint::AngleDeg => {
                 let rad = match current {
                     PropValue::Num(f) => *f,
                     PropValue::Int(i) => *i as f64,
@@ -64,7 +64,7 @@ impl EditorApp {
                     None
                 }
             }
-            PropHintSpec::Num { speed, min, max } => {
+            RuntimePropHint::Num { speed, min, max } => {
                 let mut f = match current {
                     PropValue::Num(v) => *v,
                     PropValue::Int(i) => *i as f64,
@@ -82,7 +82,7 @@ impl EditorApp {
                     None
                 }
             }
-            PropHintSpec::Int { speed, min, max } => {
+            RuntimePropHint::Int { speed, min, max } => {
                 let mut i = match current {
                     PropValue::Int(v) => *v,
                     PropValue::Num(f) => *f as i64,
@@ -100,10 +100,10 @@ impl EditorApp {
                     None
                 }
             }
-            PropHintSpec::Bool => {
+            RuntimePropHint::Bool => {
                 render_bool_toggle(ui, current.as_bool().unwrap_or(false), available_w)
             }
-            PropHintSpec::Text => {
+            RuntimePropHint::Text => {
                 let mut s = match current {
                     PropValue::Str(v) => v.clone(),
                     _ => String::new(),
@@ -120,7 +120,7 @@ impl EditorApp {
                     None
                 }
             }
-            PropHintSpec::Enum(options) => {
+            RuntimePropHint::Enum(options) => {
                 let current_str = match current {
                     PropValue::Str(v) => v.as_str(),
                     _ => options.first().map(|s| s.as_ref()).unwrap_or(""),
@@ -155,14 +155,14 @@ impl EditorApp {
                     None
                 }
             }
-            PropHintSpec::Color => {
+            RuntimePropHint::Color => {
                 let rgba = current
                     .as_color()
                     .unwrap_or(pite_core::Color::WHITE)
                     .to_array();
                 render_color_swatch_editor(ui, rgba, "color_picker_popup", available_w)
             }
-            PropHintSpec::Asset { filter } => {
+            RuntimePropHint::Asset { filter } => {
                 let filter_strs: Vec<&str> = filter.iter().map(|s| s.as_ref()).collect();
                 let mut current_str = match current {
                     PropValue::Str(v) => v.clone(),

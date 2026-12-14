@@ -8,7 +8,7 @@ use thiserror::Error;
 use crate::props::PropValue;
 
 /// Errors returned when validating custom property definitions or values against `[props]`
-/// or registering node schemas in a [`crate::SchemaRegistry`].
+/// or registering node schemas in a [`crate::NodeSchemaRegistry`].
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum SchemaError {
     #[error("unknown custom prop type {got:?} (want one of: {valid})")]
@@ -48,7 +48,7 @@ pub enum SchemaError {
 
 /// Static representation of a property's default value defined in a node schema.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum DefaultPropVal {
+pub enum DefaultPropValue {
     Num(f64),
     Int(i64),
     Bool(bool),
@@ -57,8 +57,7 @@ pub enum DefaultPropVal {
     Color([u8; 4]),
 }
 
-impl DefaultPropVal {
-    /// Converts this schema default into a runtime [`PropValue`].
+impl DefaultPropValue {
     pub fn to_prop_value(&self) -> PropValue {
         match self {
             Self::Num(f) => PropValue::Num(*f),
@@ -102,41 +101,37 @@ pub enum PropHint {
     Asset { filter: &'static [&'static str] },
 }
 
-/// Schema metadata defining an individual node property.
 #[derive(Clone, Copy, Debug)]
 pub struct PropSchema {
     pub key: &'static str,
     pub label: &'static str,
-    /// One-line description surfaced as a hover tooltip in the inspector
-    /// and as the Description column in the generated node reference
-    /// (`docs/reference/nodes/*.md`). Required (no default) so a prop
-    /// without docs fails to compile.
+    /// Surfaced in inspector tooltips and generated node docs.
     pub doc: &'static str,
-    pub default_value: DefaultPropVal,
+    pub default_value: DefaultPropValue,
     pub hint: PropHint,
-    pub read_only: bool, // To Python
+    pub read_only: bool,
 }
 
-/// Schema metadata defining a node type and its inheritance relationships.
+#[derive(Clone, Copy, Debug)]
+pub struct SignalTypeSchema {
+    pub name: &'static str,
+    pub payload: &'static [&'static str],
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct NodeTypeSchema {
     pub type_name: &'static str,
-    /// One-line description surfaced in the editor's add-node dialog,
-    /// tree-row hover tooltip, and generated node reference. Required.
+    /// Surfaced in the add-node dialog, tree tooltips, and generated node docs.
     pub description: &'static str,
     pub inherits: Option<&'static str>,
     pub props: &'static [PropSchema],
-    /// Abstract types exist in the schema chain so subclasses inherit their
-    /// props, but they are hidden from the editor's add-node menu and are
-    /// not intended to be instantiated directly.
+    pub signals: &'static [SignalTypeSchema],
+    /// Hidden from add-node menus and rejected at instantiation.
     pub abstract_class: bool,
 }
 
-/// All node schemas, keyed by name. Order is arbitrary; `find` matches by
-/// `type_name`, so lookups are O(n) over 16 entries — fine.
 pub use crate::nodes::ALL_NODES as NODE_SCHEMAS;
 
-/// Retrieves the schema definition for a given node type by name.
 pub fn node_type_schema(type_name: &str) -> Option<&'static NodeTypeSchema> {
     NODE_SCHEMAS
         .iter()
@@ -144,7 +139,7 @@ pub fn node_type_schema(type_name: &str) -> Option<&'static NodeTypeSchema> {
         .find(|s| s.type_name == type_name)
 }
 
-/// Computes the inheritance chain for a node type from leaf to root (e.g. `["Sprite2D", "Node2D", "Node"]`).
+/// Walks from leaf to root; unknown types fall through to `"Node"`.
 pub fn inheritance_chain(type_name: &str) -> Vec<&str> {
     let mut chain = Vec::new();
     let mut current = Some(type_name);
@@ -164,16 +159,11 @@ pub fn inheritance_chain(type_name: &str) -> Vec<&str> {
     chain
 }
 
-/// Returns the direct properties declared specifically on `type_name`.
 pub fn type_props(type_name: &str) -> &'static [PropSchema] {
     node_type_schema(type_name).map(|s| s.props).unwrap_or(&[])
 }
 
-/// All props for `type_name`, walking the inheritance chain from leaf to
-/// root and deduplicating by key (leaf declarations shadow ancestors).
-/// The leaf's version of an overridden prop (its default, hint, `read_only`)
-/// wins, so `Button.color` sees `[51, 65, 85, 255]`, not `Control.color`'s
-/// white. Unknown types fall through to `Node` (which declares no props).
+/// Leaf declarations shadow ancestors; unknown types fall through to `"Node"`.
 pub fn all_props(type_name: &str) -> Vec<&'static PropSchema> {
     let mut seen: HashSet<&'static str> = HashSet::new();
     let mut out = Vec::new();
@@ -195,8 +185,7 @@ pub fn all_props(type_name: &str) -> Vec<&'static PropSchema> {
     out
 }
 
-/// True when `type_str` names a type a `[props]` entry may declare.
-/// Accepts aliases so hand-written manifests stay forgiving.
+/// Accepts type aliases (`str`, `num`, `float`, `integer`, `boolean`) for `[props]`.
 pub fn is_valid_custom_prop_type(type_str: &str) -> bool {
     matches!(
         type_str,
@@ -214,9 +203,6 @@ pub fn is_valid_custom_prop_type(type_str: &str) -> bool {
     )
 }
 
-/// Check a `PropValue` against a `[props]` declared type name. Errors name
-/// the expected and actual types so `pite check` and Python `set_custom_property`
-/// surface the same message.
 pub fn validate_custom_prop_type(
     type_str: &str,
     value: &PropValue,
@@ -394,7 +380,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             color.default_value,
-            super::DefaultPropVal::Color([51, 65, 85, 255])
+            super::DefaultPropValue::Color([51, 65, 85, 255])
         );
 
         // CharacterBody2D → PhysicsBody2D → CollisionObject2D → Node2D → Node

@@ -5,19 +5,12 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{NodeId, NodeTree, PropValue};
 
-/// A 2D floating-point vector with `x` and `y` components.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec2 {
     pub x: f64,
     pub y: f64,
 }
 
-/// Calculates the global world-space position of a node within a [`NodeTree`].
-///
-/// Computes global position by accumulating local `position` vectors along the ancestor
-/// chain from the target node up to the root. Nodes lacking a `position` property are
-/// treated as having an offset of `(0.0, 0.0)`. Moving a parent node automatically carries
-/// all of its descendants.
 pub fn global_position(tree: &NodeTree, id: &NodeId) -> (f64, f64) {
     let mut x = 0.0;
     let mut y = 0.0;
@@ -32,8 +25,6 @@ pub fn global_position(tree: &NodeTree, id: &NodeId) -> (f64, f64) {
     (x, y)
 }
 
-/// Computes global world-space positions for every node in `tree` in $O(N)$
-/// amortized time via memoized ancestor lookup.
 pub fn global_positions(tree: &NodeTree) -> HashMap<NodeId, (f64, f64)> {
     fn resolve(
         tree: &NodeTree,

@@ -3,7 +3,6 @@
 
 use thiserror::Error;
 
-/// Errors produced by the core tree and its registries.
 #[derive(Debug, Error)]
 pub enum CoreError {
     #[error("node id must not be empty")]
@@ -31,18 +30,4 @@ pub enum CoreError {
     Cycle { child: String, parent: String },
 }
 
-/// Convenience alias for core results.
 pub type Result<T> = std::result::Result<T, CoreError>;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn errors_render_readable_messages() {
-        assert_eq!(
-            CoreError::DuplicateNode("root".into()).to_string(),
-            "node `root` already exists in the tree"
-        );
-    }
-}

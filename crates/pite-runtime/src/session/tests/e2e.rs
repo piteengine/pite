@@ -279,25 +279,25 @@ fn custom_schema_inherits_signals_and_render_role() {
     let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     use std::borrow::Cow;
 
-    let mut schemas = pite_core::SchemaRegistry::new();
+    let mut schemas = pite_core::NodeSchemaRegistry::new();
     schemas
-        .register(pite_core::NodeSchema {
+        .register(pite_core::RuntimeNodeTypeSchema {
             type_name: Cow::Borrowed("GlowingSprite"),
             description: Cow::Borrowed("Plugin sprite"),
             inherits: Some(Cow::Borrowed("Sprite2D")),
-            props: vec![pite_core::PropDef {
+            props: vec![pite_core::RuntimePropSchema {
                 key: Cow::Borrowed("glow"),
                 label: Cow::Borrowed("Glow"),
                 doc: Cow::Borrowed("Glow intensity"),
                 default_value: PropValue::Num(1.5),
-                hint: pite_core::PropHintSpec::Num {
+                hint: pite_core::RuntimePropHint::Num {
                     speed: 0.1,
                     min: 0.0,
                     max: 10.0,
                 },
                 read_only: false,
             }],
-            signals: vec![pite_core::SignalSchema {
+            signals: vec![pite_core::RuntimeSignalSchema {
                 name: Cow::Borrowed("pulsed"),
                 payload: Vec::new(),
             }],
@@ -329,7 +329,7 @@ fn custom_schema_inherits_signals_and_render_role() {
     session.set_schemas(Arc::new(schemas));
     session.rebuild().unwrap();
 
-    // Schema default populated and signal declared from SchemaRegistry.
+    // Schema default populated and signal declared from NodeSchemaRegistry.
     let glow_val = session.host.with_tree(|t| {
         t.get(&NodeId::from("glow".to_string()))
             .and_then(|n| n.props.get("glow").cloned())

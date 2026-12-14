@@ -204,20 +204,22 @@ pub fn resolve_caller_py(
 }
 
 pub(crate) fn prop_val_from_py(
-    hint: &pite_core::PropHintSpec,
+    hint: &pite_core::RuntimePropHint,
     val: &Bound<'_, PyAny>,
 ) -> PyResult<pite_core::PropValue> {
     match hint {
-        pite_core::PropHintSpec::Color => {
+        pite_core::RuntimePropHint::Color => {
             let c = crate::python::extract_color_from_py(val)?;
             Ok(pite_core::PropValue::Color(c.r, c.g, c.b, c.a))
         }
-        pite_core::PropHintSpec::Num { .. } | pite_core::PropHintSpec::AngleDeg => {
+        pite_core::RuntimePropHint::Num { .. } | pite_core::RuntimePropHint::AngleDeg => {
             Ok(pite_core::PropValue::Num(val.extract::<f64>()?))
         }
-        pite_core::PropHintSpec::Int { .. } => Ok(pite_core::PropValue::Int(val.extract::<i64>()?)),
-        pite_core::PropHintSpec::Bool => Ok(pite_core::PropValue::Bool(val.extract::<bool>()?)),
-        pite_core::PropHintSpec::Vec2 { .. } => {
+        pite_core::RuntimePropHint::Int { .. } => {
+            Ok(pite_core::PropValue::Int(val.extract::<i64>()?))
+        }
+        pite_core::RuntimePropHint::Bool => Ok(pite_core::PropValue::Bool(val.extract::<bool>()?)),
+        pite_core::RuntimePropHint::Vec2 { .. } => {
             let (x, y) = crate::python::extract_vec2_from_py(val)?;
             Ok(pite_core::PropValue::Vec2(x, y))
         }

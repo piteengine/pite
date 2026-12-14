@@ -7,11 +7,12 @@ use std::collections::{HashMap, HashSet};
 use crate::node::Node;
 use crate::props::PropValue;
 use crate::registry::NodeTypeRegistry;
-use crate::schema::{NodeTypeSchema, PropHint, PropSchema, SchemaError, NODE_SCHEMAS};
+use crate::schema::{
+    NodeTypeSchema, PropHint, PropSchema, SchemaError, SignalTypeSchema, NODE_SCHEMAS,
+};
 
-/// Runtime UI presentation and editing hint for inspector property widgets.
 #[derive(Clone, PartialEq, Debug)]
-pub enum PropHintSpec {
+pub enum RuntimePropHint {
     Vec2 { speed: f64 },
     AngleDeg,
     Num { speed: f64, min: f64, max: f64 },
@@ -23,7 +24,11 @@ pub enum PropHintSpec {
     Asset { filter: Vec<Cow<'static, str>> },
 }
 
-impl From<PropHint> for PropHintSpec {
+fn borrowed_cows(items: &'static [&'static str]) -> Vec<Cow<'static, str>> {
+    items.iter().copied().map(Cow::Borrowed).collect()
+}
+
+impl From<PropHint> for RuntimePropHint {
     fn from(hint: PropHint) -> Self {
         match hint {
             PropHint::Vec2 { speed } => Self::Vec2 { speed },
@@ -32,159 +37,96 @@ impl From<PropHint> for PropHintSpec {
             PropHint::Int { speed, min, max } => Self::Int { speed, min, max },
             PropHint::Bool => Self::Bool,
             PropHint::Text => Self::Text,
-            PropHint::Enum(options) => {
-                Self::Enum(options.iter().copied().map(Cow::Borrowed).collect())
-            }
+            PropHint::Enum(options) => Self::Enum(borrowed_cows(options)),
             PropHint::Color => Self::Color,
             PropHint::Asset { filter } => Self::Asset {
-                filter: filter.iter().copied().map(Cow::Borrowed).collect(),
+                filter: borrowed_cows(filter),
             },
         }
     }
 }
 
-/// Runtime metadata describing a property on a node type.
 #[derive(Clone, Debug)]
-pub struct PropDef {
+pub struct RuntimePropSchema {
     pub key: Cow<'static, str>,
     pub label: Cow<'static, str>,
     pub doc: Cow<'static, str>,
     pub default_value: PropValue,
-    pub hint: PropHintSpec,
+    pub hint: RuntimePropHint,
     pub read_only: bool,
 }
 
-impl PropDef {
-    /// Checks whether `val` matches this property's schema default.
-    pub fn matches_default(&self, val: &PropValue) -> bool {
-        match (&self.default_value, val) {
-            (PropValue::Num(a), PropValue::Num(b)) => (a - b).abs() < f64::EPSILON,
-            (PropValue::Int(a), PropValue::Int(b)) => a == b,
-            (PropValue::Bool(a), PropValue::Bool(b)) => a == b,
-            (PropValue::Vec2(x1, y1), PropValue::Vec2(x2, y2)) => {
-                (x1 - x2).abs() < f64::EPSILON && (y1 - y2).abs() < f64::EPSILON
-            }
-            (PropValue::Str(a), PropValue::Str(b)) => a == b,
-            (PropValue::Color(r1, g1, b1, a1), PropValue::Color(r2, g2, b2, a2)) => {
-                r1 == r2 && g1 == g2 && b1 == b2 && a1 == a2
-            }
-            _ => false,
-        }
+impl RuntimePropSchema {
+    pub fn matches_default(&self, value: &PropValue) -> bool {
+        self.default_value.approx_eq(value)
     }
 }
 
-impl From<&'static PropSchema> for PropDef {
+impl From<&'static PropSchema> for RuntimePropSchema {
     fn from(prop: &'static PropSchema) -> Self {
         Self {
             key: Cow::Borrowed(prop.key),
             label: Cow::Borrowed(prop.label),
             doc: Cow::Borrowed(prop.doc),
             default_value: prop.default_value.to_prop_value(),
-            hint: PropHintSpec::from(prop.hint),
+            hint: RuntimePropHint::from(prop.hint),
             read_only: prop.read_only,
         }
     }
 }
 
-/// Schema metadata for an engine- or plugin-declared signal on a node type.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct SignalSchema {
+pub struct RuntimeSignalSchema {
     pub name: Cow<'static, str>,
     pub payload: Vec<Cow<'static, str>>,
 }
 
-/// Runtime schema definition for a built-in or plugin-registered node type.
+impl From<&'static SignalTypeSchema> for RuntimeSignalSchema {
+    fn from(sig: &'static SignalTypeSchema) -> Self {
+        Self {
+            name: Cow::Borrowed(sig.name),
+            payload: borrowed_cows(sig.payload),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
-pub struct NodeSchema {
+pub struct RuntimeNodeTypeSchema {
     pub type_name: Cow<'static, str>,
     pub description: Cow<'static, str>,
     pub inherits: Option<Cow<'static, str>>,
-    pub props: Vec<PropDef>,
-    pub signals: Vec<SignalSchema>,
+    pub props: Vec<RuntimePropSchema>,
+    pub signals: Vec<RuntimeSignalSchema>,
     pub abstract_class: bool,
-    /// Owning plugin ID, or `None` for built-in engine node types.
+    /// `None` for built-in node types.
     pub plugin_id: Option<String>,
 }
 
-impl From<&'static NodeTypeSchema> for NodeSchema {
+impl From<&'static NodeTypeSchema> for RuntimeNodeTypeSchema {
     fn from(schema: &'static NodeTypeSchema) -> Self {
         Self {
             type_name: Cow::Borrowed(schema.type_name),
             description: Cow::Borrowed(schema.description),
             inherits: schema.inherits.map(Cow::Borrowed),
-            props: schema.props.iter().map(PropDef::from).collect(),
-            signals: builtin_signals_for(schema.type_name),
+            props: schema.props.iter().map(RuntimePropSchema::from).collect(),
+            signals: schema
+                .signals
+                .iter()
+                .map(RuntimeSignalSchema::from)
+                .collect(),
             abstract_class: schema.abstract_class,
             plugin_id: None,
         }
     }
 }
 
-fn builtin_signals_for(type_name: &str) -> Vec<SignalSchema> {
-    match type_name {
-        "Button" => vec![SignalSchema {
-            name: Cow::Borrowed("pressed"),
-            payload: Vec::new(),
-        }],
-        "Timer" => vec![SignalSchema {
-            name: Cow::Borrowed("timeout"),
-            payload: Vec::new(),
-        }],
-        "AnimatedSprite2D" => vec![
-            SignalSchema {
-                name: Cow::Borrowed("animation_finished"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-            SignalSchema {
-                name: Cow::Borrowed("animation_looped"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-        ],
-        "AnimationPlayer" => vec![
-            SignalSchema {
-                name: Cow::Borrowed("animation_started"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-            SignalSchema {
-                name: Cow::Borrowed("animation_finished"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-            SignalSchema {
-                name: Cow::Borrowed("animation_changed"),
-                payload: vec![Cow::Borrowed("str"), Cow::Borrowed("str")],
-            },
-        ],
-        "Area2D" => vec![
-            SignalSchema {
-                name: Cow::Borrowed("body_entered"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-            SignalSchema {
-                name: Cow::Borrowed("body_exited"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-            SignalSchema {
-                name: Cow::Borrowed("area_entered"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-            SignalSchema {
-                name: Cow::Borrowed("area_exited"),
-                payload: vec![Cow::Borrowed("str")],
-            },
-        ],
-        _ => Vec::new(),
-    }
-}
-
-/// Runtime registry of all known node schemas (built-in engine types plus plugin nodes).
 #[derive(Clone, Debug)]
-pub struct SchemaRegistry {
-    schemas: Vec<NodeSchema>,
+pub struct NodeSchemaRegistry {
+    schemas: Vec<RuntimeNodeTypeSchema>,
     by_name: HashMap<String, usize>,
 }
 
-impl SchemaRegistry {
-    /// Initializes a registry pre-populated with all built-in engine node schemas.
+impl NodeSchemaRegistry {
     pub fn new() -> Self {
         let mut reg = Self {
             schemas: Vec::with_capacity(NODE_SCHEMAS.len()),
@@ -193,40 +135,59 @@ impl SchemaRegistry {
         for &schema in NODE_SCHEMAS {
             let idx = reg.schemas.len();
             reg.by_name.insert(schema.type_name.to_string(), idx);
-            reg.schemas.push(NodeSchema::from(schema));
+            reg.schemas.push(RuntimeNodeTypeSchema::from(schema));
         }
         reg
     }
 
-    /// Registers a new node schema (for example from a plugin manifest).
-    ///
-    /// # Errors
-    /// Returns [`SchemaError`] if `type_name` is empty or already registered,
-    /// `inherits` is missing/unknown/cyclic, or duplicate property/signal names exist.
-    pub fn register(&mut self, schema: NodeSchema) -> std::result::Result<(), SchemaError> {
+    pub fn register(
+        &mut self,
+        schema: RuntimeNodeTypeSchema,
+    ) -> std::result::Result<(), SchemaError> {
         let type_name = schema.type_name.as_ref();
-        if type_name.is_empty() {
-            return Err(SchemaError::EmptyNodeType);
-        }
-        if let Some(&existing_idx) = self.by_name.get(type_name) {
-            let existing = &self.schemas[existing_idx];
-            let existing_owner = existing
-                .plugin_id
-                .as_deref()
-                .map(|id| format!("plugin `{id}`"))
-                .unwrap_or_else(|| "built-in engine".to_string());
-            let new_owner = schema
-                .plugin_id
-                .as_deref()
-                .map(|id| format!("plugin `{id}`"))
-                .unwrap_or_else(|| "built-in engine".to_string());
-            return Err(SchemaError::DuplicateNodeType {
+        ensure_non_empty_type(type_name)?;
+        self.ensure_unique_type(&schema)?;
+        self.ensure_valid_base(type_name, schema.inherits.as_deref())?;
+        if let Some(key) = first_duplicate(schema.props.iter().map(|p| p.key.as_ref())) {
+            return Err(SchemaError::DuplicateProp {
                 type_name: type_name.to_string(),
-                existing_owner,
-                new_owner,
+                key: key.to_string(),
             });
         }
-        let Some(parent) = schema.inherits.as_deref() else {
+        if let Some(name) = first_duplicate(schema.signals.iter().map(|s| s.name.as_ref())) {
+            return Err(SchemaError::DuplicateSignal {
+                type_name: type_name.to_string(),
+                name: name.to_string(),
+            });
+        }
+
+        let idx = self.schemas.len();
+        self.by_name.insert(type_name.to_string(), idx);
+        self.schemas.push(schema);
+        Ok(())
+    }
+
+    fn ensure_unique_type(
+        &self,
+        schema: &RuntimeNodeTypeSchema,
+    ) -> std::result::Result<(), SchemaError> {
+        let type_name = schema.type_name.as_ref();
+        if let Some(existing) = self.get(type_name) {
+            return Err(SchemaError::DuplicateNodeType {
+                type_name: type_name.to_string(),
+                existing_owner: format_owner(existing.plugin_id.as_deref()),
+                new_owner: format_owner(schema.plugin_id.as_deref()),
+            });
+        }
+        Ok(())
+    }
+
+    fn ensure_valid_base(
+        &self,
+        type_name: &str,
+        inherits: Option<&str>,
+    ) -> std::result::Result<(), SchemaError> {
+        let Some(parent) = inherits else {
             return Err(SchemaError::MissingBaseType {
                 type_name: type_name.to_string(),
             });
@@ -242,122 +203,81 @@ impl SchemaRegistry {
                 inherits: parent.to_string(),
             });
         }
-        let mut seen_props = HashSet::new();
-        for prop in &schema.props {
-            if !seen_props.insert(prop.key.as_ref()) {
-                return Err(SchemaError::DuplicateProp {
-                    type_name: type_name.to_string(),
-                    key: prop.key.to_string(),
-                });
-            }
-        }
-        let mut seen_signals = HashSet::new();
-        for sig in &schema.signals {
-            if !seen_signals.insert(sig.name.as_ref()) {
-                return Err(SchemaError::DuplicateSignal {
-                    type_name: type_name.to_string(),
-                    name: sig.name.to_string(),
-                });
-            }
-        }
-
-        let idx = self.schemas.len();
-        self.by_name.insert(type_name.to_string(), idx);
-        self.schemas.push(schema);
         Ok(())
     }
 
-    /// Looks up a node schema by `type_name`.
-    pub fn get(&self, type_name: &str) -> Option<&NodeSchema> {
+    pub fn get(&self, type_name: &str) -> Option<&RuntimeNodeTypeSchema> {
         self.by_name
             .get(type_name)
             .and_then(|&idx| self.schemas.get(idx))
     }
 
-    /// Returns `true` if `type_name` is registered.
     pub fn contains(&self, type_name: &str) -> bool {
         self.by_name.contains_key(type_name)
     }
 
-    /// Iterates over all registered node schemas in registration order.
-    pub fn iter(&self) -> impl Iterator<Item = &NodeSchema> {
+    pub fn iter(&self) -> impl Iterator<Item = &RuntimeNodeTypeSchema> {
         self.schemas.iter()
     }
 
-    /// Walks the inheritance chain of `type_name` from leaf to root, returning the first match.
+    /// Any inheritance tree starts from `"Node"`.
+    pub fn parent(&self, type_name: &str) -> Option<&str> {
+        match self.get(type_name) {
+            Some(schema) => schema.inherits.as_deref(),
+            None if type_name != "Node" => Some("Node"),
+            None => None,
+        }
+    }
+
     fn find_in_chain<'a, T>(
         &'a self,
         type_name: &'a str,
         mut visit: impl FnMut(&'a str) -> Option<T>,
     ) -> Option<T> {
         let mut current = Some(type_name);
-        // Bounding by `schemas.len() + 1` prevents infinite loops without allocating a visited set.
-        for _ in 0..=self.schemas.len() {
-            let curr = current?;
+        while let Some(curr) = current {
             if let Some(found) = visit(curr) {
                 return Some(found);
             }
-            current = match self.get(curr) {
-                Some(schema) => schema.inherits.as_deref(),
-                None if curr != "Node" => Some("Node"),
-                None => None,
-            };
+            current = self.parent(curr);
         }
         None
     }
 
-    /// Returns `true` if `type_name` is `base` or inherits from `base`.
     pub fn is_subtype_of(&self, type_name: &str, base: &str) -> bool {
         self.find_in_chain(type_name, |curr| (curr == base).then_some(()))
             .is_some()
     }
 
-    /// Looks up the schema definition of property `key` on `type_name`, walking inherited types.
-    pub fn find_prop(&self, type_name: &str, key: &str) -> Option<&PropDef> {
+    pub fn find_prop(&self, type_name: &str, key: &str) -> Option<&RuntimePropSchema> {
         self.find_in_chain(type_name, |curr| {
-            self.type_props(curr).iter().find(|p| p.key == key)
+            self.direct_props(curr).iter().find(|p| p.key == key)
         })
     }
 
-    /// Computes the inheritance chain for `type_name` from leaf to root.
-    ///
-    /// Unknown types fall through to `Node` (matching [`crate::inheritance_chain`]).
+    /// Walks from leaf to root; unknown types fall through to `"Node"`.
     pub fn inheritance_chain<'a>(&'a self, type_name: &'a str) -> Vec<&'a str> {
         let mut chain = Vec::new();
-        let mut seen = HashSet::new();
         let mut current = Some(type_name);
         while let Some(curr) = current {
-            if !seen.insert(curr) {
-                break;
-            }
             chain.push(curr);
-            current = match self.get(curr) {
-                Some(schema) => schema.inherits.as_deref(),
-                None => {
-                    if curr != "Node" {
-                        Some("Node")
-                    } else {
-                        None
-                    }
-                }
-            };
+            current = self.parent(curr);
         }
         chain
     }
 
-    /// Returns the properties declared directly on `type_name`.
-    pub fn type_props(&self, type_name: &str) -> &[PropDef] {
+    pub fn direct_props(&self, type_name: &str) -> &[RuntimePropSchema] {
         self.get(type_name)
             .map(|s| s.props.as_slice())
             .unwrap_or(&[])
     }
 
-    /// Returns all properties for `type_name` from leaf to root, deduplicated by key.
-    pub fn all_props(&self, type_name: &str) -> Vec<&PropDef> {
+    /// Leaf declarations shadow ancestors.
+    pub fn all_props(&self, type_name: &str) -> Vec<&RuntimePropSchema> {
         let mut seen: HashSet<&str> = HashSet::new();
         let mut out = Vec::new();
         for owner in self.inheritance_chain(type_name) {
-            for prop in self.type_props(owner) {
+            for prop in self.direct_props(owner) {
                 if seen.insert(prop.key.as_ref()) {
                     out.push(prop);
                 }
@@ -366,8 +286,7 @@ impl SchemaRegistry {
         out
     }
 
-    /// Returns all engine- or plugin-declared signals for `type_name`, walking leaf to root.
-    pub fn signals_for(&self, type_name: &str) -> Vec<&SignalSchema> {
+    pub fn all_signals(&self, type_name: &str) -> Vec<&RuntimeSignalSchema> {
         let mut seen: HashSet<&str> = HashSet::new();
         let mut out = Vec::new();
         for owner in self.inheritance_chain(type_name) {
@@ -382,15 +301,6 @@ impl SchemaRegistry {
         out
     }
 
-    /// Returns the set of all property keys declared on any registered node schema.
-    pub fn all_prop_keys(&self) -> HashSet<&str> {
-        self.schemas
-            .iter()
-            .flat_map(|s| s.props.iter().map(|p| p.key.as_ref()))
-            .collect()
-    }
-
-    /// Builds a [`NodeTypeRegistry`] containing factories for every registered node type.
     pub fn to_node_type_registry(&self) -> NodeTypeRegistry {
         let mut reg = NodeTypeRegistry::empty();
         for schema in &self.schemas {
@@ -405,55 +315,38 @@ impl SchemaRegistry {
     }
 }
 
-impl Default for SchemaRegistry {
+impl Default for NodeSchemaRegistry {
+    /// Pre-populated with all built-in node schemas.
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn ensure_non_empty_type(type_name: &str) -> std::result::Result<(), SchemaError> {
+    if type_name.is_empty() {
+        return Err(SchemaError::EmptyNodeType);
+    }
+    Ok(())
+}
+
+fn format_owner(plugin_id: Option<&str>) -> String {
+    plugin_id
+        .map(|id| format!("plugin `{id}`"))
+        .unwrap_or_else(|| "built-in engine".to_string())
+}
+
+fn first_duplicate<'a>(items: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let mut seen = HashSet::new();
+    items.into_iter().find(|&item| !seen.insert(item))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn dialogue_schema(type_name: &str, inherits: &str, plugin: &str) -> NodeSchema {
-        NodeSchema {
-            type_name: Cow::Owned(type_name.to_string()),
-            description: Cow::Borrowed("Interactive dialogue box."),
-            inherits: Some(Cow::Owned(inherits.to_string())),
-            props: vec![
-                PropDef {
-                    key: Cow::Borrowed("typing_speed"),
-                    label: Cow::Borrowed("Typing Speed"),
-                    doc: Cow::Borrowed("Characters revealed per second."),
-                    default_value: PropValue::Num(30.0),
-                    hint: PropHintSpec::Num {
-                        speed: 1.0,
-                        min: 1.0,
-                        max: 200.0,
-                    },
-                    read_only: false,
-                },
-                PropDef {
-                    key: Cow::Borrowed("color"),
-                    label: Cow::Borrowed("Color"),
-                    doc: Cow::Borrowed("Dialogue text tint."),
-                    default_value: PropValue::Color(200, 220, 255, 255),
-                    hint: PropHintSpec::Color,
-                    read_only: false,
-                },
-            ],
-            signals: vec![SignalSchema {
-                name: Cow::Borrowed("dialogue_finished"),
-                payload: vec![Cow::Borrowed("str")],
-            }],
-            abstract_class: false,
-            plugin_id: Some(plugin.to_string()),
-        }
-    }
-
     #[test]
     fn builtin_registry_matches_static_schemas() {
-        let reg = SchemaRegistry::new();
+        let reg = NodeSchemaRegistry::new();
         for &static_schema in NODE_SCHEMAS {
             let dyn_schema = reg
                 .get(static_schema.type_name)
@@ -471,29 +364,13 @@ mod tests {
                 .collect();
             assert_eq!(dyn_keys, static_keys);
         }
+        assert_eq!(reg.signal_names("Button"), vec!["pressed"]);
         assert_eq!(
-            reg.signals_for("Button")
-                .iter()
-                .map(|s| s.name.as_ref())
-                .collect::<Vec<_>>(),
-            vec!["pressed"]
-        );
-        assert_eq!(
-            reg.signals_for("Area2D")
-                .iter()
-                .map(|s| s.name.as_ref())
-                .collect::<Vec<_>>(),
+            reg.signal_names("Area2D"),
             vec!["body_entered", "body_exited", "area_entered", "area_exited"]
         );
-        let anim_player_signals = reg.signals_for("AnimationPlayer");
         assert_eq!(
-            anim_player_signals
-                .iter()
-                .map(|s| (
-                    s.name.as_ref(),
-                    s.payload.iter().map(|p| p.as_ref()).collect::<Vec<_>>()
-                ))
-                .collect::<Vec<_>>(),
+            reg.signal_signatures("AnimationPlayer"),
             vec![
                 ("animation_started", vec!["str"]),
                 ("animation_finished", vec!["str"]),
@@ -504,7 +381,7 @@ mod tests {
 
     #[test]
     fn plugin_node_inherits_props_signals_and_overrides_leaf_defaults() {
-        let mut reg = SchemaRegistry::new();
+        let mut reg = NodeSchemaRegistry::new();
         reg.register(dialogue_schema("DialogueBox", "Button", "dialogue"))
             .unwrap();
 
@@ -513,22 +390,16 @@ mod tests {
             vec!["DialogueBox", "Button", "Control", "Node2D", "Node"]
         );
 
-        // Leaf `color` shadows Button's `color`, while inheriting Button/Control/Node2D props.
         let props = reg.all_props("DialogueBox");
-        let color_count = props.iter().filter(|p| p.key == "color").count();
-        assert_eq!(color_count, 1);
+        assert_eq!(props.iter().filter(|p| p.key == "color").count(), 1);
         let color = props.iter().find(|p| p.key == "color").unwrap();
         assert_eq!(color.default_value, PropValue::Color(200, 220, 255, 255));
         assert!(props.iter().any(|p| p.key == "typing_speed"));
         assert!(props.iter().any(|p| p.key == "position"));
-
-        // Inherits Button's `pressed` signal alongside its own `dialogue_finished`.
-        let signals: Vec<&str> = reg
-            .signals_for("DialogueBox")
-            .into_iter()
-            .map(|s| s.name.as_ref())
-            .collect();
-        assert_eq!(signals, vec!["dialogue_finished", "pressed"]);
+        assert_eq!(
+            reg.signal_names("DialogueBox"),
+            vec!["dialogue_finished", "pressed"]
+        );
 
         let node_reg = reg.to_node_type_registry();
         assert!(node_reg.contains("DialogueBox"));
@@ -539,37 +410,58 @@ mod tests {
     }
 
     #[test]
-    fn registry_rejects_duplicates_unknown_bases_and_cycles() {
-        let mut reg = SchemaRegistry::new();
+    fn register_rejects_invalid_schemas() {
+        let mut reg = NodeSchemaRegistry::new();
         reg.register(dialogue_schema("DialogueBox", "Control", "dialogue"))
             .unwrap();
 
-        let dup = reg
-            .register(dialogue_schema("DialogueBox", "Control", "other_plugin"))
-            .unwrap_err();
+        assert!(matches!(
+            reg.register_dialogue_err("", "Node", "dialogue"),
+            SchemaError::EmptyNodeType
+        ));
+
+        let dup = reg.register_dialogue_err("DialogueBox", "Control", "other_plugin");
         assert!(matches!(dup, SchemaError::DuplicateNodeType { .. }));
         assert!(dup.to_string().contains("plugin `dialogue`"));
         assert!(dup.to_string().contains("plugin `other_plugin`"));
 
-        let builtin_dup = reg
-            .register(dialogue_schema("Sprite2D", "Node2D", "other_plugin"))
-            .unwrap_err();
+        let builtin_dup = reg.register_dialogue_err("Sprite2D", "Node2D", "other_plugin");
         assert!(builtin_dup.to_string().contains("built-in engine"));
 
-        let missing_base = reg
-            .register(dialogue_schema("Orphan", "DoesNotExist", "dialogue"))
-            .unwrap_err();
-        assert!(matches!(missing_base, SchemaError::UnknownBaseType { .. }));
+        let mut no_base = dialogue_schema("NoBase", "Node", "dialogue");
+        no_base.inherits = None;
+        assert!(matches!(
+            reg.register(no_base).unwrap_err(),
+            SchemaError::MissingBaseType { .. }
+        ));
 
-        let self_cycle = reg
-            .register(dialogue_schema("LoopNode", "LoopNode", "dialogue"))
-            .unwrap_err();
-        assert!(matches!(self_cycle, SchemaError::InheritanceCycle { .. }));
+        assert!(matches!(
+            reg.register_dialogue_err("Orphan", "DoesNotExist", "dialogue"),
+            SchemaError::UnknownBaseType { .. }
+        ));
+        assert!(matches!(
+            reg.register_dialogue_err("LoopNode", "LoopNode", "dialogue"),
+            SchemaError::InheritanceCycle { .. }
+        ));
+
+        let mut dup_prop = dialogue_schema("DupProp", "Node", "dialogue");
+        dup_prop.props.push(dup_prop.props[0].clone());
+        assert!(matches!(
+            reg.register(dup_prop).unwrap_err(),
+            SchemaError::DuplicateProp { .. }
+        ));
+
+        let mut dup_signal = dialogue_schema("DupSig", "Node", "dialogue");
+        dup_signal.signals.push(dup_signal.signals[0].clone());
+        assert!(matches!(
+            reg.register(dup_signal).unwrap_err(),
+            SchemaError::DuplicateSignal { .. }
+        ));
     }
 
     #[test]
-    fn is_subtype_of_and_find_prop_match_inheritance_and_shadowing() {
-        let mut reg = SchemaRegistry::new();
+    fn queries_respect_inheritance_and_shadowing() {
+        let mut reg = NodeSchemaRegistry::new();
         reg.register(dialogue_schema("DialogueBox", "Button", "dialogue"))
             .unwrap();
 
@@ -580,11 +472,90 @@ mod tests {
         assert!(!reg.is_subtype_of("DialogueBox", "Sprite2D"));
         assert!(reg.is_subtype_of("UnknownCustom", "Node"));
         assert!(!reg.is_subtype_of("UnknownCustom", "Node2D"));
+        assert_eq!(reg.parent("DialogueBox"), Some("Button"));
+        assert_eq!(reg.parent("Node"), None);
+        assert_eq!(reg.parent("UnknownCustom"), Some("Node"));
 
-        // Leaf `color` shadows Button's `color`; `position` is inherited from Node2D.
         let color = reg.find_prop("DialogueBox", "color").unwrap();
         assert_eq!(color.default_value, PropValue::Color(200, 220, 255, 255));
+        assert!(color.matches_default(&PropValue::Color(200, 220, 255, 255)));
+        assert!(!color.matches_default(&PropValue::Color(0, 0, 0, 255)));
         assert!(reg.find_prop("DialogueBox", "position").is_some());
         assert!(reg.find_prop("DialogueBox", "no_such_prop").is_none());
+    }
+
+    #[test]
+    fn prop_value_approx_eq_handles_floats_and_mismatched_variants() {
+        assert!(PropValue::Num(0.1 + 0.2).approx_eq(&PropValue::Num(0.3)));
+        assert!(!PropValue::Num(1.0).approx_eq(&PropValue::Num(2.0)));
+        assert!(PropValue::Vec2(0.1 + 0.2, 2.0).approx_eq(&PropValue::Vec2(0.3, 2.0)));
+        assert!(!PropValue::Int(1).approx_eq(&PropValue::Num(1.0)));
+    }
+
+    impl NodeSchemaRegistry {
+        fn signal_names(&self, type_name: &str) -> Vec<&str> {
+            self.all_signals(type_name)
+                .into_iter()
+                .map(|s| s.name.as_ref())
+                .collect()
+        }
+
+        fn signal_signatures(&self, type_name: &str) -> Vec<(&str, Vec<&str>)> {
+            self.all_signals(type_name)
+                .into_iter()
+                .map(|s| {
+                    (
+                        s.name.as_ref(),
+                        s.payload.iter().map(AsRef::as_ref).collect(),
+                    )
+                })
+                .collect()
+        }
+
+        fn register_dialogue_err(
+            &mut self,
+            type_name: &str,
+            inherits: &str,
+            plugin: &str,
+        ) -> SchemaError {
+            self.register(dialogue_schema(type_name, inherits, plugin))
+                .unwrap_err()
+        }
+    }
+
+    fn dialogue_schema(type_name: &str, inherits: &str, plugin: &str) -> RuntimeNodeTypeSchema {
+        RuntimeNodeTypeSchema {
+            type_name: Cow::Owned(type_name.to_string()),
+            description: Cow::Borrowed("Interactive dialogue box."),
+            inherits: Some(Cow::Owned(inherits.to_string())),
+            props: vec![
+                RuntimePropSchema {
+                    key: Cow::Borrowed("typing_speed"),
+                    label: Cow::Borrowed("Typing Speed"),
+                    doc: Cow::Borrowed("Characters revealed per second."),
+                    default_value: PropValue::Num(30.0),
+                    hint: RuntimePropHint::Num {
+                        speed: 1.0,
+                        min: 1.0,
+                        max: 200.0,
+                    },
+                    read_only: false,
+                },
+                RuntimePropSchema {
+                    key: Cow::Borrowed("color"),
+                    label: Cow::Borrowed("Color"),
+                    doc: Cow::Borrowed("Dialogue text tint."),
+                    default_value: PropValue::Color(200, 220, 255, 255),
+                    hint: RuntimePropHint::Color,
+                    read_only: false,
+                },
+            ],
+            signals: vec![RuntimeSignalSchema {
+                name: Cow::Borrowed("dialogue_finished"),
+                payload: vec![Cow::Borrowed("str")],
+            }],
+            abstract_class: false,
+            plugin_id: Some(plugin.to_string()),
+        }
     }
 }

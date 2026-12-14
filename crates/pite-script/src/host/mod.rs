@@ -16,7 +16,7 @@ pub use signal::{
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use pite_core::{NodeId, NodeTree, SchemaRegistry, SignalRegistry};
+use pite_core::{NodeId, NodeSchemaRegistry, NodeTree, SignalRegistry};
 use pite_scene::TileMapDoc;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -123,7 +123,7 @@ pub struct ScriptHost {
     /// `set_custom_property` to validate writes.
     custom_prop_schema: RwLock<HashMap<String, String>>,
     /// Active node schema registry (built-in engine types plus plugin nodes).
-    schemas: RwLock<Arc<SchemaRegistry>>,
+    schemas: RwLock<Arc<NodeSchemaRegistry>>,
     /// Active runtime plugin & autoload host (`None` in safe mode or when no plugins exist).
     plugin_host: RwLock<Option<Arc<crate::PluginHost>>>,
     tilemaps: Mutex<TilemapStore>,
@@ -192,7 +192,7 @@ impl ScriptHost {
             callable_connections: Mutex::new(HashMap::new()),
             proxy_cache: Mutex::new(HashMap::new()),
             custom_prop_schema: RwLock::new(HashMap::new()),
-            schemas: RwLock::new(Arc::new(SchemaRegistry::new())),
+            schemas: RwLock::new(Arc::new(NodeSchemaRegistry::new())),
             plugin_host: RwLock::new(None),
             tilemaps: Mutex::new(TilemapStore::default()),
             anim_commands: Mutex::new(Vec::new()),
@@ -211,12 +211,12 @@ impl ScriptHost {
     }
 
     /// Replaces the active node schema registry used for property validation and defaults.
-    pub fn set_schema_registry(&self, schemas: Arc<SchemaRegistry>) {
+    pub fn set_schema_registry(&self, schemas: Arc<NodeSchemaRegistry>) {
         *write_or_recover(&self.schemas) = schemas;
     }
 
     /// Returns a shared handle to the active node schema registry.
-    pub fn schema_registry(&self) -> Arc<SchemaRegistry> {
+    pub fn schema_registry(&self) -> Arc<NodeSchemaRegistry> {
         read_or_recover(&self.schemas).clone()
     }
 

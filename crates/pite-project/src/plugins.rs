@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use pite_core::{
-    NodeSchema, PropDef, PropHintSpec, PropValue, SchemaError, SchemaRegistry, SignalSchema,
+    NodeSchemaRegistry, PropValue, RuntimeNodeTypeSchema, RuntimePropHint, RuntimePropSchema,
+    RuntimeSignalSchema, SchemaError,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -230,7 +231,7 @@ pub struct LoadedPlugin {
 #[derive(Debug, Clone)]
 pub struct LoadedPlugins {
     pub plugins: Vec<LoadedPlugin>,
-    pub schemas: SchemaRegistry,
+    pub schemas: NodeSchemaRegistry,
     pub custom_props: HashMap<String, String>,
     pub errors: Vec<PluginLoadError>,
 }
@@ -298,7 +299,7 @@ fn prop_def_from_plugin(
     plugin_id: &str,
     type_name: &str,
     raw: &PluginNodePropDef,
-) -> std::result::Result<PropDef, PluginLoadError> {
+) -> std::result::Result<RuntimePropSchema, PluginLoadError> {
     let err = |reason: String| PluginLoadError::InvalidNodeProp {
         id: plugin_id.to_string(),
         type_name: type_name.to_string(),
@@ -318,13 +319,13 @@ fn prop_def_from_plugin(
                 }
             };
             let hint = if !raw.enum_values.is_empty() {
-                PropHintSpec::Enum(raw.enum_values.iter().cloned().map(Cow::Owned).collect())
+                RuntimePropHint::Enum(raw.enum_values.iter().cloned().map(Cow::Owned).collect())
             } else if !raw.asset_filter.is_empty() {
-                PropHintSpec::Asset {
+                RuntimePropHint::Asset {
                     filter: raw.asset_filter.iter().cloned().map(Cow::Owned).collect(),
                 }
             } else {
-                PropHintSpec::Text
+                RuntimePropHint::Text
             };
             (def, hint)
         }
@@ -338,7 +339,7 @@ fn prop_def_from_plugin(
             };
             (
                 def,
-                PropHintSpec::Int {
+                RuntimePropHint::Int {
                     speed: 1.0,
                     min: i64::MIN,
                     max: i64::MAX,
@@ -356,7 +357,7 @@ fn prop_def_from_plugin(
             };
             (
                 def,
-                PropHintSpec::Num {
+                RuntimePropHint::Num {
                     speed: 0.1,
                     min: f64::NEG_INFINITY,
                     max: f64::INFINITY,
@@ -371,7 +372,7 @@ fn prop_def_from_plugin(
                     return Err(err(format!("expected boolean default, got {other}")));
                 }
             };
-            (def, PropHintSpec::Bool)
+            (def, RuntimePropHint::Bool)
         }
         "vec2" => {
             let def = match &raw.default {
@@ -381,7 +382,7 @@ fn prop_def_from_plugin(
                     _ => return Err(err(format!("expected [x, y] vec2 default, got {v}"))),
                 },
             };
-            (def, PropHintSpec::Vec2 { speed: 1.0 })
+            (def, RuntimePropHint::Vec2 { speed: 1.0 })
         }
         "color" => {
             let def = match &raw.default {
@@ -391,7 +392,7 @@ fn prop_def_from_plugin(
                     _ => return Err(err(format!("expected hex color default, got {v}"))),
                 },
             };
-            (def, PropHintSpec::Color)
+            (def, RuntimePropHint::Color)
         }
         other => {
             return Err(err(format!(
@@ -405,7 +406,7 @@ fn prop_def_from_plugin(
     } else {
         raw.label.clone()
     };
-    Ok(PropDef {
+    Ok(RuntimePropSchema {
         key: Cow::Owned(raw.key.clone()),
         label: Cow::Owned(label),
         doc: Cow::Owned(raw.doc.clone()),
@@ -416,9 +417,9 @@ fn prop_def_from_plugin(
 }
 
 /// Loads all enabled plugins declared in `manifest.plugins`, building a combined
-/// [`SchemaRegistry`] and collecting any validation or collision errors.
+/// [`NodeSchemaRegistry`] and collecting any validation or collision errors.
 pub fn load_enabled_plugins(project_dir: &Path, manifest: &PiteManifest) -> LoadedPlugins {
-    let mut schemas = SchemaRegistry::new();
+    let mut schemas = NodeSchemaRegistry::new();
     let mut plugins = Vec::new();
     let mut errors = Vec::new();
     let mut autoload_owners: HashMap<String, String> = HashMap::new();
@@ -528,12 +529,12 @@ pub fn load_enabled_plugins(project_dir: &Path, manifest: &PiteManifest) -> Load
             let signals = node_def
                 .signals
                 .iter()
-                .map(|s| SignalSchema {
+                .map(|s| RuntimeSignalSchema {
                     name: Cow::Owned(s.name.clone()),
                     payload: s.payload.iter().cloned().map(Cow::Owned).collect(),
                 })
                 .collect();
-            pending_nodes.push(NodeSchema {
+            pending_nodes.push(RuntimeNodeTypeSchema {
                 type_name: Cow::Owned(node_def.type_name.clone()),
                 description: Cow::Owned(if node_def.description.is_empty() {
                     format!("Plugin node from `{id}`.")

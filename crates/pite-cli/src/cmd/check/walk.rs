@@ -14,7 +14,7 @@ pub struct Walker<'a> {
     custom_props: &'a HashMap<String, String>,
     asset_registry: &'a pite_assets::AssetRegistry,
     by_hash: &'a HashMap<&'a str, &'a str>,
-    schemas: pite_core::SchemaRegistry,
+    schemas: pite_core::NodeSchemaRegistry,
     plugin_ids: HashSet<String>,
     pub findings: Vec<Finding>,
     pub cache: Vec<CacheEntry>,
@@ -37,7 +37,7 @@ impl<'a> Walker<'a> {
             custom_props,
             asset_registry,
             by_hash,
-            schemas: pite_core::SchemaRegistry::new(),
+            schemas: pite_core::NodeSchemaRegistry::new(),
             plugin_ids: HashSet::new(),
             findings: Vec::new(),
             cache: Vec::new(),
@@ -49,10 +49,10 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// Configures the [`pite_core::SchemaRegistry`] and enabled plugin IDs used during checks.
+    /// Configures the [`pite_core::NodeSchemaRegistry`] and enabled plugin IDs used during checks.
     pub fn with_plugins(
         mut self,
-        schemas: pite_core::SchemaRegistry,
+        schemas: pite_core::NodeSchemaRegistry,
         plugin_ids: HashSet<String>,
     ) -> Self {
         self.schemas = schemas;

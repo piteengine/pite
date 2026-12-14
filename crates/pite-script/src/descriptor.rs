@@ -113,7 +113,7 @@ pub fn node(path: String) -> PyNodeDescriptor {
 #[derive(Clone)]
 pub struct PyPluginPropDescriptor {
     key: String,
-    hint: pite_core::PropHintSpec,
+    hint: pite_core::RuntimePropHint,
     default: pite_core::PropValue,
 }
 
@@ -158,7 +158,7 @@ impl PyPluginPropDescriptor {
 pub fn attach_plugin_prop_descriptors(
     py: Python<'_>,
     cls: &Bound<'_, PyAny>,
-    props: &[pite_core::PropDef],
+    props: &[pite_core::RuntimePropSchema],
 ) -> PyResult<()> {
     for prop in props {
         if cls.hasattr(prop.key.as_ref())? {

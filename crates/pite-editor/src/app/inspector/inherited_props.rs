@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use eframe::egui;
 use egui_phosphor::regular;
-use pite_core::{Node, NodeId, PropDef, PropValue};
+use pite_core::{Node, NodeId, PropValue, RuntimePropSchema};
 
 use crate::icons;
 
@@ -19,7 +19,7 @@ impl EditorApp {
         node_id: &NodeId,
         node: &Node,
     ) -> HashSet<String> {
-        // 3. Inherited Property Sections (Driven by active SchemaRegistry)
+        // 3. Inherited Property Sections (Driven by active NodeSchemaRegistry)
         let schemas = self.session.schemas().clone();
         let chain: Vec<String> = schemas
             .inheritance_chain(&node.type_name)
@@ -29,10 +29,10 @@ impl EditorApp {
         let mut handled_keys: HashSet<String> = HashSet::new();
 
         for section_name in &chain {
-            let defs = schemas.type_props(section_name);
+            let defs = schemas.direct_props(section_name);
             // Chain is leaf→root, so overrides in a descendant are seen first and
             // shadow the ancestor's declaration.
-            let filtered: Vec<PropDef> = defs
+            let filtered: Vec<RuntimePropSchema> = defs
                 .iter()
                 .filter(|d| !handled_keys.contains(d.key.as_ref()))
                 .cloned()
@@ -50,7 +50,7 @@ impl EditorApp {
                 node.props.get("atlas"),
                 Some(PropValue::Str(s)) if !s.is_empty()
             );
-            let grid_props: Vec<PropDef> = if is_sprite_section {
+            let grid_props: Vec<RuntimePropSchema> = if is_sprite_section {
                 filtered
                     .iter()
                     .filter(|d| match d.key.as_ref() {

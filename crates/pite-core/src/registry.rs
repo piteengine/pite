@@ -6,27 +6,19 @@ use std::collections::HashMap;
 use crate::error::{CoreError, Result};
 use crate::node::{Node, NodeId};
 
-/// Factory function closure producing a newly instantiated [`Node`] record for a given [`NodeId`].
 pub type NodeFactory = Box<dyn Fn(NodeId) -> Node + Send + Sync>;
 
-/// Registry managing instantiable node types and their corresponding construction factories.
-///
-/// Built-in registered set includes: `Node`, `Node2D`, `Sprite2D`, `Camera2D`, `Timer`,
-/// `Label`, `Button`, `StaticBody2D`, `CharacterBody2D`, `RigidBody2D`, `Area2D`,
-/// `CollisionShape2D`, and `TileMap2D`.
 pub struct NodeTypeRegistry {
     factories: HashMap<String, NodeFactory>,
 }
 
 impl NodeTypeRegistry {
-    /// Initializes an empty node type registry with no registered node types.
     pub fn empty() -> Self {
         Self {
             factories: HashMap::new(),
         }
     }
 
-    /// Initializes a node type registry pre-populated with all engine schema node types.
     pub fn new() -> Self {
         let mut factories: HashMap<String, NodeFactory> = HashMap::new();
         for schema in crate::schema::NODE_SCHEMAS {
@@ -39,12 +31,10 @@ impl NodeTypeRegistry {
         Self { factories }
     }
 
-    /// Registers a custom node type name with its corresponding factory closure.
     pub fn register(&mut self, type_name: impl Into<String>, factory: NodeFactory) {
         self.factories.insert(type_name.into(), factory);
     }
 
-    /// Checks if a node type is registered.
     pub fn contains(&self, type_name: &str) -> bool {
         self.factories.contains_key(type_name)
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Node2D: 2D transform (position, rotation).
 
-use crate::schema::{DefaultPropVal, NodeTypeSchema, PropHint, PropSchema};
+use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema};
 
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "Node2D",
@@ -9,6 +9,7 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     inherits: Some("Node"),
     abstract_class: false,
     props: PROPS,
+    signals: &[],
 };
 
 pub static PROPS: &[PropSchema] = &[
@@ -16,7 +17,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "position",
         label: "Position",
         doc: "Local position in world units, relative to the parent. Global position is this plus every ancestor's.",
-        default_value: DefaultPropVal::Vec2(0.0, 0.0),
+        default_value: DefaultPropValue::Vec2(0.0, 0.0),
         hint: PropHint::Vec2 { speed: 1.0 },
         read_only: false,
     },
@@ -24,7 +25,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "rotation",
         label: "Rotation",
         doc: "Rotation around the node's origin. Stored in radians; the inspector edits degrees.",
-        default_value: DefaultPropVal::Num(0.0),
+        default_value: DefaultPropValue::Num(0.0),
         hint: PropHint::AngleDeg,
         read_only: false,
     },
@@ -32,7 +33,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "z_index",
         label: "Z Index",
         doc: "Draw order index. Nodes with higher values are drawn on top. Ties fall back to tree order.",
-        default_value: DefaultPropVal::Int(0),
+        default_value: DefaultPropValue::Int(0),
         hint: PropHint::Int {
             speed: 1.0,
             min: -4096,
