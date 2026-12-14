@@ -52,7 +52,7 @@ pub enum SceneError {
     },
 
     #[error(transparent)]
-    ResPath(#[from] pite_core::ResPathError),
+    ResPath(#[from] pite_core::PathError),
 
     #[error("override {key:?} must be \"node_id.prop\" in {}", path.display())]
     InvalidOverrideKey { key: String, path: PathBuf },

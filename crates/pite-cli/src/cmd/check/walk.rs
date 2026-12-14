@@ -88,7 +88,7 @@ impl<'a> Walker<'a> {
         self.visited.len()
     }
 
-    fn scene_path(&self, reference: &str) -> std::result::Result<PathBuf, pite_core::ResPathError> {
+    fn scene_path(&self, reference: &str) -> std::result::Result<PathBuf, pite_core::PathError> {
         pite_core::resolve_project_ref(Some(self.root), self.root, reference)
     }
 

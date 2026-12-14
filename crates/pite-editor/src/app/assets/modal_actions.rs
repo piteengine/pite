@@ -201,7 +201,7 @@ impl EditorApp {
                 } else {
                     format!("{trimmed}.ptatlas")
                 };
-                let png_fs = match pite_core::resolve_res(root, &format!("res://{png_rel}")) {
+                let png_fs = match pite_core::resolve_res_uri(root, &format!("res://{png_rel}")) {
                     Ok(p) if p.is_file() => p,
                     _ => {
                         self.asset_modal = Some(AssetModal::NewAtlas {
@@ -223,7 +223,7 @@ impl EditorApp {
                     format!("{parent_rel}/{full_name}")
                 };
                 let target_res = format!("res://{target_rel}");
-                let target_fs = match pite_core::resolve_res(root, &target_res) {
+                let target_fs = match pite_core::resolve_res_uri(root, &target_res) {
                     Ok(p) => p,
                     Err(e) => {
                         self.asset_modal = Some(AssetModal::NewAtlas {

@@ -296,7 +296,7 @@ pub fn export_project(
     }
 
     let main_rel = if manifest.project.main_scene.starts_with("res://") {
-        pite_core::parse_res_rel(&manifest.project.main_scene)?
+        pite_core::parse_res_uri(&manifest.project.main_scene)?
             .to_string_lossy()
             .replace('\\', "/")
     } else {

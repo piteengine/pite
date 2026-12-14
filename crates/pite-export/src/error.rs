@@ -55,7 +55,7 @@ pub enum ExportError {
     Asset(#[from] pite_assets::AssetError),
 
     #[error(transparent)]
-    ResPath(#[from] pite_core::ResPathError),
+    ResPath(#[from] pite_core::PathError),
 
     #[error(transparent)]
     Zip(#[from] zip::result::ZipError),

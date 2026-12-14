@@ -342,7 +342,7 @@ impl EditorApp {
         if let Some(res) = self
             .code_file
             .as_deref()
-            .and_then(|p| pite_core::to_res_path(&root, p))
+            .and_then(|p| pite_core::path_to_res_uri(&root, p))
         {
             if let Some((_, new)) = renames.iter().find(|(old, _)| *old == res) {
                 if let Some(resolved) = self.resolve_res(new) {

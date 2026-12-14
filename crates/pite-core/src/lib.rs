@@ -24,8 +24,8 @@ pub use lifecycle::LifecycleSink;
 pub use math::{global_position, global_positions, Vec2};
 pub use node::{Node, NodeDesc, NodeId, ScriptRef};
 pub use path::{
-    parse_rel_subpath, parse_res_rel, resolve_project_ref, resolve_res, resolve_user_path,
-    to_res_path, user_data_dir, validate_entry_name, ResPathError,
+    normalize_relative_path, parse_res_uri, path_to_res_uri, resolve_project_ref, resolve_res_uri,
+    resolve_user_path, sanitize_dir_name, user_data_dir, validate_entry_name, PathError,
 };
 pub use props::{Color, PropValue, Props, CUSTOM_PROP_TYPES};
 pub use registry::{NodeFactory, NodeTypeRegistry};

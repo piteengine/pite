@@ -368,11 +368,11 @@ pub fn find_project_root(start: &Path) -> Option<PathBuf> {
 }
 
 pub fn resolve_res(project_dir: &Path, res_path: &str) -> Option<PathBuf> {
-    pite_core::resolve_res(project_dir, res_path).ok()
+    pite_core::resolve_res_uri(project_dir, res_path).ok()
 }
 
 pub fn to_res_path(project_dir: &Path, path: &Path) -> Option<String> {
-    pite_core::to_res_path(project_dir, path)
+    pite_core::path_to_res_uri(project_dir, path)
 }
 
 pub const TEMPLATE_PITE_TOML: &str = r#"[project]

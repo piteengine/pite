@@ -9,7 +9,7 @@ pub fn resolve_scene_arg(scene: &str) -> Result<PathBuf> {
     if pite_core::vfs::is_active() {
         let root = pite_core::vfs::pack_root();
         if scene.starts_with("res://") {
-            return pite_core::resolve_res(&root, scene).map_err(anyhow::Error::from);
+            return pite_core::resolve_res_uri(&root, scene).map_err(anyhow::Error::from);
         }
         return Ok(root.join(scene.trim_start_matches('/')));
     }
@@ -17,7 +17,7 @@ pub fn resolve_scene_arg(scene: &str) -> Result<PathBuf> {
     if scene.starts_with("res://") {
         let root = pite_project::find_project_root(&cwd)
             .with_context(|| "scene uses res:// but no pite.toml found above cwd")?;
-        return pite_core::resolve_res(&root, scene).map_err(anyhow::Error::from);
+        return pite_core::resolve_res_uri(&root, scene).map_err(anyhow::Error::from);
     }
     let p = PathBuf::from(scene);
     Ok(if p.is_absolute() { p } else { cwd.join(p) })

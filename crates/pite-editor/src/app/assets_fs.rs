@@ -229,12 +229,12 @@ pub fn move_asset_rel(
     src_rel: &str,
     dst_dir_rel: &str,
 ) -> anyhow::Result<Vec<(String, String)>> {
-    let src_norm = pite_core::parse_rel_subpath(src_rel)?;
+    let src_norm = pite_core::normalize_relative_path(src_rel)?;
     let src_rel_clean = src_norm.to_string_lossy().replace('\\', "/");
     if is_protected_project_file(&src_rel_clean) {
         anyhow::bail!("Cannot move special project file: {src_rel_clean}");
     }
-    let src_fs = pite_core::resolve_res(root, &format!("res://{src_rel_clean}"))?;
+    let src_fs = pite_core::resolve_res_uri(root, &format!("res://{src_rel_clean}"))?;
     if !src_fs.exists() {
         anyhow::bail!("Source path does not exist: {src_rel}");
     }
@@ -246,7 +246,7 @@ pub fn move_asset_rel(
     let dst_dir_norm = if dst_dir_rel.is_empty() {
         String::new()
     } else {
-        pite_core::parse_rel_subpath(dst_dir_rel)?
+        pite_core::normalize_relative_path(dst_dir_rel)?
             .to_string_lossy()
             .replace('\\', "/")
     };
@@ -268,7 +268,7 @@ pub fn move_asset_rel(
         return Ok(Vec::new());
     }
 
-    let dst_fs = pite_core::resolve_res(root, &format!("res://{dst_rel}"))?;
+    let dst_fs = pite_core::resolve_res_uri(root, &format!("res://{dst_rel}"))?;
     if dst_fs.exists() {
         anyhow::bail!("Destination already exists: {dst_rel}");
     }
@@ -291,9 +291,9 @@ pub fn rename_asset_rel(
     new_name: &str,
 ) -> anyhow::Result<Vec<(String, String)>> {
     pite_core::validate_entry_name(new_name)?;
-    let old_norm = pite_core::parse_rel_subpath(old_rel)?;
+    let old_norm = pite_core::normalize_relative_path(old_rel)?;
     let old_rel_clean = old_norm.to_string_lossy().replace('\\', "/");
-    let old_fs = pite_core::resolve_res(root, &format!("res://{old_rel_clean}"))?;
+    let old_fs = pite_core::resolve_res_uri(root, &format!("res://{old_rel_clean}"))?;
     if !old_fs.exists() {
         anyhow::bail!("Path does not exist: {old_rel}");
     }
@@ -306,7 +306,7 @@ pub fn rename_asset_rel(
     if new_rel == old_rel_clean {
         return Ok(Vec::new());
     }
-    let new_fs = pite_core::resolve_res(root, &format!("res://{new_rel}"))?;
+    let new_fs = pite_core::resolve_res_uri(root, &format!("res://{new_rel}"))?;
     if new_fs.exists() {
         anyhow::bail!("An item named '{new_name}' already exists");
     }

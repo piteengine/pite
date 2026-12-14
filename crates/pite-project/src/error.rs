@@ -34,7 +34,7 @@ pub enum ProjectError {
     UnknownTemplate { name: String },
 
     #[error(transparent)]
-    ResPath(#[from] pite_core::ResPathError),
+    ResPath(#[from] pite_core::PathError),
 
     #[error("{0}")]
     Validation(String),

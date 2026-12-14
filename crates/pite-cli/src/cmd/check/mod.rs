@@ -75,7 +75,7 @@ pub fn run(
                         findings.push(Finding::manifest_issue(Severity::Warning, &issue));
                     }
                     if manifest.project.icon.starts_with("res://") {
-                        let missing = pite_core::resolve_res(root, &manifest.project.icon)
+                        let missing = pite_core::resolve_res_uri(root, &manifest.project.icon)
                             .map(|p| !p.is_file())
                             .unwrap_or(true);
                         if missing {
@@ -83,9 +83,10 @@ pub fn run(
                         }
                     }
                     if manifest.project.default_font.starts_with("res://") {
-                        let missing = pite_core::resolve_res(root, &manifest.project.default_font)
-                            .map(|p| !p.is_file())
-                            .unwrap_or(true);
+                        let missing =
+                            pite_core::resolve_res_uri(root, &manifest.project.default_font)
+                                .map(|p| !p.is_file())
+                                .unwrap_or(true);
                         if missing {
                             findings.push(Finding::default_font_missing(
                                 &manifest.project.default_font,

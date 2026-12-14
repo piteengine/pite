@@ -333,7 +333,7 @@ impl AudioEngine {
                 Some(dir) => dir.clone(),
                 None => std::env::current_dir().context("cannot determine current directory")?,
             };
-            pite_core::resolve_res(&root, asset_ref).map_err(anyhow::Error::from)
+            pite_core::resolve_res_uri(&root, asset_ref).map_err(anyhow::Error::from)
         } else {
             let path = PathBuf::from(asset_ref);
             if path.is_absolute() {

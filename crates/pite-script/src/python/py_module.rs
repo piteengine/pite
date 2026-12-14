@@ -61,7 +61,11 @@ fn frames(atlas_ref: &str) -> PyResult<Vec<String>> {
 }
 
 fn active_user_dir() -> PyResult<PathBuf> {
-    Ok(crate::user_dir().unwrap_or_else(|| pite_core::user_data_dir("default")))
+    crate::user_dir().ok_or_else(|| {
+        pyo3::exceptions::PyRuntimeError::new_err(
+            "no user data directory configured; open a project with a valid name",
+        )
+    })
 }
 
 fn resolve_save_target(name: &str) -> PyResult<PathBuf> {

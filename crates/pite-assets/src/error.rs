@@ -47,7 +47,7 @@ pub enum AssetError {
     TomlEncode(#[from] toml::ser::Error),
 
     #[error(transparent)]
-    ResPath(#[from] pite_core::ResPathError),
+    ResPath(#[from] pite_core::PathError),
 
     #[error(transparent)]
     SpriteSource(#[from] SpriteSourceError),
