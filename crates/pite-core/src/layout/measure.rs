@@ -5,7 +5,8 @@ use std::collections::HashMap;
 
 use crate::{NodeId, NodeSchemaRegistry, NodeTree};
 
-use super::{control_children, flow_rows, is_container, prop_int, prop_num, prop_vec2};
+use super::{control_children, flow_rows, prop_int, prop_num, prop_vec2};
+
 pub(super) fn compute_min_sizes(
     tree: &NodeTree,
     schemas: &NodeSchemaRegistry,
@@ -27,7 +28,7 @@ pub(super) fn compute_min_sizes(
         child_mins.push(compute_min_sizes(tree, schemas, cid, out));
     }
 
-    let content_min = if !is_container(schemas, &node.type_name) {
+    let content_min = if !schemas.is_container(&node.type_name) {
         let leaf_size = prop_vec2(tree, schemas, id, "size");
         (
             if custom.0 > 0.0 {
@@ -45,7 +46,7 @@ pub(super) fn compute_min_sizes(
         match node.type_name.as_str() {
             "HBoxContainer" => {
                 let spacing = prop_num(tree, schemas, id, "spacing", 4.0).max(0.0);
-                let mut w = 0.0;
+                let mut w: f64 = 0.0;
                 let mut h: f64 = 0.0;
                 for (i, (cw, ch)) in child_mins.iter().enumerate() {
                     if i > 0 {
@@ -59,7 +60,7 @@ pub(super) fn compute_min_sizes(
             "VBoxContainer" => {
                 let spacing = prop_num(tree, schemas, id, "spacing", 4.0).max(0.0);
                 let mut w: f64 = 0.0;
-                let mut h = 0.0;
+                let mut h: f64 = 0.0;
                 for (i, (cw, ch)) in child_mins.iter().enumerate() {
                     if i > 0 {
                         h += spacing;

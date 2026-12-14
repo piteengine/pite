@@ -122,3 +122,28 @@ fn flow_and_scroll_and_center_containers_work() {
         ((0.0, -150.0), (100.0, 250.0))
     );
 }
+
+#[test]
+fn prop_accessors_prefer_schema_over_fallback() {
+    let schemas = NodeSchemaRegistry::new();
+    let mut tree = NodeTree::new();
+    let c_props = Props::default();
+    let node_id = NodeId::new("cshape2d");
+    add_node(
+        &mut tree,
+        node_id.as_str(),
+        "CollisionShape2D",
+        None,
+        c_props,
+    );
+
+    // bool and vec2 have no fallback
+    assert!(!prop_bool(&tree, &schemas, &node_id, "disabled"));
+    assert_eq!(prop_int(&tree, &schemas, &node_id, "z_index", 1), 0);
+    assert_eq!(prop_num(&tree, &schemas, &node_id, "radius", 0.0), 16.0);
+    assert_eq!(
+        prop_str(&tree, &schemas, &node_id, "shape", "circle"),
+        "box"
+    );
+    assert_eq!(prop_vec2(&tree, &schemas, &node_id, "position"), (0.0, 0.0));
+}

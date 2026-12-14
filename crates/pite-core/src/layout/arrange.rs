@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use crate::{NodeId, NodeSchemaRegistry, NodeTree, PropValue};
 
 use super::{
-    control_children, fit_axis, flow_rows, is_container, prop_bool, prop_int, prop_num, prop_str,
-    prop_vec2, set_rect, Alignment, SizeFlag,
+    control_children, fit_axis, flow_rows, prop_bool, prop_int, prop_num, prop_str, prop_vec2,
+    set_rect, Alignment, SizeFlag,
 };
 
 struct ChildInfo {
@@ -61,7 +61,7 @@ pub(super) fn layout_node(
         return;
     };
     let children = control_children(tree, schemas, id);
-    if !is_container(schemas, &type_name) {
+    if !schemas.is_container(&type_name) {
         for cid in children {
             layout_node(tree, schemas, &cid, min_sizes);
         }

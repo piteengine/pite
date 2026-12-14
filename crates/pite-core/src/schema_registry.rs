@@ -244,6 +244,14 @@ impl NodeSchemaRegistry {
         None
     }
 
+    pub(crate) fn is_control(&self, type_name: &str) -> bool {
+        self.is_subtype_of(type_name, "Control")
+    }
+
+    pub(crate) fn is_container(&self, type_name: &str) -> bool {
+        self.is_subtype_of(type_name, "Container")
+    }
+
     pub fn is_subtype_of(&self, type_name: &str, base: &str) -> bool {
         self.find_in_chain(type_name, |curr| (curr == base).then_some(()))
             .is_some()

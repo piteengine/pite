@@ -72,20 +72,12 @@ pub(super) fn prop_num(
     let Some(node) = tree.get(id) else {
         return fallback;
     };
-    if let Some(PropValue::Num(n)) = node.props.get(key) {
-        return *n;
-    }
-    if let Some(PropValue::Int(n)) = node.props.get(key) {
-        return *n as f64;
-    }
-    schemas
-        .find_prop(&node.type_name, key)
-        .and_then(|p| match p.default_value {
-            PropValue::Num(n) => Some(n),
-            PropValue::Int(n) => Some(n as f64),
-            _ => None,
-        })
-        .unwrap_or(fallback)
+    node.props.get_f64(key).unwrap_or_else(|| {
+        schemas
+            .find_prop(&node.type_name, key)
+            .and_then(|p| p.default_value.as_f64())
+            .unwrap_or(fallback)
+    })
 }
 
 pub(super) fn prop_int(
@@ -98,19 +90,12 @@ pub(super) fn prop_int(
     let Some(node) = tree.get(id) else {
         return fallback;
     };
-    if let Some(PropValue::Int(n)) = node.props.get(key) {
-        return *n;
-    }
-    if let Some(PropValue::Num(n)) = node.props.get(key) {
-        return *n as i64;
-    }
-    schemas
-        .find_prop(&node.type_name, key)
-        .and_then(|p| match p.default_value {
-            PropValue::Int(n) => Some(n),
-            _ => None,
-        })
-        .unwrap_or(fallback)
+    node.props.get_i64(key).unwrap_or_else(|| {
+        schemas
+            .find_prop(&node.type_name, key)
+            .and_then(|p| p.default_value.as_i64())
+            .unwrap_or(fallback)
+    })
 }
 
 pub(super) fn prop_bool(
@@ -122,13 +107,12 @@ pub(super) fn prop_bool(
     let Some(node) = tree.get(id) else {
         return false;
     };
-    if let Some(PropValue::Bool(b)) = node.props.get(key) {
-        return *b;
-    }
-    schemas
-        .find_prop(&node.type_name, key)
-        .map(|p| matches!(p.default_value, PropValue::Bool(true)))
-        .unwrap_or(false)
+    node.props.get_bool(key).unwrap_or_else(|| {
+        schemas
+            .find_prop(&node.type_name, key)
+            .and_then(|p| p.default_value.as_bool())
+            .unwrap_or(false)
+    })
 }
 
 pub(super) fn prop_str(
@@ -141,11 +125,15 @@ pub(super) fn prop_str(
     let Some(node) = tree.get(id) else {
         return fallback.to_string();
     };
-    if let Some(PropValue::Str(s)) = node.props.get(key) {
-        return s.clone();
-    }
-    let _ = schemas;
-    fallback.to_string()
+    node.props
+        .get_str(key)
+        .unwrap_or_else(|| {
+            schemas
+                .find_prop(&node.type_name, key)
+                .and_then(|p| p.default_value.as_str())
+                .unwrap_or(fallback)
+        })
+        .to_string()
 }
 
 pub(super) fn prop_vec2(
@@ -157,24 +145,12 @@ pub(super) fn prop_vec2(
     let Some(node) = tree.get(id) else {
         return (0.0, 0.0);
     };
-    if let Some(PropValue::Vec2(x, y)) = node.props.get(key) {
-        return (*x, *y);
-    }
-    schemas
-        .find_prop(&node.type_name, key)
-        .and_then(|p| match p.default_value {
-            PropValue::Vec2(x, y) => Some((x, y)),
-            _ => None,
-        })
-        .unwrap_or((0.0, 0.0))
-}
-
-pub(super) fn is_control(schemas: &NodeSchemaRegistry, type_name: &str) -> bool {
-    schemas.is_subtype_of(type_name, "Control")
-}
-
-pub(super) fn is_container(schemas: &NodeSchemaRegistry, type_name: &str) -> bool {
-    schemas.is_subtype_of(type_name, "Container")
+    node.props.get_vec2(key).unwrap_or_else(|| {
+        schemas
+            .find_prop(&node.type_name, key)
+            .and_then(|p| p.default_value.as_vec2())
+            .unwrap_or((0.0, 0.0))
+    })
 }
 
 pub(super) fn control_children(
@@ -186,7 +162,7 @@ pub(super) fn control_children(
         .iter()
         .filter(|cid| {
             tree.get(cid)
-                .is_some_and(|n| is_control(schemas, &n.type_name))
+                .is_some_and(|n| schemas.is_control(&n.type_name))
         })
         .cloned()
         .collect()
