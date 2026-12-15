@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use anyhow::Result;
+use pite_core::PYTHON_VERSION;
 use serde::Serialize;
 
 use crate::output::{Outcome, SCHEMA_VERSION};
@@ -102,7 +103,10 @@ pub fn run(ui: &mut Ui, args: ExportArgs<'_>) -> Result<Outcome> {
             "Python",
             Spans::new().plain("bundled (").strong(zip).plain(")"),
         ),
-        PythonData::System => ui.detail("Python", "system CPython 3.12 required"),
+        PythonData::System => ui.detail(
+            "Python",
+            format!("system CPython {PYTHON_VERSION} required"),
+        ),
     }
     ui.blank();
     let launch = if !unpacked {

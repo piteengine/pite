@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Generates platform launchers and resolves target player binaries for exports.
 
+use pite_core::PYTHON_VERSION;
 use std::path::Path;
 
 use super::{python_bundle, rel_to, ExportError, PythonChoice, Result};
@@ -36,10 +37,10 @@ pub(super) fn unix_launcher(
             "#!/bin/sh\n\
              set -e\n\
              HERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
-             if [ -n \"$PITE_PYTHON\" ]; then PY=\"$PITE_PYTHON\"; else PY=\"python3.12\"; fi\n\
+             if [ -n \"$PITE_PYTHON\" ]; then PY=\"$PITE_PYTHON\"; else PY=\"python{PYTHON_VERSION}\"; fi\n\
              if ! command -v \"$PY\" >/dev/null 2>&1; then\n\
-             echo \"error: {game} needs system Python 3.12 (tried $PY).\" >&2\n\
-             echo \"This export has no bundled interpreter; install CPython 3.12 or set PITE_PYTHON.\" >&2\n\
+             echo \"error: {game} needs system Python {PYTHON_VERSION} (tried $PY).\" >&2\n\
+             echo \"This export has no bundled interpreter; install CPython {PYTHON_VERSION} or set PITE_PYTHON.\" >&2\n\
              exit 1\n\
              fi\n\
               exec \"$HERE/bin/{bin}\" \"$HERE/game/{main_rel}\" \"$@\"\n"
@@ -98,11 +99,11 @@ pub(super) fn windows_launcher(
         None => format!(
             "@echo off\r\n\
              set HERE=%~dp0\r\n\
-             if defined PITE_PYTHON (set PY=%PITE_PYTHON%) else (set PY=python3.12)\r\n\
+             if defined PITE_PYTHON (set PY=%PITE_PYTHON%) else (set PY=python{PYTHON_VERSION})\r\n\
              where %PY% >nul 2>nul\r\n\
              if errorlevel 1 (\r\n\
-             echo error: {game} needs system Python 3.12 on PATH. 1>&2\r\n\
-             echo This export has no bundled interpreter; install CPython 3.12 or set PITE_PYTHON. 1>&2\r\n\
+             echo error: {game} needs system Python {PYTHON_VERSION} on PATH. 1>&2\r\n\
+             echo This export has no bundled interpreter; install CPython {PYTHON_VERSION} or set PITE_PYTHON. 1>&2\r\n\
              exit /b 1\r\n\
              )\r\n\
              \"%HERE%bin\\{bin}\" \"%HERE%game/{main_rel}\" %*\r\n"
@@ -124,7 +125,7 @@ pub(super) fn readme(game: &str, platform: &str, python: &PythonChoice) -> Strin
             python_bundle::PINNED_BUILD
         ),
         PythonChoice::System => {
-            "Requires system Python 3.12 on PATH (PITE_PYTHON overrides detection).\n".to_string()
+            format!("Requires system Python {PYTHON_VERSION} on PATH (PITE_PYTHON overrides detection).\n")
         }
     };
     format!(

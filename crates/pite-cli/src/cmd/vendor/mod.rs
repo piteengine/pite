@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use clap::Subcommand;
+use pite_core::PYTHON_VERSION;
 use serde::Serialize;
 
 mod wheel;
@@ -116,7 +117,7 @@ fn pip_download(spec: &str, dest: &Path) -> Result<()> {
         .arg("any")
         .arg("--only-binary=:all:")
         .arg("--python-version")
-        .arg("3.12");
+        .arg(PYTHON_VERSION);
     if let Some(links) = std::env::var_os("PITE_PIP_FIND_LINKS") {
         cmd.arg("--no-index").arg("--find-links").arg(links);
     }
@@ -164,9 +165,10 @@ fn add(ui: &mut Ui, spec: &str) -> Result<Outcome> {
             .plain(" via pip…"),
     );
     let requested = normalize_dist(pinned.split("==").next().unwrap_or(&pinned));
-    let tmp = &TempStage::new("vendor", "temp")?.path;
-    pip_download(&pinned, &tmp)?;
-    let mut wheels: Vec<PathBuf> = std::fs::read_dir(&tmp)?
+    let stage = TempStage::new("vendor", "temp")?;
+    let tmp = &stage.path;
+    pip_download(&pinned, tmp)?;
+    let mut wheels: Vec<PathBuf> = std::fs::read_dir(tmp)?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|e| e == "whl"))
         .collect();
@@ -206,7 +208,6 @@ fn add(ui: &mut Ui, spec: &str) -> Result<Outcome> {
         added.insert(dist, version);
     }
     pite_project::save_manifest(&root, &manifest)?;
-    let _ = std::fs::remove_dir_all(&tmp);
 
     let mut table = Table::new(&["PACKAGE", "VERSION"]);
     let mut entries = Vec::new();
@@ -505,14 +506,12 @@ mod tests {
 
     #[test]
     fn vendor_provides_sees_zips() {
-        let dir = &TempStage::new("vendor", "test").unwrap().path;
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        assert!(!vendor_provides(&dir, "anything"));
-        make_wheel(&dir, "zippkg", "1.0");
-        assert!(vendor_provides(&dir, "zippkg"));
-        assert!(!vendor_provides(&dir, "missing"));
-        let _ = std::fs::remove_dir_all(&dir);
+        let stage = TempStage::new("vendor", "test").unwrap();
+        let dir = &stage.path;
+        assert!(!vendor_provides(dir, "anything"));
+        make_wheel(dir, "zippkg", "1.0");
+        assert!(vendor_provides(dir, "zippkg"));
+        assert!(!vendor_provides(dir, "missing"));
     }
 
     /// Fake `pip download SPEC -d DIR …`: copies fixture wheels, ignoring

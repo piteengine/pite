@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use collect::collect_referenced;
 use error::io_err;
 use launchers::{readme, unix_launcher, windows_launcher, windows_pth};
+use pite_core::PYTHON_VERSION;
 pub const SUPPORTED_PLATFORMS: &[&str] = &["linux", "windows", "macos"];
 
 pub fn platform_label(platform: &str) -> &str {
@@ -102,7 +103,7 @@ impl Default for ExportOptions {
 pub enum PythonChoice {
     /// A pinned CPython staged into `<out>/python`.
     Bundled { zip: PathBuf },
-    /// Fall back to whatever Python 3.12 the machine has.
+    /// Fall back to whatever Python the machine has. Must match pite_core::PYTHON_VERSION.
     System,
 }
 
@@ -122,7 +123,10 @@ pub fn find_python() -> Option<PathBuf> {
     }
     let path = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path) {
-        for name in ["python3.12", "python3.12.exe"] {
+        for name in [
+            format!("python{PYTHON_VERSION}"),
+            format!("python{PYTHON_VERSION}.exe"),
+        ] {
             let p = dir.join(name);
             if is_python312(&p) {
                 return Some(p);
@@ -144,7 +148,7 @@ fn is_python312(p: &Path) -> bool {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
-    text.contains("Python 3.12")
+    text.contains(&format!("Python {PYTHON_VERSION}"))
 }
 
 /// Owns the export directory for the length of an export. Every failure path is

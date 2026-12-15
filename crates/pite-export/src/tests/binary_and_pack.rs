@@ -2,6 +2,7 @@
 //! Unit tests for player binary resolution and single-file packed exports.
 use super::{fixture, opts};
 use crate::*;
+use pite_core::PYTHON_VERSION;
 
 fn bin_opts(platform: &str, binary: Option<PathBuf>) -> ExportOptions {
     ExportOptions {
@@ -236,7 +237,7 @@ fn macos_export_layout_without_bundle() {
     assert!(out.join("bin").join("fixt").is_file());
     assert!(out.join("run.sh").is_file());
     let sh = std::fs::read_to_string(out.join("run.sh")).unwrap();
-    assert!(sh.contains("needs system Python 3.12"));
+    assert!(sh.contains(format!("needs system Python {PYTHON_VERSION}").as_str()));
     assert!(sh.contains("game/scenes/main.ptscn"));
     std::fs::remove_dir_all(&dir).ok();
     std::fs::remove_dir_all(out).ok();

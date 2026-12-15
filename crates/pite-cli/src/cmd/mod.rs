@@ -37,7 +37,7 @@ impl TempStage {
 
 fn try_create_dir_all(path: &PathBuf, context: &str) -> Result<()> {
     fs::create_dir_all(path)
-        .with_context(|| format!("cannot create {} directory {}", &context, path.display()))
+        .with_context(|| format!("cannot create {context} directory {}", path.display()))
 }
 
 impl Drop for TempStage {

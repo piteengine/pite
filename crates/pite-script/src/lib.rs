@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bridges the Pite scene tree and runtime APIs to embedded Python 3.12 scripts.
+//! Bridges the Pite scene tree and runtime APIs to embedded Python scripts.
 
 mod audio;
 pub mod canvas;

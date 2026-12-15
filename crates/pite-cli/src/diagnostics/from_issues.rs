@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use pite_assets::{AssetError, AtlasIssue, SpriteSourceError};
+use pite_core::PYTHON_VERSION;
 use pite_project::ManifestIssue;
 
 use crate::text::Spans;
@@ -31,7 +32,7 @@ impl Finding {
                 Spans::text("The engine needs a Python version to select the right runtime."),
                 Spans::new()
                     .plain("Set ")
-                    .info("python = \"3.12\"")
+                    .info(format!("python = \"{}\"", PYTHON_VERSION))
                     .plain(" under ")
                     .info("[project]")
                     .plain(" in ")

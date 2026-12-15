@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use pite_core::PYTHON_VERSION;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -15,12 +16,12 @@ pub enum ExportError {
 
     #[error(
         "no pinned Python build for {platform}; pass --no-bundle-python to require \
-         system Python 3.12 instead"
+         system Python {PYTHON_VERSION} instead"
     )]
     NoBundledPython { platform: String },
 
     #[error(
-        "export needs system Python 3.12 on PATH (or PITE_PYTHON); \
+        "export needs system Python {PYTHON_VERSION} on PATH (or PITE_PYTHON); \
          the target machine must have it too. Pass --skip-python-check \
          for cross-machine builds, or drop --no-bundle-python to ship a \
          pinned interpreter."

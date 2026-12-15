@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Bundling a pinned CPython 3.12 so an exported game runs on a machine with
-//! no Python installed.
+//! Bundling a pinned CPython so an exported game runs on a machine with no
+//! Python installed.
 //!
 //! Shape follows the "embedded" distribution: the shared library plus a stdlib
 //! **zip** and nothing else. `pite` is a native module registered from Rust, so

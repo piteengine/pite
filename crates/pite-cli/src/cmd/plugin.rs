@@ -505,8 +505,8 @@ mod tests {
 
     #[test]
     fn plugin_add_list_enable_disable_remove_round_trip() {
-        let root = &TempStage::new("plug", "cli").unwrap().path;
-        let _ = fs::remove_dir_all(&root);
+        let stage = TempStage::new("plug", "cli").unwrap();
+        let root = &stage.path;
         let proj = root.join("game");
         let src_plug = root.join("src_plug");
         fs::create_dir_all(&proj).unwrap();
@@ -537,7 +537,5 @@ mod tests {
         let m = load_manifest(&proj).unwrap();
         assert!(!m.plugins.contains_key("hello"));
         assert!(!plugin_dir(&proj, "hello").exists());
-
-        fs::remove_dir_all(&root).ok();
     }
 }

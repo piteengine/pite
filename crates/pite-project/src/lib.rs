@@ -11,6 +11,7 @@ mod trust;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
+use pite_core::{PYTHON_VERSION, VERSION};
 use serde::{Deserialize, Serialize};
 
 pub use error::{ProjectError, Result};
@@ -104,13 +105,13 @@ fn default_name() -> String {
     "my-game".to_string()
 }
 fn default_version() -> String {
-    "0.4.0".to_string()
+    VERSION.to_string()
 }
 fn default_main_scene() -> String {
     "res://scenes/main.ptscn".to_string()
 }
 fn default_python() -> String {
-    "3.12".to_string()
+    PYTHON_VERSION.to_string()
 }
 fn default_window_width() -> u32 {
     1280
@@ -377,7 +378,7 @@ pub fn to_res_path(project_dir: &Path, path: &Path) -> Option<String> {
 
 pub const TEMPLATE_PITE_TOML: &str = r#"[project]
 name = "TEMPLATE_NAME"
-pite_version = "0.4.0"
+pite_version = "0.6.0"
 main_scene = "res://scenes/main.ptscn"
 python = "3.12"
 author = ""
@@ -537,9 +538,9 @@ mod tests {
     fn old_manifest_parses_untouched() {
         let manifest = load_text("[project]\nname = \"old\"\n");
         assert_eq!(manifest.project.name, "old");
-        assert_eq!(manifest.project.pite_version, "0.4.0");
+        assert_eq!(manifest.project.pite_version, VERSION);
         assert_eq!(manifest.project.main_scene, "res://scenes/main.ptscn");
-        assert_eq!(manifest.project.python, "3.12");
+        assert_eq!(manifest.project.python, PYTHON_VERSION);
         assert_eq!(manifest.project.author, "");
         assert_eq!(manifest.project.icon, "");
         assert_eq!(manifest.project.window_width, 1280);
