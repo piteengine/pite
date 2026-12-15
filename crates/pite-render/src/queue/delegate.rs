@@ -8,6 +8,14 @@ macro_rules! delegate_renderer2d_to_shared {
             Ok(())
         }
 
+        fn set_environment(&mut self, env: &crate::RenderEnvironment) {
+            self.shared.env = env.clone();
+        }
+
+        fn submit_sprite(&mut self, cmd: crate::DrawSpriteCmd<'_>) -> anyhow::Result<()> {
+            self.shared.queue_sprite_cmd(cmd)
+        }
+
         fn draw_sprite(
             &mut self,
             texture: &str,

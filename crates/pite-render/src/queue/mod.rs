@@ -11,11 +11,13 @@ use wgpu::util::DeviceExt;
 
 use crate::atlas::Atlas;
 use crate::pipeline::{
-    bind_group, upload, GpuTexture, SpriteInstance, FULL_UV, QUAD_INDICES, UNIT_QUAD_VERTS,
+    bind_group, upload, GpuTexture, SpriteInstance, SpritePipelines, FULL_UV, QUAD_INDICES,
+    UNIT_QUAD_VERTS,
 };
-use crate::text;
+use crate::post_process::PostProcessPass;
+use crate::{text, DrawSpriteCmd, RenderEnvironment, RenderLayer};
 
-pub(crate) use batch::{build_groups, encode_groups, frame_uv, QueuedSprite, SpriteBatch};
+pub(crate) use batch::{build_groups, encode_pass, frame_uv, QueuedSprite, SpriteBatch};
 pub(crate) use delegate::delegate_renderer2d_to_shared;
 /// The GPU objects, caches, sprite queue and camera that the surface and
 /// offscreen paths share. Only submission (and readback) differs between them,
@@ -23,7 +25,7 @@ pub(crate) use delegate::delegate_renderer2d_to_shared;
 pub(crate) struct SharedQueue {
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
-    pipeline: wgpu::RenderPipeline,
+    pub(crate) pipelines: SpritePipelines,
     sampler: wgpu::Sampler,
     tex_layout: wgpu::BindGroupLayout,
     textures: Vec<Option<GpuTexture>>,
@@ -42,6 +44,7 @@ pub(crate) struct SharedQueue {
     sprite_atlases: std::collections::HashMap<String, Atlas>,
     cam: (f64, f64),
     zoom: f64,
+    pub(crate) env: RenderEnvironment,
     quad_vbuf: wgpu::Buffer,
     quad_ibuf: wgpu::Buffer,
     instance_buf: wgpu::Buffer,
@@ -52,7 +55,7 @@ impl SharedQueue {
     pub(crate) fn new(
         device: wgpu::Device,
         queue: wgpu::Queue,
-        pipeline: wgpu::RenderPipeline,
+        pipelines: SpritePipelines,
         sampler: wgpu::Sampler,
         tex_layout: wgpu::BindGroupLayout,
     ) -> Result<Self> {
@@ -76,7 +79,7 @@ impl SharedQueue {
         Ok(Self {
             device,
             queue,
-            pipeline,
+            pipelines,
             sampler,
             tex_layout,
             textures: Vec::new(),
@@ -95,6 +98,7 @@ impl SharedQueue {
             sprite_atlases: std::collections::HashMap::new(),
             cam: (0.0, 0.0),
             zoom: 1.0,
+            env: RenderEnvironment::default(),
             quad_vbuf,
             quad_ibuf,
             instance_buf,
@@ -237,6 +241,35 @@ impl SharedQueue {
         self.queue_sprite_tinted(texture, frame, world, rotation, 0, [255, 255, 255, 255])
     }
 
+    pub(crate) fn queue_sprite_cmd(&mut self, cmd: DrawSpriteCmd<'_>) -> Result<()> {
+        let order = self.next_order();
+        let (uv, size_px) = match (cmd.uv, cmd.size_px, cmd.frame) {
+            (Some(uv), Some(sz), _) => (uv, Some((sz.0.round() as u32, sz.1.round() as u32))),
+            (_, _, Some(frame_name)) => {
+                let (uv, sz) = frame_uv(&mut self.sprite_atlases, cmd.texture, frame_name)?;
+                (uv, Some(sz))
+            }
+            _ => (FULL_UV, None),
+        };
+        let texture_id = self.texture_id_for(cmd.texture);
+        let clip_rect = self.current_clip();
+        self.queue_list.push(QueuedSprite {
+            texture_id,
+            world: cmd.pos,
+            size_world: None,
+            size_px,
+            uv,
+            rotation: cmd.rotation as f32,
+            color: cmd.color,
+            z_index: cmd.z_index,
+            order,
+            clip_rect,
+            blend_mode: cmd.blend_mode,
+            layer: cmd.layer,
+        });
+        Ok(())
+    }
+
     pub(crate) fn queue_sprite_tinted(
         &mut self,
         texture: &str,
@@ -246,29 +279,12 @@ impl SharedQueue {
         z_index: i32,
         color: [u8; 4],
     ) -> Result<()> {
-        let order = self.next_order();
-        let (uv, size_px) = match frame {
-            Some(frame_name) => {
-                let (uv, size_px) = frame_uv(&mut self.sprite_atlases, texture, frame_name)?;
-                (uv, Some(size_px))
-            }
-            None => (FULL_UV, None),
-        };
-        let texture_id = self.texture_id_for(texture);
-        let clip_rect = self.current_clip();
-        self.queue_list.push(QueuedSprite {
-            texture_id,
-            world,
-            size_world: None,
-            size_px,
-            uv,
-            rotation,
-            color,
-            z_index,
-            order,
-            clip_rect,
-        });
-        Ok(())
+        let mut cmd = DrawSpriteCmd::new(texture, world);
+        cmd.frame = frame;
+        cmd.rotation = rotation as f64;
+        cmd.z_index = z_index;
+        cmd.color = color;
+        self.queue_sprite_cmd(cmd)
     }
 
     // Intentional: Item is private and arguments are semantically separated.
@@ -297,8 +313,41 @@ impl SharedQueue {
             z_index,
             order,
             clip_rect,
+            blend_mode: crate::BlendMode::Normal,
+            layer: RenderLayer::World,
         });
         Ok(())
+    }
+
+    /// Encode the full 3-stage frame: World Pass -> PostProcessPass -> UI Overlay Pass.
+    pub(crate) fn encode_frame(
+        &mut self,
+        post: &mut PostProcessPass,
+        target_view: &wgpu::TextureView,
+        target_size: (u32, u32),
+    ) -> wgpu::CommandBuffer {
+        let env = self.env.clone();
+        let scene_size = post.ensure_scene_target(&self.device, target_size, &env);
+        post.write_uniforms(&self.queue, target_size, &env);
+
+        let batches = self.build(scene_size);
+        let mut world_batches: Vec<&SpriteBatch> = Vec::new();
+        let mut ui_batches: Vec<&SpriteBatch> = Vec::new();
+        for batch in &batches {
+            if !env.dither_ui && batch.layer == RenderLayer::UiOverlay {
+                ui_batches.push(batch);
+            } else {
+                world_batches.push(batch);
+            }
+        }
+
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encode_pass(&mut encoder, self, &world_batches, post.scene_view(), true);
+        post.encode(&mut encoder, target_view);
+        if !ui_batches.is_empty() {
+            encode_pass(&mut encoder, self, &ui_batches, target_view, false);
+        }
+        encoder.finish()
     }
 
     pub(crate) fn queue_rect(&mut self, world: (f64, f64), size: (f64, f64), color: [u8; 4]) {

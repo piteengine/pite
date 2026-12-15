@@ -6,12 +6,15 @@ use anyhow::Result;
 use crate::atlas::{self, Atlas};
 use crate::coords::{screen_to_ndc, world_to_screen};
 use crate::pipeline::{SpriteInstance, FULL_UV};
+use crate::{BlendMode, RenderLayer};
 
 use super::SharedQueue;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SpriteBatch {
     pub(crate) texture_id: u32,
     pub(crate) clip_rect: [u32; 4],
+    pub(crate) blend_mode: BlendMode,
+    pub(crate) layer: RenderLayer,
     pub(crate) instance_range: std::ops::Range<u32>,
 }
 
@@ -28,6 +31,8 @@ pub(crate) struct QueuedSprite {
     pub(crate) z_index: i32,
     pub(crate) order: usize,
     pub(crate) clip_rect: Option<[f64; 4]>,
+    pub(crate) blend_mode: BlendMode,
+    pub(crate) layer: RenderLayer,
 }
 
 impl QueuedSprite {
@@ -43,13 +48,17 @@ impl QueuedSprite {
             z_index,
             order,
             clip_rect: None,
+            blend_mode: BlendMode::Normal,
+            layer: RenderLayer::World,
         }
     }
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 struct SpriteSortKey {
+    layer: u8,
     z_index: i32,
+    blend: u8,
     texture_id: u32,
     order: u32,
 }
@@ -70,7 +79,17 @@ pub(crate) fn build_groups(
         .map(|(idx, s)| {
             (
                 SpriteSortKey {
+                    layer: match s.layer {
+                        RenderLayer::World => 0,
+                        RenderLayer::UiOverlay => 1,
+                    },
                     z_index: s.z_index,
+                    blend: match s.blend_mode {
+                        BlendMode::Normal => 0,
+                        BlendMode::Additive => 1,
+                        BlendMode::Multiply => 2,
+                        BlendMode::Screen => 3,
+                    },
                     texture_id: s.texture_id,
                     order: (s.order & 0xffff_ffff) as u32,
                 },
@@ -128,7 +147,11 @@ pub(crate) fn build_groups(
         };
 
         if let Some(last) = batches.last_mut() {
-            if last.texture_id == sprite.texture_id && last.clip_rect == pixel_clip {
+            if last.texture_id == sprite.texture_id
+                && last.clip_rect == pixel_clip
+                && last.blend_mode == sprite.blend_mode
+                && last.layer == sprite.layer
+            {
                 instances.push(instance);
                 last.instance_range.end += 1;
                 continue;
@@ -139,6 +162,8 @@ pub(crate) fn build_groups(
         batches.push(SpriteBatch {
             texture_id: sprite.texture_id,
             clip_rect: pixel_clip,
+            blend_mode: sprite.blend_mode,
+            layer: sprite.layer,
             instance_range: start..start + 1,
         });
     }
@@ -163,55 +188,62 @@ pub(crate) fn frame_uv(
     Ok((found.uv(atlas.size), (found.w, found.h)))
 }
 
-/// Encode one render pass drawing pre-built batches into `view`.
-pub(crate) fn encode_groups(
+/// Encode one render pass drawing `batches` into `view`.
+pub(crate) fn encode_pass(
+    encoder: &mut wgpu::CommandEncoder,
     shared: &SharedQueue,
-    batches: &[SpriteBatch],
+    batches: &[&SpriteBatch],
     view: &wgpu::TextureView,
-) -> wgpu::CommandBuffer {
-    let mut encoder = shared.device.create_command_encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("pite pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.07,
-                        g: 0.07,
-                        b: 0.10,
-                        a: 1.0,
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-                depth_slice: None,
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pass.set_pipeline(&shared.pipeline);
-        pass.set_vertex_buffer(0, shared.quad_vbuf.slice(..));
-        pass.set_index_buffer(shared.quad_ibuf.slice(..), wgpu::IndexFormat::Uint16);
-        pass.set_vertex_buffer(1, shared.instance_buf.slice(..));
-        for batch in batches {
-            if batch.instance_range.is_empty() {
-                continue;
-            }
-            let Some(Some(tex)) = shared.textures.get(batch.texture_id as usize) else {
-                continue;
-            };
-            pass.set_scissor_rect(
-                batch.clip_rect[0],
-                batch.clip_rect[1],
-                batch.clip_rect[2],
-                batch.clip_rect[3],
-            );
-            pass.set_bind_group(0, &tex.bind_group, &[]);
-            pass.draw_indexed(0..6, 0, batch.instance_range.clone());
+    clear: bool,
+) {
+    let load = if clear {
+        wgpu::LoadOp::Clear(wgpu::Color {
+            r: 0.07,
+            g: 0.07,
+            b: 0.10,
+            a: 1.0,
+        })
+    } else {
+        wgpu::LoadOp::Load
+    };
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("pite pass"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load,
+                store: wgpu::StoreOp::Store,
+            },
+            depth_slice: None,
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.set_vertex_buffer(0, shared.quad_vbuf.slice(..));
+    pass.set_index_buffer(shared.quad_ibuf.slice(..), wgpu::IndexFormat::Uint16);
+    pass.set_vertex_buffer(1, shared.instance_buf.slice(..));
+    let mut active_blend: Option<BlendMode> = None;
+    for batch in batches {
+        if batch.instance_range.is_empty() {
+            continue;
         }
+        let Some(Some(tex)) = shared.textures.get(batch.texture_id as usize) else {
+            continue;
+        };
+        if active_blend != Some(batch.blend_mode) {
+            pass.set_pipeline(shared.pipelines.for_mode(batch.blend_mode));
+            active_blend = Some(batch.blend_mode);
+        }
+        pass.set_scissor_rect(
+            batch.clip_rect[0],
+            batch.clip_rect[1],
+            batch.clip_rect[2],
+            batch.clip_rect[3],
+        );
+        pass.set_bind_group(0, &tex.bind_group, &[]);
+        pass.draw_indexed(0..6, 0, batch.instance_range.clone());
     }
-    encoder.finish()
 }
