@@ -16,7 +16,8 @@ use pite_project::{
 };
 use serde::Serialize;
 
-use crate::cmd::vendor::vendor_provides;
+use super::vendor::vendor_provides;
+use super::{try_create_dir_all, TempStage};
 use crate::output::{Outcome, SCHEMA_VERSION};
 use crate::text::Spans;
 use crate::ui::{BarTone, Cell, Table, Ui};
@@ -100,38 +101,6 @@ struct NewPluginData {
     schema_version: u32,
     id: String,
     path: String,
-}
-
-struct TempStage {
-    path: PathBuf,
-}
-
-impl TempStage {
-    fn new(tag: &str) -> Result<Self> {
-        let timestamp = unique_timestamp();
-        let process_id = std::process::id();
-        let path = std::env::temp_dir().join(format!("pite-plugin-{tag}-{process_id}-{timestamp}"));
-        try_create_dir_all(&path, "staging")?;
-        Ok(Self { path })
-    }
-}
-
-fn unique_timestamp() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0)
-}
-
-fn try_create_dir_all(path: &PathBuf, context: &str) -> Result<()> {
-    fs::create_dir_all(path)
-        .with_context(|| format!("cannot create {} directory {}", &context, path.display()))
-}
-
-impl Drop for TempStage {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
 }
 
 pub fn run(ui: &mut Ui, action: PluginAction) -> Result<Outcome> {
@@ -271,7 +240,7 @@ fn cmd_add(
     rev: Option<&str>,
     name_override: Option<&str>,
 ) -> Result<Outcome> {
-    let stage = TempStage::new("add")?;
+    let stage = TempStage::new("plugin", "add")?;
     ui.step(&format!("fetching plugin from {source}"));
     fetch_source(source, rev, &stage.path)?;
 
@@ -536,7 +505,7 @@ mod tests {
 
     #[test]
     fn plugin_add_list_enable_disable_remove_round_trip() {
-        let root = std::env::temp_dir().join(format!("pite-plug-cli-{}", std::process::id()));
+        let root = &TempStage::new("plug", "cli").unwrap().path;
         let _ = fs::remove_dir_all(&root);
         let proj = root.join("game");
         let src_plug = root.join("src_plug");

@@ -17,6 +17,7 @@ mod wheel;
 
 pub use wheel::{find_wheel, normalize_dist, parse_wheel_filename, sha256_file, vendor_provides};
 
+use crate::cmd::TempStage;
 use crate::output::{Outcome, SCHEMA_VERSION};
 use crate::text::{capitalize, Spans};
 use crate::ui::{BarTone, Cell, Table, Ui};
@@ -163,9 +164,7 @@ fn add(ui: &mut Ui, spec: &str) -> Result<Outcome> {
             .plain(" via pip…"),
     );
     let requested = normalize_dist(pinned.split("==").next().unwrap_or(&pinned));
-    let tmp = std::env::temp_dir().join(format!("pite-vendor-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp)?;
+    let tmp = &TempStage::new("vendor", "temp")?.path;
     pip_download(&pinned, &tmp)?;
     let mut wheels: Vec<PathBuf> = std::fs::read_dir(&tmp)?
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -506,7 +505,7 @@ mod tests {
 
     #[test]
     fn vendor_provides_sees_zips() {
-        let dir = std::env::temp_dir().join(format!("pite-vp-{}", std::process::id()));
+        let dir = &TempStage::new("vendor", "test").unwrap().path;
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(!vendor_provides(&dir, "anything"));
@@ -524,9 +523,7 @@ mod tests {
 
     #[cfg(unix)]
     fn fake_project(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("pite-vendor-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = &TempStage::new("vendor", tag)?.path;
         std::fs::write(dir.join("pite.toml"), "[project]\nname = \"t\"\n").unwrap();
         dir
     }
@@ -535,9 +532,7 @@ mod tests {
     #[test]
     fn add_verify_remove_round_trip() {
         let _guard = SERIAL.lock().unwrap();
-        let wheels = std::env::temp_dir().join(format!("pite-vw-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&wheels);
-        std::fs::create_dir_all(&wheels).unwrap();
+        let wheels = &TempStage::new("vendor", "wheel-remove")?.path;
         make_wheel(&wheels, "demo", "1.0");
         make_wheel(&wheels, "dep", "2.0");
         let fake = wheels.join("pip");
@@ -582,7 +577,7 @@ mod tests {
     #[test]
     fn remove_deletes_artifact_and_row() {
         let _guard = SERIAL.lock().unwrap();
-        let wheels = std::env::temp_dir().join(format!("pite-vw2-{}", std::process::id()));
+        let wheels = &TempStage::new("vendor", "wheel-remove")?.path;
         let _ = std::fs::remove_dir_all(&wheels);
         std::fs::create_dir_all(&wheels).unwrap();
         make_wheel(&wheels, "solo", "3.0");

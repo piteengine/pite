@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::orphan_findings;
 use super::walk::{script_imports, Walker};
+use crate::cmd::TempStage;
 use crate::diagnostics::{Kind, Severity};
 
 const FIXTURE_SCENE: &str = r#"format_version = 1
@@ -27,7 +28,10 @@ texture = "res://assets/gone.png"
 "#;
 
 fn fixture_root(n: u32) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("pite-check-test-{}-{n}", std::process::id()));
+    let dir = TempStage::new("check-test", &n.to_string())
+        .unwrap()
+        .path
+        .clone();
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("scenes")).expect("create scenes dir");
     std::fs::create_dir_all(dir.join("assets")).expect("create assets dir");
