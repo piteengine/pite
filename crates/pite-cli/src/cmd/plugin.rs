@@ -4,8 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::{fs, io};
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use clap::Subcommand;
 use pite_export::Progress;
 use pite_project::{
@@ -15,6 +16,7 @@ use pite_project::{
 };
 use serde::Serialize;
 
+use crate::cmd::vendor::vendor_provides;
 use crate::output::{Outcome, SCHEMA_VERSION};
 use crate::text::Spans;
 use crate::ui::{BarTone, Cell, Table, Ui};
@@ -106,21 +108,29 @@ struct TempStage {
 
 impl TempStage {
     fn new(tag: &str) -> Result<Self> {
-        let unique = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let path =
-            std::env::temp_dir().join(format!("pite-plugin-{tag}-{}-{unique}", std::process::id()));
-        std::fs::create_dir_all(&path)
-            .with_context(|| format!("cannot create staging directory {}", path.display()))?;
+        let timestamp = unique_timestamp();
+        let process_id = std::process::id();
+        let path = std::env::temp_dir().join(format!("pite-plugin-{tag}-{process_id}-{timestamp}"));
+        try_create_dir_all(&path, "staging")?;
         Ok(Self { path })
     }
 }
 
+fn unique_timestamp() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
+
+fn try_create_dir_all(path: &PathBuf, context: &str) -> Result<()> {
+    fs::create_dir_all(path)
+        .with_context(|| format!("cannot create {} directory {}", &context, path.display()))
+}
+
 impl Drop for TempStage {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
+        let _ = fs::remove_dir_all(&self.path);
     }
 }
 
@@ -145,8 +155,8 @@ pub fn run(ui: &mut Ui, action: PluginAction) -> Result<Outcome> {
 }
 
 fn copy_dir_clean(src: &Path, dst: &Path) -> Result<()> {
-    std::fs::create_dir_all(dst)?;
-    for entry in std::fs::read_dir(src)? {
+    try_create_dir_all(&dst.to_path_buf(), "destination")?;
+    for entry in fs::read_dir(src)? {
         let entry = entry?;
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
@@ -158,14 +168,14 @@ fn copy_dir_clean(src: &Path, dst: &Path) -> Result<()> {
         if entry.file_type()?.is_dir() {
             copy_dir_clean(&from, &to)?;
         } else {
-            std::fs::copy(&from, &to)?;
+            fs::copy(&from, &to)?;
         }
     }
     Ok(())
 }
 
 fn extract_zip_to(zip_path: &Path, dst: &Path) -> Result<()> {
-    let file = std::fs::File::open(zip_path)
+    let file = fs::File::open(zip_path)
         .with_context(|| format!("cannot open archive {}", zip_path.display()))?;
     let mut archive = zip::ZipArchive::new(file)?;
     for i in 0..archive.len() {
@@ -175,31 +185,31 @@ fn extract_zip_to(zip_path: &Path, dst: &Path) -> Result<()> {
         };
         let out_path = dst.join(&rel);
         if entry.is_dir() {
-            std::fs::create_dir_all(&out_path)?;
+            try_create_dir_all(&out_path, "plugin")?;
         } else {
             if let Some(parent) = out_path.parent() {
-                std::fs::create_dir_all(parent)?;
+                try_create_dir_all(&parent.to_path_buf(), "plugin")?;
             }
-            let mut out = std::fs::File::create(&out_path)?;
-            std::io::copy(&mut entry, &mut out)?;
+            let mut out = fs::File::create(&out_path)?;
+            io::copy(&mut entry, &mut out)?;
         }
     }
     // Unwrap a single top-level directory (typical for GitHub/zipballs) when
     // `plugin.toml` lives inside that single child directory.
     if !dst.join(PLUGIN_MANIFEST_FILE).is_file() {
-        let dirs: Vec<PathBuf> = std::fs::read_dir(dst)?
+        let dirs: Vec<PathBuf> = fs::read_dir(dst)?
             .filter_map(|e| e.ok())
             .map(|e| e.path())
             .filter(|p| p.is_dir())
             .collect();
         if dirs.len() == 1 && dirs[0].join(PLUGIN_MANIFEST_FILE).is_file() {
             let nested = &dirs[0];
-            for entry in std::fs::read_dir(nested)? {
+            for entry in fs::read_dir(nested)? {
                 let entry = entry?;
                 let target = dst.join(entry.file_name());
-                std::fs::rename(entry.path(), target)?;
+                fs::rename(entry.path(), target)?;
             }
-            let _ = std::fs::remove_dir_all(nested);
+            let _ = fs::remove_dir_all(nested);
         }
     }
     Ok(())
@@ -223,13 +233,13 @@ fn fetch_source(source: &str, rev: Option<&str>, stage_dir: &Path) -> Result<()>
                 .status()
                 .context("failed to invoke curl to download plugin archive")?;
             if !status.success() {
-                anyhow::bail!("curl failed downloading plugin archive from {source}");
+                bail!("curl failed downloading plugin archive from {source}");
             }
             let unpack_dir = stage_dir.join("_unpack");
             extract_zip_to(&zip_file, &unpack_dir)?;
-            let _ = std::fs::remove_file(&zip_file);
+            let _ = fs::remove_file(&zip_file);
             copy_dir_clean(&unpack_dir, stage_dir)?;
-            let _ = std::fs::remove_dir_all(&unpack_dir);
+            let _ = fs::remove_dir_all(&unpack_dir);
             return Ok(());
         }
     }
@@ -247,10 +257,10 @@ fn fetch_source(source: &str, rev: Option<&str>, stage_dir: &Path) -> Result<()>
         .status()
         .context("failed to invoke git to clone plugin")?;
     if !status.success() {
-        anyhow::bail!("git clone failed for {git_url}");
+        bail!("git clone failed for {git_url}");
     }
     copy_dir_clean(&clone_dir, stage_dir)?;
-    let _ = std::fs::remove_dir_all(&clone_dir);
+    let _ = fs::remove_dir_all(&clone_dir);
     Ok(())
 }
 
@@ -275,12 +285,12 @@ fn cmd_add(
         .map(str::to_string)
         .unwrap_or_else(|| plugin_manifest.id.clone());
     if !is_valid_plugin_id(&id) {
-        anyhow::bail!("plugin id `{id}` must be a valid snake_case Python identifier");
+        bail!("plugin id `{id}` must be a valid snake_case Python identifier");
     }
 
     let dest = plugin_dir(root, &id);
     if dest.exists() {
-        anyhow::bail!(
+        bail!(
             "plugin `{id}` already exists at {}; run `pite plugin remove {id}` first",
             dest.display()
         );
@@ -331,7 +341,7 @@ fn cmd_add(
 
 fn cmd_set_enabled(ui: &mut Ui, root: &Path, id: &str, enable: bool) -> Result<Outcome> {
     if !is_valid_plugin_id(id) {
-        anyhow::bail!("plugin id `{id}` must be a valid snake_case Python identifier");
+        bail!("plugin id `{id}` must be a valid snake_case Python identifier");
     }
     let dir = plugin_dir(root, id);
     if enable {
@@ -342,11 +352,11 @@ fn cmd_set_enabled(ui: &mut Ui, root: &Path, id: &str, enable: bool) -> Result<O
             )
         })?;
         if pm.id != id {
-            anyhow::bail!("plugin manifest id `{}` does not match `{id}`", pm.id);
+            bail!("plugin manifest id `{}` does not match `{id}`", pm.id);
         }
         let vendor_dir = root.join("vendor");
         for (pkg, spec) in &pm.dependencies {
-            if !crate::cmd::vendor::vendor_provides(&vendor_dir, pkg) {
+            if !vendor_provides(&vendor_dir, pkg) {
                 ui.info(
                     Spans::new()
                         .plain("Warning: plugin ")
@@ -390,11 +400,10 @@ fn cmd_remove(ui: &mut Ui, root: &Path, id: &str) -> Result<Outcome> {
     let dir = plugin_dir(root, id);
     let had_dir = dir.exists();
     if had_dir {
-        std::fs::remove_dir_all(&dir)
-            .with_context(|| format!("cannot remove {}", dir.display()))?;
+        fs::remove_dir_all(&dir).with_context(|| format!("cannot remove {}", dir.display()))?;
     }
     if !had_entry && !had_dir {
-        anyhow::bail!("plugin `{id}` is not installed or configured");
+        bail!("plugin `{id}` is not installed or configured");
     }
     ui.success(Spans::new().plain("Removed plugin ").strong(id));
     Outcome::completed(RemoveData {
@@ -407,7 +416,7 @@ fn cmd_list(ui: &mut Ui, root: &Path) -> Result<Outcome> {
     let manifest = load_manifest(root)?;
     let mut ids: BTreeSet<String> = manifest.plugins.keys().cloned().collect();
     let plugins_root = root.join(PLUGINS_DIR);
-    if let Ok(entries) = std::fs::read_dir(&plugins_root) {
+    if let Ok(entries) = fs::read_dir(&plugins_root) {
         for entry in entries.filter_map(|e| e.ok()) {
             if entry.path().join(PLUGIN_MANIFEST_FILE).is_file() {
                 if let Some(name) = entry.file_name().to_str() {
@@ -470,11 +479,11 @@ fn cmd_list(ui: &mut Ui, root: &Path) -> Result<Outcome> {
 
 fn cmd_new(ui: &mut Ui, root: &Path, id: &str) -> Result<Outcome> {
     if !is_valid_plugin_id(id) {
-        anyhow::bail!("plugin id `{id}` must be a valid snake_case Python identifier");
+        bail!("plugin id `{id}` must be a valid snake_case Python identifier");
     }
     let dir = plugin_dir(root, id);
     if dir.exists() {
-        anyhow::bail!("plugin `{id}` already exists at {}", dir.display());
+        bail!("plugin `{id}` already exists at {}", dir.display());
     }
 
     let pm = PluginManifest {
@@ -491,12 +500,12 @@ fn cmd_new(ui: &mut Ui, root: &Path, id: &str) -> Result<Outcome> {
         dependencies: BTreeMap::new(),
     };
     save_plugin_manifest(&dir, &pm)?;
-    std::fs::write(dir.join("__init__.py"), "")?;
-    std::fs::write(
+    fs::write(dir.join("__init__.py"), "")?;
+    fs::write(
         dir.join("runtime.py"),
         "import pite\n\n\nclass Plugin:\n    def on_ready(self):\n        pass\n",
     )?;
-    std::fs::write(
+    fs::write(
         dir.join("editor.py"),
         "class EditorPlugin:\n    def on_enable(self, editor):\n        pass\n",
     )?;
@@ -528,18 +537,18 @@ mod tests {
     #[test]
     fn plugin_add_list_enable_disable_remove_round_trip() {
         let root = std::env::temp_dir().join(format!("pite-plug-cli-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root);
         let proj = root.join("game");
         let src_plug = root.join("src_plug");
-        std::fs::create_dir_all(&proj).unwrap();
-        std::fs::create_dir_all(&src_plug).unwrap();
-        std::fs::write(proj.join("pite.toml"), "[project]\nname = \"g\"\n").unwrap();
-        std::fs::write(
+        fs::create_dir_all(&proj).unwrap();
+        fs::create_dir_all(&src_plug).unwrap();
+        fs::write(proj.join("pite.toml"), "[project]\nname = \"g\"\n").unwrap();
+        fs::write(
             src_plug.join(PLUGIN_MANIFEST_FILE),
             "id = \"hello\"\nversion = \"0.2.0\"\n",
         )
         .unwrap();
-        std::fs::write(src_plug.join("__init__.py"), "").unwrap();
+        fs::write(src_plug.join("__init__.py"), "").unwrap();
 
         let mut ui = Ui::silent();
         cmd_add(&mut ui, &proj, &src_plug.to_string_lossy(), None, None).unwrap();
@@ -560,6 +569,6 @@ mod tests {
         assert!(!m.plugins.contains_key("hello"));
         assert!(!plugin_dir(&proj, "hello").exists());
 
-        std::fs::remove_dir_all(&root).ok();
+        fs::remove_dir_all(&root).ok();
     }
 }

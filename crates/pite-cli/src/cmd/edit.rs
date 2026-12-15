@@ -25,7 +25,10 @@ pub fn run(ui: &mut Ui, scene: Option<&str>) -> Result<Outcome> {
             .strong(&label),
     );
     pite_editor::launch(&path)?;
-    // Emitted on exit only: the editor session is the command's lifetime.
+    report_on_exit(label)
+}
+
+fn report_on_exit(label: String) -> Result<Outcome> {
     Outcome::completed(EditData {
         schema_version: SCHEMA_VERSION,
         scene: label,
