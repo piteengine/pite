@@ -521,19 +521,20 @@ mod tests {
     const FAKE_PIP: &str = "#!/bin/sh\ndest=\"\"\nprev=\"\"\nfor a in \"$@\"; do\n  if [ \"$prev\" = \"-d\" ]; then dest=\"$a\"; fi\n  prev=\"$a\"\ndone\ncp \"$PITE_FAKE_WHEELS\"/*.whl \"$dest\"/\n";
 
     #[cfg(unix)]
-    fn fake_project(tag: &str) -> PathBuf {
-        let dir = &TempStage::new("vendor", tag)?.path;
-        std::fs::write(dir.join("pite.toml"), "[project]\nname = \"t\"\n").unwrap();
-        dir
+    fn fake_project(tag: &str) -> TempStage {
+        let stage = TempStage::new("vendor", tag).unwrap();
+        std::fs::write(stage.path.join("pite.toml"), "[project]\nname = \"t\"\n").unwrap();
+        stage
     }
 
     #[cfg(unix)]
     #[test]
     fn add_verify_remove_round_trip() {
         let _guard = SERIAL.lock().unwrap();
-        let wheels = &TempStage::new("vendor", "wheel-remove")?.path;
-        make_wheel(&wheels, "demo", "1.0");
-        make_wheel(&wheels, "dep", "2.0");
+        let wheels_stage = TempStage::new("vendor", "wheel-roundtrip").unwrap();
+        let wheels = &wheels_stage.path;
+        make_wheel(wheels, "demo", "1.0");
+        make_wheel(wheels, "dep", "2.0");
         let fake = wheels.join("pip");
         std::fs::write(&fake, FAKE_PIP).unwrap();
         #[cfg(unix)]
@@ -541,13 +542,14 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        let dir = fake_project("roundtrip");
+        let dir_stage = fake_project("roundtrip");
+        let dir = &dir_stage.path;
         let prev = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&dir).unwrap();
+        std::env::set_current_dir(dir).unwrap();
         std::env::set_var("PITE_PIP_BIN", &fake);
-        std::env::set_var("PITE_FAKE_WHEELS", &wheels);
+        std::env::set_var("PITE_FAKE_WHEELS", wheels);
         add(&mut Ui::silent(), "demo==1.0").unwrap();
-        let manifest = pite_project::load_manifest(&dir).unwrap();
+        let manifest = pite_project::load_manifest(dir).unwrap();
         assert!(manifest.vendor["demo"].direct);
         assert!(!manifest.vendor["dep"].direct);
         assert!(dir
@@ -568,18 +570,15 @@ mod tests {
         std::env::remove_var("PITE_PIP_BIN");
         std::env::remove_var("PITE_FAKE_WHEELS");
         std::env::set_current_dir(&prev).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        let _ = std::fs::remove_dir_all(&wheels);
     }
 
     #[cfg(unix)]
     #[test]
     fn remove_deletes_artifact_and_row() {
         let _guard = SERIAL.lock().unwrap();
-        let wheels = &TempStage::new("vendor", "wheel-remove")?.path;
-        let _ = std::fs::remove_dir_all(&wheels);
-        std::fs::create_dir_all(&wheels).unwrap();
-        make_wheel(&wheels, "solo", "3.0");
+        let wheels_stage = TempStage::new("vendor", "wheel-remove").unwrap();
+        let wheels = &wheels_stage.path;
+        make_wheel(wheels, "solo", "3.0");
         let fake = wheels.join("pip");
         std::fs::write(&fake, FAKE_PIP).unwrap();
         #[cfg(unix)]
@@ -587,14 +586,15 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        let dir = fake_project("remove");
+        let dir_stage = fake_project("remove");
+        let dir = &dir_stage.path;
         let prev = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&dir).unwrap();
+        std::env::set_current_dir(dir).unwrap();
         std::env::set_var("PITE_PIP_BIN", &fake);
-        std::env::set_var("PITE_FAKE_WHEELS", &wheels);
+        std::env::set_var("PITE_FAKE_WHEELS", wheels);
         add(&mut Ui::silent(), "solo").unwrap();
         remove(&mut Ui::silent(), "solo").unwrap();
-        let manifest = pite_project::load_manifest(&dir).unwrap();
+        let manifest = pite_project::load_manifest(dir).unwrap();
         assert!(manifest.vendor.is_empty());
         assert!(!dir
             .join("vendor")
@@ -604,7 +604,5 @@ mod tests {
         std::env::remove_var("PITE_PIP_BIN");
         std::env::remove_var("PITE_FAKE_WHEELS");
         std::env::set_current_dir(&prev).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        let _ = std::fs::remove_dir_all(&wheels);
     }
 }
