@@ -47,6 +47,9 @@ pub(crate) enum NodeDraw {
         pos: (f64, f64),
         rotation: f32,
         modulate: [u8; 4],
+        blend_mode: pite_render::BlendMode,
+        layer: pite_render::RenderLayer,
+        shader: Option<String>,
         z_index: i32,
         y_sort: bool,
     },
@@ -139,6 +142,9 @@ pub(crate) fn extract_draw(
             pos,
             rotation: prop_num_in(schemas, node, "rotation"),
             modulate: color_or("modulate", [255, 255, 255, 255]),
+            blend_mode: parse_blend(node.props.get_str("blend_mode")),
+            layer: pite_render::RenderLayer::World,
+            shader: non_empty_str("shader"),
             z_index,
             y_sort,
         }),
@@ -212,15 +218,77 @@ pub(crate) fn button_size(node: &pite_core::Node) -> (f64, f64) {
     }
 }
 
+#[derive(Clone, Copy)]
+struct DrawCtx {
+    cam: (f64, f64),
+    elapsed: f64,
+    offset: (f64, f64),
+    layer: pite_render::RenderLayer,
+}
+
+fn apply_ctx(mut draw: NodeDraw, ctx: DrawCtx) -> NodeDraw {
+    match &mut draw {
+        NodeDraw::Sprite { pos, layer, .. } => {
+            pos.0 += ctx.offset.0;
+            pos.1 += ctx.offset.1;
+            *layer = ctx.layer;
+        }
+        NodeDraw::SpriteStack { pos, .. }
+        | NodeDraw::AnimatedSprite { pos, .. }
+        | NodeDraw::Text { pos, .. }
+        | NodeDraw::Button { pos, .. }
+        | NodeDraw::TileMap { pos, .. } => {
+            pos.0 += ctx.offset.0;
+            pos.1 += ctx.offset.1;
+        }
+        NodeDraw::PushClip(_) | NodeDraw::PopClip => {}
+    }
+    draw
+}
+
 fn collect_draws(
     schemas: &NodeSchemaRegistry,
     tree: &pite_core::NodeTree,
     id: &pite_core::NodeId,
+    ctx: DrawCtx,
     out: &mut Vec<NodeDraw>,
 ) {
     let Some(node) = tree.get(id) else {
         return;
     };
+    let mut child_ctx = ctx;
+    if node.type_name == "CanvasLayer" {
+        let layer_num = node.props.get_i64("layer").unwrap_or(1);
+        let follow = node.props.get_bool("follow_viewport").unwrap_or(false);
+        let off = node.props.get_vec2("offset").unwrap_or((0.0, 0.0));
+        child_ctx.layer = if layer_num >= 0 {
+            pite_render::RenderLayer::UiOverlay
+        } else {
+            pite_render::RenderLayer::World
+        };
+        if !follow {
+            child_ctx.offset = (
+                ctx.offset.0 + ctx.cam.0 + off.0,
+                ctx.offset.1 + ctx.cam.1 + off.1,
+            );
+        } else {
+            child_ctx.offset = (ctx.offset.0 + off.0, ctx.offset.1 + off.1);
+        }
+    } else if node.type_name == "Parallax2D" {
+        let scale = node.props.get_vec2("scroll_scale").unwrap_or((0.5, 0.5));
+        let auto = node.props.get_vec2("autoscroll").unwrap_or((0.0, 0.0));
+        let repeat = node.props.get_vec2("repeat_size").unwrap_or((0.0, 0.0));
+        let mut dx = ctx.cam.0 * (1.0 - scale.0) + auto.0 * ctx.elapsed;
+        let mut dy = ctx.cam.1 * (1.0 - scale.1) + auto.1 * ctx.elapsed;
+        if repeat.0 > 0.0 {
+            dx = dx.rem_euclid(repeat.0);
+        }
+        if repeat.1 > 0.0 {
+            dy = dy.rem_euclid(repeat.1);
+        }
+        child_ctx.offset = (ctx.offset.0 + dx, ctx.offset.1 + dy);
+    }
+
     let is_scroll = node.type_name == "ScrollContainer";
     if is_scroll {
         let pos = pite_core::global_position(tree, id);
@@ -228,13 +296,18 @@ fn collect_draws(
             Some(PropValue::Vec2(w, h)) => (*w, *h),
             _ => (100.0, 40.0),
         };
-        out.push(NodeDraw::PushClip([pos.0, pos.1, w, h]));
+        out.push(NodeDraw::PushClip([
+            pos.0 + child_ctx.offset.0,
+            pos.1 + child_ctx.offset.1,
+            w,
+            h,
+        ]));
     }
     if let Some(draw) = extract_draw(schemas, node, tree) {
-        out.push(draw);
+        out.push(apply_ctx(draw, child_ctx));
     }
     for cid in tree.children_of(id) {
-        collect_draws(schemas, tree, &cid, out);
+        collect_draws(schemas, tree, &cid, child_ctx, out);
     }
     if is_scroll {
         out.push(NodeDraw::PopClip);
@@ -267,10 +340,17 @@ impl GameSession {
         // One walk: every renderable node becomes a NodeDraw, drawn in tree
         // order (matching Godot's z-order — reorder the tree to reorder draws).
         let schemas = self.schemas.clone();
+        let elapsed = self.elapsed_time;
         let draws: Vec<NodeDraw> = self.host.with_tree(|tree| {
             let mut out = Vec::new();
             if let Some(root) = tree.root() {
-                collect_draws(&schemas, tree, root, &mut out);
+                let ctx = DrawCtx {
+                    cam,
+                    elapsed,
+                    offset: (0.0, 0.0),
+                    layer: pite_render::RenderLayer::World,
+                };
+                collect_draws(&schemas, tree, root, ctx, &mut out);
             }
             out
         });
@@ -278,6 +358,11 @@ impl GameSession {
         for draw in draws {
             self.draw_node_item(r, draw, cam)?;
         }
+        let resolve_tex = |raw: &str| self.resolve_path(raw).to_string_lossy().into_owned();
+        self.host.with_tree(|tree| {
+            self.particle_manager
+                .draw(r, tree, &resolve_tex, pite_render::RenderLayer::World)
+        })?;
         self.draw_custom_scripts(r, &schemas)
     }
 
@@ -367,12 +452,18 @@ impl GameSession {
                 pos,
                 rotation,
                 modulate,
+                blend_mode,
+                layer,
+                shader,
                 z_index,
                 y_sort,
             } => {
                 let has_texture = !texture.is_empty();
                 let atlas = atlas.filter(|s| !s.is_empty());
                 let frame = frame.filter(|s| !s.is_empty());
+                let resolved_shader = shader
+                    .as_deref()
+                    .map(|s| self.resolve_path(s).to_string_lossy().into_owned());
                 if has_texture && atlas.is_some() {
                     anyhow::bail!("node {id}: 	exture and tlas are mutually exclusive");
                 }
@@ -387,6 +478,9 @@ impl GameSession {
                         cmd.z_index = z_index;
                         cmd.y_sort = y_sort;
                         cmd.color = modulate;
+                        cmd.blend_mode = blend_mode;
+                        cmd.layer = layer;
+                        cmd.shader = resolved_shader.as_deref();
                         r.submit_sprite(cmd)?;
                     }
                     (Some(_), None) => anyhow::bail!("node {id}: tlas requires a rame"),
@@ -399,6 +493,9 @@ impl GameSession {
                         cmd.z_index = z_index;
                         cmd.y_sort = y_sort;
                         cmd.color = modulate;
+                        cmd.blend_mode = blend_mode;
+                        cmd.layer = layer;
+                        cmd.shader = resolved_shader.as_deref();
                         r.submit_sprite(cmd)?;
                     }
                     (None, None) => {}

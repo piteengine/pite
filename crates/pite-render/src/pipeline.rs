@@ -150,6 +150,7 @@ pub(crate) fn request_device_for(
 }
 
 pub(crate) struct SpritePipelines {
+    pub(crate) format: wgpu::TextureFormat,
     pub(crate) normal: wgpu::RenderPipeline,
     pub(crate) additive: wgpu::RenderPipeline,
     pub(crate) multiply: wgpu::RenderPipeline,
@@ -184,7 +185,7 @@ impl SpritePipelines {
     }
 }
 
-fn blend_state_for(mode: crate::BlendMode) -> wgpu::BlendState {
+pub(crate) fn blend_state_for(mode: crate::BlendMode) -> wgpu::BlendState {
     match mode {
         crate::BlendMode::Normal => wgpu::BlendState::ALPHA_BLENDING,
         crate::BlendMode::Additive => wgpu::BlendState {
@@ -362,6 +363,7 @@ pub(crate) fn create_sprite_pipelines(
         })
     };
     let pipelines = SpritePipelines {
+        format,
         normal: make_pipeline(crate::BlendMode::Normal, false, "pite sprite normal"),
         additive: make_pipeline(crate::BlendMode::Additive, false, "pite sprite additive"),
         multiply: make_pipeline(crate::BlendMode::Multiply, false, "pite sprite multiply"),

@@ -47,4 +47,20 @@ pub static PROPS: &[PropSchema] = &[
         hint: PropHint::Color,
         read_only: false,
     },
+    PropSchema {
+        key: "blend_mode",
+        label: "Blend Mode",
+        doc: "Blending mode: normal, additive, multiply, or screen.",
+        default_value: DefaultPropValue::Str("normal"),
+        hint: PropHint::Enum(&["normal", "additive", "multiply", "screen"]),
+        read_only: false,
+    },
+    PropSchema {
+        key: "shader",
+        label: "Shader",
+        doc: "Optional res:// path to a custom .wgsl fragment shader.",
+        default_value: DefaultPropValue::Str(""),
+        hint: PropHint::Asset { filter: &["wgsl"] },
+        read_only: false,
+    },
 ];

@@ -71,7 +71,9 @@ pub struct GameSession {
     tilemap_cache: HashMap<String, BakedTileMap>,
     has_animated_sprites: bool,
     anim_manager: crate::anim::AnimationManager,
+    pub(crate) particle_manager: crate::particles::ParticleManager,
     camera_pos: Option<(f64, f64)>,
+    pub(crate) elapsed_time: f64,
 }
 
 impl GameSession {
@@ -125,7 +127,9 @@ impl GameSession {
             tilemap_cache: HashMap::new(),
             has_animated_sprites: false,
             anim_manager: crate::anim::AnimationManager::new(),
+            particle_manager: crate::particles::ParticleManager::default(),
             camera_pos: None,
+            elapsed_time: 0.0,
         };
         pite_script::set_current_host(session.host.clone());
         pite_script::set_current_physics(Some(session.physics.clone()));
@@ -413,8 +417,11 @@ impl GameSession {
     }
 
     pub fn frame(&mut self, delta: f64) {
+        self.elapsed_time += delta.max(0.0);
         self.poll_watch();
         self.update(delta);
+        self.host
+            .with_tree(|tree| self.particle_manager.step(tree, delta));
         pite_script::input_begin_frame();
     }
 }

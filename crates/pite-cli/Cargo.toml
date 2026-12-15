@@ -42,6 +42,7 @@ pite-project.workspace = true
 pite-script.workspace = true
 pite-anim.workspace = true
 pite-assets.workspace = true
+pite-render.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

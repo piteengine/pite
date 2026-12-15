@@ -184,6 +184,23 @@ impl Finding {
         )
     }
 
+    pub fn invalid_shader(scene: &str, node: &str, shader: &str, error: &str) -> Self {
+        Self::error(
+            Kind::Scene,
+            Location::node(scene, node),
+            Spans::new()
+                .plain("Shader ")
+                .strong(shader)
+                .plain(" is invalid."),
+            Spans::new()
+                .faded(error)
+                .plain(" The ")
+                .info(".wgsl")
+                .plain(" shader failed validation."),
+            Spans::text("Define a valid `@fragment fn fs(...)` entry point in the WGSL file."),
+        )
+    }
+
     pub fn missing_asset(scene: &str, node: &str, asset: &str) -> Self {
         Self::error(
             Kind::Asset,

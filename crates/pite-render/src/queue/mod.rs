@@ -49,6 +49,7 @@ pub(crate) struct SharedQueue {
     quad_ibuf: wgpu::Buffer,
     instance_buf: wgpu::Buffer,
     instance_buf_capacity: usize,
+    pub(crate) shader_cache: crate::shader_cache::ShaderCache,
 }
 
 impl SharedQueue {
@@ -76,6 +77,7 @@ impl SharedQueue {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let shader_cache = crate::shader_cache::ShaderCache::new(&device);
         Ok(Self {
             device,
             queue,
@@ -103,6 +105,7 @@ impl SharedQueue {
             quad_ibuf,
             instance_buf,
             instance_buf_capacity: DEFAULT_INSTANCE_CAPACITY,
+            shader_cache,
         })
     }
 
@@ -282,6 +285,7 @@ impl SharedQueue {
             depth_offset: cmd.depth_offset,
             y_sort: cmd.y_sort,
             alpha_cutoff: cmd.alpha_cutoff,
+            shader: cmd.shader.filter(|s| !s.is_empty()).map(str::to_string),
         });
         Ok(())
     }
@@ -334,6 +338,7 @@ impl SharedQueue {
             depth_offset: 0.0,
             y_sort: false,
             alpha_cutoff: 0.01,
+            shader: None,
         });
         Ok(())
     }
@@ -348,6 +353,8 @@ impl SharedQueue {
         let env = self.env.clone();
         let scene_size = post.ensure_scene_target(&self.device, target_size, &env);
         post.write_uniforms(&self.queue, target_size, &env);
+        self.shader_cache
+            .write_uniforms(&self.queue, env.time, scene_size);
 
         let batches = self.build(scene_size);
         let mut world_batches: Vec<&SpriteBatch> = Vec::new();
@@ -542,6 +549,7 @@ impl SharedQueue {
     }
 
     pub(crate) fn reload_asset(&mut self, path: &str) {
+        self.shader_cache.invalidate(path);
         if let Some(&id) = self.texture_lookup.get(path) {
             let tex = self.load_texture(path);
             let size = (tex.w, tex.h);

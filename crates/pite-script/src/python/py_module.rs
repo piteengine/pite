@@ -9,11 +9,11 @@ use super::input_signals::{
     mouse, signal, tween, InputQueryKind, PyInputAction, PyInputQuery, PySignalDecl,
 };
 use super::nodes::{
-    PyAnimatedSprite2D, PyAnimationPlayer, PyArea2D, PyButton, PyCamera2D, PyCenterContainer,
-    PyCharacterBody2D, PyCollisionShape2D, PyGridContainer, PyHBoxContainer, PyHFlowContainer,
-    PyLabel, PyMarginContainer, PyNode, PyNode2D, PyRigidBody2D, PyScrollContainer, PySprite2D,
-    PySpriteStack2D, PyStaticBody2D, PyTileMap2D, PyTimer, PyVBoxContainer, PyVFlowContainer,
-    PyWorldEnvironment2D,
+    PyAnimatedSprite2D, PyAnimationPlayer, PyArea2D, PyButton, PyCPUParticles2D, PyCamera2D,
+    PyCanvasLayer, PyCenterContainer, PyCharacterBody2D, PyCollisionShape2D, PyGridContainer,
+    PyHBoxContainer, PyHFlowContainer, PyLabel, PyMarginContainer, PyNode, PyNode2D, PyParallax2D,
+    PyRigidBody2D, PyScrollContainer, PySprite2D, PySpriteStack2D, PyStaticBody2D, PyTileMap2D,
+    PyTimer, PyVBoxContainer, PyVFlowContainer, PyWorldEnvironment2D,
 };
 #[pyfunction]
 #[pyo3(signature = (from, to, mask = 0xFFFFFFFF))]
@@ -303,6 +303,9 @@ pub(super) fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyAnimatedSprite2D>()?;
     m.add_class::<PyAnimationPlayer>()?;
     m.add_class::<PyCamera2D>()?;
+    m.add_class::<PyCanvasLayer>()?;
+    m.add_class::<PyParallax2D>()?;
+    m.add_class::<PyCPUParticles2D>()?;
     m.add_class::<PyTimer>()?;
     m.add_class::<PyWorldEnvironment2D>()?;
     m.add_class::<PyLabel>()?;

@@ -6,6 +6,7 @@ mod app;
 pub mod headless;
 mod input;
 pub mod pack;
+mod particles;
 mod scenes;
 mod session;
 

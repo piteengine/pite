@@ -329,7 +329,15 @@ mod tests {
         assert_eq!(
             keys,
             vec![
-                "texture", "atlas", "frame", "modulate", "position", "rotation", "z_index",
+                "texture",
+                "atlas",
+                "frame",
+                "modulate",
+                "blend_mode",
+                "shader",
+                "position",
+                "rotation",
+                "z_index",
                 "y_sort"
             ]
         );
