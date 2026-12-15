@@ -23,5 +23,7 @@ crate::pite_props! {
     PyNode2D {
         position: Vec2,
         rotation: Num,
+        z_index: Int,
+        y_sort: Bool,
     }
 }

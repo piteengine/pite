@@ -47,12 +47,18 @@ pub struct AtlasAnimation {
     pub looping: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AtlasStack {
+    pub frames: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Atlas {
     pub texture: String,
     pub size: (u32, u32),
     pub frames: BTreeMap<String, AtlasFrame>,
     pub animations: BTreeMap<String, AtlasAnimation>,
+    pub stacks: BTreeMap<String, AtlasStack>,
 }
 
 impl Atlas {
@@ -93,6 +99,25 @@ impl Atlas {
     pub fn animation_names(&self) -> Vec<&str> {
         self.animations.keys().map(String::as_str).collect()
     }
+
+    /// Stack lookup that names the alternatives instead of failing silently.
+    pub fn stack(&self, name: &str) -> Result<&AtlasStack> {
+        self.stacks.get(name).ok_or_else(|| {
+            anyhow::anyhow!(
+                "atlas {:?} has no stack {name:?} (available: {})",
+                self.texture,
+                if self.stacks.is_empty() {
+                    "none".to_string()
+                } else {
+                    self.stack_names().join(", ")
+                }
+            )
+        })
+    }
+
+    pub fn stack_names(&self) -> Vec<&str> {
+        self.stacks.keys().map(String::as_str).collect()
+    }
 }
 
 fn default_format_version() -> u32 {
@@ -108,6 +133,13 @@ pub struct RawAtlas {
     pub frames: BTreeMap<String, RawFrame>,
     #[serde(default)]
     pub animations: BTreeMap<String, RawAnimation>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stacks: BTreeMap<String, RawStack>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RawStack {
+    pub frames: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -217,11 +249,31 @@ pub fn parse_atlas(text: &str) -> Result<Atlas> {
             },
         );
     }
+    let mut stacks = BTreeMap::new();
+    for (name, stack) in raw.stacks {
+        if stack.frames.is_empty() {
+            anyhow::bail!("atlas stack {name:?} declares no frames");
+        }
+        for frame_name in &stack.frames {
+            if !frames.contains_key(frame_name) {
+                anyhow::bail!(
+                    "atlas stack {name:?} references nonexistent frame {frame_name:?} (available: {available_frames})"
+                );
+            }
+        }
+        stacks.insert(
+            name,
+            AtlasStack {
+                frames: stack.frames,
+            },
+        );
+    }
     Ok(Atlas {
         texture: raw.texture,
         size: sheet,
         frames,
         animations,
+        stacks,
     })
 }
 
@@ -307,6 +359,18 @@ pub fn serialize_atlas(atlas: &Atlas) -> Result<String> {
                         frames: v.frames.clone(),
                         fps: v.fps,
                         looping: v.looping,
+                    },
+                )
+            })
+            .collect(),
+        stacks: atlas
+            .stacks
+            .iter()
+            .map(|(k, v)| {
+                (
+                    k.clone(),
+                    RawStack {
+                        frames: v.frames.clone(),
                     },
                 )
             })
@@ -728,5 +792,28 @@ fps = 0.0
         .unwrap();
         assert_eq!(non_empty.len(), 1);
         assert_eq!(non_empty[0].0, "hero_0");
+    }
+
+    #[test]
+    fn parses_stacks_and_validates_frames() {
+        let toml = r#"
+format_version = 1
+texture = "car.png"
+size = [64, 32]
+
+[frames]
+s0 = { x = 0, y = 0, w = 32, h = 32 }
+s1 = { x = 32, y = 0, w = 32, h = 32 }
+
+[stacks.car]
+frames = ["s0", "s1"]
+"#;
+        let parsed = parse_atlas(toml).unwrap();
+        assert_eq!(parsed.stack("car").unwrap().frames, vec!["s0", "s1"]);
+        let serialized = serialize_atlas(&parsed).unwrap();
+        assert!(serialized.contains("[stacks.car]"));
+
+        let bad = toml.replace("\"s1\"", "\"missing\"");
+        assert!(parse_atlas(&bad).is_err());
     }
 }

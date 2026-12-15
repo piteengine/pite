@@ -41,4 +41,12 @@ pub static PROPS: &[PropSchema] = &[
         },
         read_only: false,
     },
+    PropSchema {
+        key: "y_sort",
+        label: "Y Sort",
+        doc: "When true, uses global Y position to depth-sort within the same z_index band.",
+        default_value: DefaultPropValue::Bool(false),
+        hint: PropHint::Bool,
+        read_only: false,
+    },
 ];

@@ -12,7 +12,7 @@ mod queue;
 pub mod text;
 mod wgpu_renderer;
 
-pub use atlas::{Atlas, AtlasAnimation, AtlasFrame};
+pub use atlas::{Atlas, AtlasAnimation, AtlasFrame, AtlasStack};
 pub use coords::{fit_scale, screen_to_ndc, screen_to_world, world_to_screen};
 pub use offscreen::OffscreenRenderer;
 pub use wgpu_renderer::WgpuRenderer;
@@ -102,6 +102,8 @@ pub struct DrawSpriteCmd<'a> {
     pub rotation: f64,
     pub z_index: i32,
     pub depth_offset: f32,
+    pub y_sort: bool,
+    pub alpha_cutoff: f32,
     pub color: [u8; 4],
     pub blend_mode: BlendMode,
     pub layer: RenderLayer,
@@ -118,6 +120,8 @@ impl<'a> DrawSpriteCmd<'a> {
             rotation: 0.0,
             z_index: 0,
             depth_offset: 0.0,
+            y_sort: false,
+            alpha_cutoff: 0.01,
             color: [255, 255, 255, 255],
             blend_mode: BlendMode::Normal,
             layer: RenderLayer::World,
@@ -132,15 +136,19 @@ pub trait Renderer2D {
     }
     fn submit_sprite(&mut self, cmd: DrawSpriteCmd<'_>) -> Result<()> {
         if let (Some(uv), Some(size_px)) = (cmd.uv, cmd.size_px) {
-            self.draw_sprite_uv_tinted(
-                cmd.texture,
-                uv,
-                size_px,
-                cmd.pos,
-                cmd.rotation,
-                cmd.z_index,
-                cmd.color,
-            )
+            if cmd.color == [255, 255, 255, 255] {
+                self.draw_sprite_uv(cmd.texture, uv, size_px, cmd.pos, cmd.rotation, cmd.z_index)
+            } else {
+                self.draw_sprite_uv_tinted(
+                    cmd.texture,
+                    uv,
+                    size_px,
+                    cmd.pos,
+                    cmd.rotation,
+                    cmd.z_index,
+                    cmd.color,
+                )
+            }
         } else {
             self.draw_sprite_tinted(
                 cmd.texture,
@@ -403,6 +411,8 @@ mod tests {
             uv_rect: FULL_UV,
             rotation: 0.0,
             color: [255, 255, 255, 255],
+            depth: 0.5,
+            alpha_cutoff: 0.0,
         };
         let inst_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("pite test inst buf"),
@@ -693,6 +703,33 @@ mod tests {
             (rgba[center] as i32 - 180).abs() <= 2,
             "got {}",
             rgba[center]
+        );
+    }
+
+    #[test]
+    fn offscreen_depth_buffer_y_sort_orders_overlapping_sprites() {
+        let Ok(mut renderer) = OffscreenRenderer::new_offscreen(64, 64) else {
+            return;
+        };
+        renderer.begin_frame().unwrap();
+        let mut front = DrawSpriteCmd::new("__white__", (0.0, 2.0));
+        front.size_px = Some((20.0, 20.0));
+        front.color = [0, 220, 0, 255];
+        front.y_sort = true;
+        renderer.submit_sprite(front).unwrap();
+
+        let mut back = DrawSpriteCmd::new("__white__", (0.0, -2.0));
+        back.size_px = Some((20.0, 20.0));
+        back.color = [220, 0, 0, 255];
+        back.y_sort = true;
+        renderer.submit_sprite(back).unwrap();
+
+        let rgba = renderer.render_to_rgba().unwrap();
+        let center = (32 * 64 + 32) * 4;
+        assert!(
+            rgba[center + 1] > 180 && rgba[center] < 40,
+            "got {:?}",
+            &rgba[center..center + 4]
         );
     }
 }

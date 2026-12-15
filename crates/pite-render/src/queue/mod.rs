@@ -204,6 +204,16 @@ impl SharedQueue {
                 let bind_group = bind_group(&self.device, &self.tex_layout, &self.sampler, &view);
                 GpuTexture { bind_group, w, h }
             }
+            None if key == "__white__" => {
+                let texture = upload(&self.device, &self.queue, &[255, 255, 255, 255], 1, 1);
+                let view = texture.create_view(&Default::default());
+                let bind_group = bind_group(&self.device, &self.tex_layout, &self.sampler, &view);
+                GpuTexture {
+                    bind_group,
+                    w: 1,
+                    h: 1,
+                }
+            }
             None => self.load_texture(key),
         };
         let size = (entry.w, entry.h);
@@ -249,7 +259,10 @@ impl SharedQueue {
                 let (uv, sz) = frame_uv(&mut self.sprite_atlases, cmd.texture, frame_name)?;
                 (uv, Some(sz))
             }
-            _ => (FULL_UV, None),
+            (uv, sz, None) => (
+                uv.unwrap_or(FULL_UV),
+                sz.map(|s| (s.0.round() as u32, s.1.round() as u32)),
+            ),
         };
         let texture_id = self.texture_id_for(cmd.texture);
         let clip_rect = self.current_clip();
@@ -266,6 +279,9 @@ impl SharedQueue {
             clip_rect,
             blend_mode: cmd.blend_mode,
             layer: cmd.layer,
+            depth_offset: cmd.depth_offset,
+            y_sort: cmd.y_sort,
+            alpha_cutoff: cmd.alpha_cutoff,
         });
         Ok(())
     }
@@ -315,6 +331,9 @@ impl SharedQueue {
             clip_rect,
             blend_mode: crate::BlendMode::Normal,
             layer: RenderLayer::World,
+            depth_offset: 0.0,
+            y_sort: false,
+            alpha_cutoff: 0.01,
         });
         Ok(())
     }
@@ -342,10 +361,17 @@ impl SharedQueue {
         }
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        encode_pass(&mut encoder, self, &world_batches, post.scene_view(), true);
+        encode_pass(
+            &mut encoder,
+            self,
+            &world_batches,
+            post.scene_view(),
+            Some(post.depth_view()),
+            true,
+        );
         post.encode(&mut encoder, target_view);
         if !ui_batches.is_empty() {
-            encode_pass(&mut encoder, self, &ui_batches, target_view, false);
+            encode_pass(&mut encoder, self, &ui_batches, target_view, None, false);
         }
         encoder.finish()
     }

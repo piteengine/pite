@@ -178,6 +178,7 @@ impl AtlasEditorState {
             size: (sw, sh),
             frames,
             animations: BTreeMap::new(),
+            stacks: BTreeMap::new(),
         };
         if let Some(parent) = ptatlas_path.parent() {
             std::fs::create_dir_all(parent)?;

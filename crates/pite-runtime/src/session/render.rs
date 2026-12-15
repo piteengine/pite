@@ -14,6 +14,7 @@ use super::GameSession;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RenderRole {
     Sprite,
+    SpriteStack,
     AnimatedSprite,
     Label,
     Button,
@@ -24,6 +25,7 @@ pub(crate) fn render_role_in(schemas: &NodeSchemaRegistry, type_name: &str) -> O
     for ancestor in schemas.inheritance_chain(type_name) {
         match ancestor {
             "Sprite2D" => return Some(RenderRole::Sprite),
+            "SpriteStack2D" => return Some(RenderRole::SpriteStack),
             "AnimatedSprite2D" => return Some(RenderRole::AnimatedSprite),
             "Label" => return Some(RenderRole::Label),
             "Button" => return Some(RenderRole::Button),
@@ -46,6 +48,21 @@ pub(crate) enum NodeDraw {
         rotation: f32,
         modulate: [u8; 4],
         z_index: i32,
+        y_sort: bool,
+    },
+    SpriteStack {
+        id: String,
+        atlas: String,
+        stack: String,
+        pos: (f64, f64),
+        rotation: f32,
+        layer_spacing: f64,
+        ao_strength: f64,
+        alpha_cutoff: f32,
+        modulate: [u8; 4],
+        blend_mode: pite_render::BlendMode,
+        z_index: i32,
+        y_sort: bool,
     },
     AnimatedSprite {
         id: String,
@@ -56,6 +73,7 @@ pub(crate) enum NodeDraw {
         rotation: f32,
         modulate: [u8; 4],
         z_index: i32,
+        y_sort: bool,
     },
     Text {
         text: String,
@@ -81,6 +99,7 @@ pub(crate) enum NodeDraw {
         id: String,
         pos: (f64, f64),
         z_index: i32,
+        y_sort: bool,
     },
 }
 
@@ -104,6 +123,13 @@ pub(crate) fn extract_draw(
             .map(pite_core::Color::to_array)
             .unwrap_or(default)
     };
+    let y_sort = node.props.get_bool("y_sort").unwrap_or(false);
+    let parse_blend = |s: Option<&str>| match s {
+        Some("additive") => pite_render::BlendMode::Additive,
+        Some("multiply") => pite_render::BlendMode::Multiply,
+        Some("screen") => pite_render::BlendMode::Screen,
+        _ => pite_render::BlendMode::Normal,
+    };
     match role {
         RenderRole::Sprite => Some(NodeDraw::Sprite {
             id: node.id.to_string(),
@@ -114,6 +140,29 @@ pub(crate) fn extract_draw(
             rotation: prop_num_in(schemas, node, "rotation"),
             modulate: color_or("modulate", [255, 255, 255, 255]),
             z_index,
+            y_sort,
+        }),
+        RenderRole::SpriteStack => Some(NodeDraw::SpriteStack {
+            id: node.id.to_string(),
+            atlas: non_empty_str("atlas").unwrap_or_default(),
+            stack: non_empty_str("stack").unwrap_or_default(),
+            pos,
+            rotation: prop_num_in(schemas, node, "rotation"),
+            layer_spacing: node.props.get_f64("layer_spacing").unwrap_or(1.0),
+            ao_strength: node
+                .props
+                .get_f64("ao_strength")
+                .unwrap_or(0.25)
+                .clamp(0.0, 1.0),
+            alpha_cutoff: node
+                .props
+                .get_f64("alpha_cutoff")
+                .unwrap_or(0.5)
+                .clamp(0.0, 1.0) as f32,
+            modulate: color_or("modulate", [255, 255, 255, 255]),
+            blend_mode: parse_blend(node.props.get_str("blend_mode")),
+            z_index,
+            y_sort,
         }),
         RenderRole::AnimatedSprite => Some(NodeDraw::AnimatedSprite {
             id: node.id.to_string(),
@@ -124,6 +173,7 @@ pub(crate) fn extract_draw(
             rotation: prop_num_in(schemas, node, "rotation"),
             modulate: color_or("modulate", [255, 255, 255, 255]),
             z_index,
+            y_sort,
         }),
         RenderRole::Label => {
             let text = non_empty_str("text")?;
@@ -150,6 +200,7 @@ pub(crate) fn extract_draw(
             id: node.id.to_string(),
             pos,
             z_index,
+            y_sort,
         }),
     }
 }
@@ -317,6 +368,7 @@ impl GameSession {
                 rotation,
                 modulate,
                 z_index,
+                y_sort,
             } => {
                 let has_texture = !texture.is_empty();
                 let atlas = atlas.filter(|s| !s.is_empty());
@@ -328,29 +380,87 @@ impl GameSession {
                     (Some(atlas), Some(frame)) => {
                         let sidecar = self.resolve_path(&atlas);
                         let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
-                        r.draw_sprite_tinted(
-                            &sheet.to_string_lossy(),
-                            Some(&frame),
-                            pos,
-                            rotation as f64,
-                            z_index,
-                            modulate,
-                        )?;
+                        let sheet_str = sheet.to_string_lossy();
+                        let mut cmd = pite_render::DrawSpriteCmd::new(&sheet_str, pos);
+                        cmd.frame = Some(&frame);
+                        cmd.rotation = rotation as f64;
+                        cmd.z_index = z_index;
+                        cmd.y_sort = y_sort;
+                        cmd.color = modulate;
+                        r.submit_sprite(cmd)?;
                     }
                     (Some(_), None) => anyhow::bail!("node {id}: tlas requires a rame"),
                     (None, Some(_)) => anyhow::bail!("node {id}: rame requires an tlas"),
                     (None, None) if has_texture => {
                         let resolved = self.resolve_path(&texture);
-                        r.draw_sprite_tinted(
-                            &resolved.to_string_lossy(),
-                            None,
-                            pos,
-                            rotation as f64,
-                            z_index,
-                            modulate,
-                        )?;
+                        let tex_str = resolved.to_string_lossy();
+                        let mut cmd = pite_render::DrawSpriteCmd::new(&tex_str, pos);
+                        cmd.rotation = rotation as f64;
+                        cmd.z_index = z_index;
+                        cmd.y_sort = y_sort;
+                        cmd.color = modulate;
+                        r.submit_sprite(cmd)?;
                     }
                     (None, None) => {}
+                }
+            }
+            NodeDraw::SpriteStack {
+                id,
+                atlas,
+                stack,
+                pos,
+                rotation,
+                layer_spacing,
+                ao_strength,
+                alpha_cutoff,
+                modulate,
+                blend_mode,
+                z_index,
+                y_sort,
+            } => {
+                if atlas.is_empty() {
+                    return Ok(());
+                }
+                let sidecar = self.resolve_path(&atlas);
+                let Some(atlas_obj) = self.cached_atlas(&id, &sidecar) else {
+                    return Ok(());
+                };
+                let stack_name = if !stack.is_empty() {
+                    Some(stack.as_str())
+                } else {
+                    atlas_obj.stack_names().into_iter().next()
+                };
+                if let Some(st) = stack_name.and_then(|n| atlas_obj.stack(n).ok()) {
+                    let count = st.frames.len();
+                    if count > 0 {
+                        let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
+                        let sheet_str = sheet.to_string_lossy().into_owned();
+                        for (i, frame_name) in st.frames.iter().enumerate() {
+                            let frac = if count > 1 {
+                                i as f64 / (count - 1) as f64
+                            } else {
+                                1.0
+                            };
+                            let ao = (1.0 - ao_strength * (1.0 - frac)).clamp(0.0, 1.0);
+                            let slice_color = [
+                                (modulate[0] as f64 * ao).round() as u8,
+                                (modulate[1] as f64 * ao).round() as u8,
+                                (modulate[2] as f64 * ao).round() as u8,
+                                modulate[3],
+                            ];
+                            let slice_pos = (pos.0, pos.1 - (i as f64) * layer_spacing);
+                            let mut cmd = pite_render::DrawSpriteCmd::new(&sheet_str, slice_pos);
+                            cmd.frame = Some(frame_name);
+                            cmd.rotation = rotation as f64;
+                            cmd.z_index = z_index;
+                            cmd.depth_offset = -(i as f32) * 1e-6;
+                            cmd.y_sort = y_sort;
+                            cmd.alpha_cutoff = alpha_cutoff;
+                            cmd.color = slice_color;
+                            cmd.blend_mode = blend_mode;
+                            r.submit_sprite(cmd)?;
+                        }
+                    }
                 }
             }
             NodeDraw::AnimatedSprite {
@@ -362,6 +472,7 @@ impl GameSession {
                 rotation,
                 modulate,
                 z_index,
+                y_sort,
             } => {
                 if atlas.is_empty() {
                     return Ok(());
@@ -380,14 +491,14 @@ impl GameSession {
                         let idx = (frame.max(0) as usize) % anim.frames.len();
                         let frame_name = &anim.frames[idx];
                         let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
-                        r.draw_sprite_tinted(
-                            &sheet.to_string_lossy(),
-                            Some(frame_name),
-                            pos,
-                            rotation as f64,
-                            z_index,
-                            modulate,
-                        )?;
+                        let sheet_str = sheet.to_string_lossy();
+                        let mut cmd = pite_render::DrawSpriteCmd::new(&sheet_str, pos);
+                        cmd.frame = Some(frame_name);
+                        cmd.rotation = rotation as f64;
+                        cmd.z_index = z_index;
+                        cmd.y_sort = y_sort;
+                        cmd.color = modulate;
+                        r.submit_sprite(cmd)?;
                     }
                 }
             }
@@ -433,8 +544,13 @@ impl GameSession {
                     )?;
                 }
             }
-            NodeDraw::TileMap { id, pos, z_index } => {
-                self.draw_tilemap(r, &id, pos, z_index, cam)?;
+            NodeDraw::TileMap {
+                id,
+                pos,
+                z_index,
+                y_sort,
+            } => {
+                self.draw_tilemap(r, &id, pos, z_index, y_sort, cam)?;
             }
         }
         Ok(())

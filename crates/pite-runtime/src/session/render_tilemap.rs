@@ -36,6 +36,7 @@ impl GameSession {
         id: &str,
         pos: (f64, f64),
         z_index: i32,
+        y_sort: bool,
         cam: (f64, f64),
     ) -> Result<()> {
         let current_version = self.host.get_tilemap_version(id);
@@ -87,6 +88,7 @@ impl GameSession {
                                 (tile_w, tile_h),
                                 pos,
                                 layer_z,
+                                y_sort,
                             )?;
                         }
                     }
@@ -105,6 +107,7 @@ impl GameSession {
                             (tile_w, tile_h),
                             pos,
                             layer_z,
+                            y_sort,
                         )?;
                     }
                 }
@@ -152,16 +155,18 @@ fn draw_chunk_tiles(
     (tile_w, tile_h): (f64, f64),
     pos: (f64, f64),
     layer_z: i32,
+    y_sort: bool,
 ) -> Result<()> {
     for tile in &chunk.tiles {
-        r.draw_sprite_uv(
+        let mut cmd = pite_render::DrawSpriteCmd::new(
             sheet_str,
-            tile.uv,
-            (tile_w as f32, tile_h as f32),
             (pos.0 + tile.local_x, pos.1 + tile.local_y),
-            0.0,
-            layer_z,
-        )?;
+        );
+        cmd.uv = Some(tile.uv);
+        cmd.size_px = Some((tile_w as f32, tile_h as f32));
+        cmd.z_index = layer_z;
+        cmd.y_sort = y_sort;
+        r.submit_sprite(cmd)?;
     }
     Ok(())
 }
