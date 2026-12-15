@@ -33,6 +33,7 @@ tracing-subscriber.workspace = true
 zip.workspace = true
 pite-runtime = { workspace = true, features = ["hot-reload"] }
 pite-editor.workspace = true
+pite-mcp.workspace = true
 pite-audio.workspace = true
 pite-export.workspace = true
 pite-core.workspace = true

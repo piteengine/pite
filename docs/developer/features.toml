@@ -896,6 +896,15 @@ description = "Project scaffolding, static validation, asset hashing, toolchains
     crates = ["pite-cli", "pite-export"]
     notes = "Vendors third-party Python packages into vendor/ and pins them in [vendor] for portable exports."
 
+    [[subsystems.groups.features]]
+    name = "MCP Server & Agent Skill"
+    status = "complete"
+    weight = "XL"
+    importance = "high"
+    crates = ["pite-mcp", "pite-cli", "pite-runtime", "pite-editor"]
+    files = ["crates/pite-mcp/src/lib.rs", "crates/pite-runtime/src/headless.rs", "crates/pite-editor/src/bridge.rs", "skills/pite-gamedev/SKILL.md"]
+    notes = "Stdio JSON-RPC 2.0 MCP server (pite mcp), crash-isolated headless IPC (pite run --headless), live editor TCP bridge, and scaffolded SKILL.md."
+
   [[subsystems.groups]]
   id = "export_targets"
   name = "Export & Distribution"

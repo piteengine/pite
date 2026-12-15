@@ -31,6 +31,7 @@ nav = [
       "guides/export.md",
       "guides/assets.md",
       "guides/plugins.md",
+      "guides/mcp.md",
   ]},
   { "Reference" = [
       "reference/scene-format.md",

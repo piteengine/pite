@@ -24,6 +24,8 @@ hot-reload = ["dep:notify"]
 [dependencies]
 anyhow.workspace = true
 image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tracing.workspace = true
 winit.workspace = true
 zip.workspace = true

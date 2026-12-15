@@ -13,6 +13,7 @@ use super::{apply_menu_text_style, assets, dock, EditorApp, Tab};
 
 impl eframe::App for EditorApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.poll_bridge();
         self.sync_anim_editor_for_selection();
         let cmd = |key: egui::Key| {
             ctx.input(|i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(key))

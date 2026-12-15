@@ -115,7 +115,12 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: bash scripts/publish-crate.sh pite-player
 
-      - name: Pite (CLI) (waits for Editor, Export)
+      - name: MCP (waits for Assets, Project, Scene, Script)
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: bash scripts/publish-crate.sh pite --wait-for pite-editor,pite-export
+        run: bash scripts/publish-crate.sh pite-mcp --wait-for pite-assets,pite-project,pite-scene,pite-script
+
+      - name: Pite (CLI) (waits for Editor, Export, MCP)
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: bash scripts/publish-crate.sh pite --wait-for pite-editor,pite-export,pite-mcp

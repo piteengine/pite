@@ -74,6 +74,22 @@ pub fn input_set_mouse(x: f64, y: f64) {
     write_or_recover(&INPUT).mouse = (x, y);
 }
 
+/// Trigger or release all keys in the first binding chord for `action`.
+/// Returns `false` when `action` has no registered bindings.
+pub fn input_set_action(action: &str, held: bool) -> bool {
+    let chord = {
+        let map = read_or_recover(&ACTION_MAP);
+        map.actions.get(action).and_then(|c| c.first()).cloned()
+    };
+    let Some(keys) = chord else {
+        return false;
+    };
+    for key in &keys {
+        input_set_key(key, held);
+    }
+    true
+}
+
 pub fn input_held(key: &str) -> bool {
     read_or_recover(&INPUT).held.contains(key)
 }

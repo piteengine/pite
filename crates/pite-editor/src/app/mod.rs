@@ -4,6 +4,7 @@ mod animation;
 mod animation_curve;
 mod assets;
 mod assets_fs;
+mod bridge_handler;
 mod code;
 mod dock;
 mod frame;
@@ -53,7 +54,8 @@ pub(super) enum PlaytestSaveAction {
 }
 
 pub fn launch(scene: &Path) -> Result<()> {
-    let app = EditorApp::new(scene)?;
+    let mut app = EditorApp::new(scene)?;
+    app.enable_bridge();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 800.0])
@@ -204,6 +206,7 @@ pub struct EditorApp {
     pub(super) gizmo_drag: Option<viewport::GizmoDragState>,
     pub(super) viewport_tool: viewport::ViewportTool,
     pub(super) viewport_pick_menu: Option<(egui::Pos2, Vec<(String, String)>)>,
+    pub(super) bridge: Option<crate::bridge::EditorBridge>,
 }
 
 impl EditorApp {
@@ -314,6 +317,7 @@ impl EditorApp {
             gizmo_drag: None,
             viewport_tool: viewport::ViewportTool::Select,
             viewport_pick_menu: None,
+            bridge: None,
         };
         let plugin_errs = app.session.plugin_errors.clone();
         for err in plugin_errs {

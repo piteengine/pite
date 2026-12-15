@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Unit tests for editor undo/redo commands and scene tree mutations.
 use super::*;
-use pite_core::NodeId;
+use pite_core::{NodeId, NodeTree, PropValue};
+use pite_scene::SceneDoc;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static FIXTURE_COUNTER: AtomicU64 = AtomicU64::new(0);

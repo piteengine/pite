@@ -22,7 +22,7 @@ bash scripts/check-examples.sh
 
 ## Architecture by Crate Role
 
-`pite` (the `pite` binary, in `crates/pite-cli/`) → `pite-runtime` (window, main loop, hot reload) → `pite-core` (node tree, handles, lifecycle) + `pite-scene` (TOML load/validate/cache) + `pite-script` (embedded `pite` module) + `pite-physics` (pure-Rust rapier2d 2D physics subsystem) + `pite-render` (`Renderer2D` wgpu seam) + `pite-assets` (`Importer` trait, asset registry) + `pite-audio` (WAV/OGG/MP3/FLAC, silent-simulation fallback) + `pite-project` (`pite.toml`, `res://`, templates) + `pite-export` (binary + resolved content) + `pite-player` (lean run-only binary — the runtime without the editor) + `pite-editor` (egui panels, LSP client). Docs in `docs/` are authoritative per topic: `scene-format`, `scripting-api`, `assets`, `editor`, `manifest`, `export`, `lsp`.
+`pite` (the `pite` binary, in `crates/pite-cli/`) → `pite-runtime` (window, main loop, hot reload) → `pite-core` (node tree, handles, lifecycle) + `pite-scene` (TOML load/validate/cache) + `pite-script` (embedded `pite` module) + `pite-physics` (pure-Rust rapier2d 2D physics subsystem) + `pite-render` (`Renderer2D` wgpu seam) + `pite-assets` (`Importer` trait, asset registry) + `pite-audio` (WAV/OGG/MP3/FLAC, silent-simulation fallback) + `pite-project` (`pite.toml`, `res://`, templates) + `pite-export` (binary + resolved content) + `pite-player` (lean run-only binary — the runtime without the editor) + `pite-editor` (egui panels, LSP client) + `pite-mcp` (stdio MCP server). Docs in `docs/` are authoritative per topic: `scene-format`, `scripting-api`, `assets`, `editor`, `manifest`, `export`, `lsp`, `mcp`.
 
 ## Gotchas agents miss
 
@@ -41,7 +41,7 @@ bash scripts/check-examples.sh
 - Never manually nest `[...]` inside `{ "Nodes" = [] }` in `zensical.toml`; `scripts/update-nav.py` populates it during docs builds.
 - Git hooks (`pre-commit`) check formatting, Markdown, and commit subjects; install them with `pre-commit install` and run everything with `pre-commit run --all-files`.
 - New Rust files start with `// SPDX-License-Identifier: MIT OR Apache-2.0` (Python: `# …`); `examples/` game scripts stay header-free.
-- Pinned values bump in multi-file lockstep (12 internal path-dep pins, scene `FORMAT_VERSION`/`CACHE_VERSION`, the pyright pin in `crates/pite-editor/src/lsp.rs` + docs + CI, `python_bundle.rs` pins) — checklist in `docs/developer/maintenance.md`.
+- Pinned values bump in multi-file lockstep (13 internal path-dep pins, scene `FORMAT_VERSION`/`CACHE_VERSION`, the pyright pin in `crates/pite-editor/src/lsp.rs` + docs + CI, `python_bundle.rs` pins) — checklist in `docs/developer/maintenance.md`.
 - Always keep `docs/changelog.md` (`## Unreleased`) and all affected `docs/` pages (`docs/reference/`, `docs/guides/`, `zensical.toml`) up-to-date whenever a change is user-facing, alters documented behavior, or adds/modifies APIs, CLI flags, or manifest fields; verify with `npx markdownlint-cli2` and `zensical build --clean`.
 - Do not use inline code (backticks), parentheses, or overly long titles in Markdown headings in `docs/` so permalinks stay clean.
 

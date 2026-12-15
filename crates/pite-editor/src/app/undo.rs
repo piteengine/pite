@@ -255,7 +255,6 @@ impl UndoHistory {
         self.saved_index = self.undo_stack.len();
     }
 
-    #[cfg(test)]
     pub(super) fn is_dirty(&self) -> bool {
         self.undo_stack.len() != self.saved_index
     }

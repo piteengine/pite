@@ -63,11 +63,11 @@ Rather than building an interpreted engine or requiring developers to compile C+
 
 ## Workspace Crates
 
-The engine is structured as a modular Rust workspace consisting of 15 focused crates:
+The engine is structured as a modular Rust workspace consisting of 16 focused crates:
 
 | Crate               | Role                                                                                                                  |
 | :------------------ | :-------------------------------------------------------------------------------------------------------------------- |
-| `pite` (`pite-cli`) | Unified command-line interface: `new`, `run`, `check`, `edit`, `export`, `toolchain`, `vendor`.                       |
+| `pite` (`pite-cli`) | Unified command-line interface: `new`, `run`, `check`, `edit`, `export`, `toolchain`, `vendor`, `mcp`.                |
 | `pite-runtime`      | Window creation (`winit`), the main execution loop, event polling, input forwarding, and hot reload orchestration.    |
 | `pite-core`         | The hierarchical scene tree, `NodeId` handles, schema definitions, custom properties, and lifecycle signals.          |
 | `pite-anim`         | Animation library format (`.ptanim`), property/Bezier/method tracks, and keyframe evaluation.                         |
@@ -82,6 +82,7 @@ The engine is structured as a modular Rust workspace consisting of 15 focused cr
 | `pite-player`       | Lean game runner binary without editor dependencies for distribution builds.                                          |
 | `pite-stub`         | Self-extracting single-file launcher stub for packed desktop exports (`PITEPCK1` footer + in-memory VFS).             |
 | `pite-editor`       | Integrated desktop editor built with `egui`/`eframe`, featuring a GPU viewport, tree view, inspector, and LSP client. |
+| `pite-mcp`          | Synchronous stdio MCP server for agentic game development, headless simulation control, and live editor bridge.       |
 
 ---
 

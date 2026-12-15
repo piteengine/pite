@@ -286,6 +286,10 @@ impl LspClient {
     pub fn diagnostic_count(&self) -> usize {
         self.bridge.diagnostics.values().map(Vec::len).sum()
     }
+
+    pub fn all_diagnostics(&self) -> &std::collections::HashMap<String, Vec<Diagnostic>> {
+        &self.bridge.diagnostics
+    }
 }
 
 /// Starter outcome delivered to the UI thread.

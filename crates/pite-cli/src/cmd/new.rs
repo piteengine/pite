@@ -19,10 +19,15 @@ struct NewData {
     template: Option<String>,
 }
 
-pub fn run(ui: &mut Ui, name: &str, template: Option<&str>) -> Result<Outcome> {
+pub fn run(ui: &mut Ui, name: &str, template: Option<&str>, no_agent: bool) -> Result<Outcome> {
     let cwd = std::env::current_dir()?;
     let dir = pite_project::create_project(Path::new(&cwd), name, template)?;
     let _ = pite_assets::reimport_project(&dir);
+    if !no_agent {
+        if let Err(err) = pite_mcp::scaffold_agent_files(&dir) {
+            tracing::warn!(path = %dir.display(), "cannot scaffold agent files: {err:#}");
+        }
+    }
     if let Err(err) = pite_project::trust_workspace(&dir) {
         tracing::warn!(path = %dir.display(), "cannot mark new project trusted: {err:#}");
     }

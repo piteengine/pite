@@ -32,7 +32,7 @@ fn slot_still_valid(
 }
 
 impl GameSession {
-    pub(super) fn rebuild(&mut self) -> Result<()> {
+    pub fn rebuild(&mut self) -> Result<()> {
         pite_script::tween_clear();
         self.host.clear_anim_commands();
         self.tilemap_cache.clear();

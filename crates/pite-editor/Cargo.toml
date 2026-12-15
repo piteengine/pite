@@ -20,7 +20,9 @@ rustdoc-args = ["--cfg", "docsrs"]
 [dependencies]
 anyhow.workspace = true
 eframe = "0.37"
+image.workspace = true
 rfd = "0.18"
+serde.workspace = true
 serde_json.workspace = true
 arboard = "3"
 pite-anim.workspace = true

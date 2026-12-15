@@ -1,0 +1,29 @@
+[package]
+name = "pite-mcp"
+description = "Model Context Protocol (MCP) server for agentic game development in Pite."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/pite-mcp"
+keywords = ["game-engine", "mcp", "ai", "gamedev"]
+categories = ["game-engines", "development-tools"]
+readme = "README.md"
+publish = true
+
+[dependencies]
+anyhow.workspace = true
+pite-assets.workspace = true
+pite-core.workspace = true
+pite-project.workspace = true
+pite-scene.workspace = true
+pite-script.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

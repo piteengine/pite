@@ -18,4 +18,5 @@ Rust documentation is served on [docs.rs](https://docs.rs/):
 - [pite-export](https://docs.rs/pite-export): Cross-platform export packager and standalone player bundler.
 - [pite-player](https://docs.rs/pite-player): Lean standalone runner binary for exported Pite games (no editor).
 - [pite-project](https://docs.rs/pite-project): Project manifest, `res://` paths and templates.
+- [pite-mcp](https://docs.rs/pite-mcp): Model Context Protocol server for agentic game development.
 - [pite-runtime](https://docs.rs/pite-runtime): Game runtime engine: windowing, main loop, fixed physics tick, and hot reload.

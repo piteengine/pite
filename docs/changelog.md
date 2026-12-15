@@ -26,6 +26,7 @@ All notable user-facing changes to the Pite game engine are documented here.
 
 ### CLI & Export
 
+- **Added:** `pite mcp` stdio MCP server (`pite-mcp`), `pite mcp init`, `pite run --headless` IPC mode, live `pite edit` TCP bridge, and `skills/pite-gamedev/SKILL.md` scaffolded automatically by `pite new`.
 - **Fixed:** Resolved the Windows toolchain cache directory to `%LOCALAPPDATA%\pite\toolchains` (with standard fallbacks) instead of a relative `.pitetoolchain/` folder inside the project.
 
 ### Docs

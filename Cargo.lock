@@ -3216,6 +3216,7 @@ dependencies = [
  "pite-core",
  "pite-editor",
  "pite-export",
+ "pite-mcp",
  "pite-project",
  "pite-runtime",
  "pite-scene",
@@ -3278,6 +3279,7 @@ dependencies = [
  "arboard",
  "eframe",
  "egui-pop-phosphor",
+ "image",
  "pite-anim",
  "pite-assets",
  "pite-core",
@@ -3287,6 +3289,7 @@ dependencies = [
  "pite-scene",
  "pite-script",
  "rfd",
+ "serde",
  "serde_json",
  "toml",
 ]
@@ -3307,6 +3310,22 @@ dependencies = [
  "toml",
  "tracing",
  "zip",
+]
+
+[[package]]
+name = "pite-mcp"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "pite-assets",
+ "pite-core",
+ "pite-project",
+ "pite-scene",
+ "pite-script",
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
 ]
 
 [[package]]
@@ -3374,6 +3393,8 @@ dependencies = [
  "pite-render",
  "pite-scene",
  "pite-script",
+ "serde",
+ "serde_json",
  "tracing",
  "winit",
  "zip",
@@ -3383,6 +3404,7 @@ dependencies = [
 name = "pite-scene"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "pite-core",
  "serde",
  "thiserror 2.0.21",

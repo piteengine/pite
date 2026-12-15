@@ -7,6 +7,7 @@ _cache/
 .pitetoolchain/
 examples/*/dist/
 .ruff_cache/
+.pite/
 /site
 repomix*
 /docs/reference/nodes

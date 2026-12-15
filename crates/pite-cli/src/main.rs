@@ -56,6 +56,9 @@ enum Command {
         /// Project template to scaffold (available: "minimal-2d", "gem-collector", or omit for blank).
         #[arg(long, value_parser = ["minimal-2d", "gem-collector"])]
         template: Option<String>,
+        /// Skip scaffolding `.mcp.json` and `.agents/skills/pite-gamedev/SKILL.md`.
+        #[arg(long, default_value_t = false)]
+        no_agent: bool,
     },
     /// Run a scene in the standalone engine runtime.
     Run {
@@ -65,6 +68,9 @@ enum Command {
         /// Disable hot reloading of scripts and assets.
         #[arg(long, default_value_t = false)]
         no_reload: bool,
+        /// Run headlessly with a newline-delimited JSON control loop on stdin/stdout.
+        #[arg(long, default_value_t = false)]
+        headless: bool,
     },
     /// Validate project manifests, scene files, assets, and Python scripts.
     Check {
@@ -122,6 +128,14 @@ enum Command {
     Plugin {
         #[command(subcommand)]
         action: cmd::plugin::PluginAction,
+    },
+    /// Run the Pite MCP server over stdio, or scaffold agent files with `init`.
+    Mcp {
+        /// Path to the project root directory; defaults to current directory.
+        #[arg(long)]
+        project: Option<String>,
+        #[command(subcommand)]
+        action: Option<cmd::mcp::McpAction>,
     },
 }
 
@@ -217,8 +231,16 @@ fn dispatch(ui: &mut Ui, command: Option<Command>) -> Result<output::Outcome> {
                 Ok(output::Outcome::silent())
             }
         }
-        Some(Command::New { name, template }) => cmd::new::run(ui, &name, template.as_deref()),
-        Some(Command::Run { scene, no_reload }) => cmd::run::run(ui, scene.as_deref(), no_reload),
+        Some(Command::New {
+            name,
+            template,
+            no_agent,
+        }) => cmd::new::run(ui, &name, template.as_deref(), no_agent),
+        Some(Command::Run {
+            scene,
+            no_reload,
+            headless,
+        }) => cmd::run::run(ui, scene.as_deref(), no_reload, headless),
         Some(Command::Check {
             path,
             reimport_assets,
@@ -248,6 +270,7 @@ fn dispatch(ui: &mut Ui, command: Option<Command>) -> Result<output::Outcome> {
         Some(Command::Toolchain { action }) => cmd::toolchain::run(ui, action),
         Some(Command::Vendor { action }) => cmd::vendor::run(ui, action),
         Some(Command::Plugin { action }) => cmd::plugin::run(ui, action),
+        Some(Command::Mcp { project, action }) => cmd::mcp::run(ui, project.as_deref(), action),
     }
 }
 
@@ -262,6 +285,7 @@ fn command_name(command: &Option<Command>) -> &'static str {
         Some(Command::Toolchain { .. }) => "toolchain",
         Some(Command::Vendor { .. }) => "vendor",
         Some(Command::Plugin { .. }) => "plugin",
+        Some(Command::Mcp { .. }) => "mcp",
     }
 }
 

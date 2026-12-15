@@ -2,6 +2,7 @@
 //! Hosts the interactive desktop scene, asset, inspector, and code editor.
 
 mod app;
+pub mod bridge;
 mod highlight;
 mod icons;
 pub mod lsp;

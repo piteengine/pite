@@ -3,11 +3,13 @@
 
 mod anim;
 mod app;
+pub mod headless;
 mod input;
 pub mod pack;
 mod scenes;
 mod session;
 
 pub use app::{run_scene, run_with_options, RunOptions, DEFAULT_ICON_PNG};
+pub use headless::run_headless_ipc;
 pub use scenes::{resolve_default_scene, resolve_scene_arg};
 pub use session::{GameSession, SessionOptions};

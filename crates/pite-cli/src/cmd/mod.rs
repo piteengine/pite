@@ -8,6 +8,7 @@ use anyhow::{Context, Result};
 pub mod check;
 pub mod edit;
 pub mod export;
+pub mod mcp;
 pub mod new;
 pub mod plugin;
 pub mod run;

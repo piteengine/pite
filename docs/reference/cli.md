@@ -79,13 +79,14 @@ Every command returns the same top-level shape:
 Scaffold a new Pite game project directory with a valid `pite.toml` manifest, starter scene, and asset directory structure, and record the new directory as a trusted workspace for `pite edit`.
 
 ```sh title="Terminal"
-pite new <NAME> [--template <TEMPLATE>]
+pite new <NAME> [--template <TEMPLATE>] [--no-agent]
 ```
 
 | Argument / Flag         | Description                                                                                               |
 | :---------------------- | :-------------------------------------------------------------------------------------------------------- |
 | `<NAME>` *(Required)*   | Name of the project directory to create.                                                                  |
 | `--template <TEMPLATE>` | Project template to scaffold. Available: `minimal-2d`, `gem-collector`. Omit to generate a blank project. |
+| `--no-agent`            | Skip scaffolding `.mcp.json` and `.agents/skills/pite-gamedev/SKILL.md`.                                  |
 
 ---
 
@@ -94,13 +95,14 @@ pite new <NAME> [--template <TEMPLATE>]
 Run a scene directly using the engine runtime window.
 
 ```sh title="Terminal"
-pite run [SCENE] [--no-reload]
+pite run [SCENE] [--no-reload] [--headless]
 ```
 
 | Argument / Flag | Description                                                                                             |
 | :-------------- | :------------------------------------------------------------------------------------------------------ |
 | `[SCENE]`       | Scene to run as a `res://` path or filesystem path. Defaults to `main_scene` configured in `pite.toml`. |
 | `--no-reload`   | Disable live watching and hot reloading of scripts and assets during execution.                         |
+| `--headless`    | Run headlessly with a newline-delimited JSON control loop on stdin/stdout.                              |
 
 ---
 
@@ -193,6 +195,22 @@ pite vendor <COMMAND>
 | `verify`   | `pite vendor verify`       | Verify that all vendored packages on disk match their pinned hashes.          |
 
 `pite vendor add -v` labels each downloaded artifact as `Wheel <file>` and prints `Pinned to <hash>` indented under the package row it pins. `pite vendor verify` reports `Matches the pinned hash` or `Got unexpected <hash>` in the DETAIL column.
+
+---
+
+### pite mcp
+
+Run the Pite Model Context Protocol server over stdio, or scaffold `.mcp.json` and `.agents/skills/pite-gamedev/SKILL.md` into an existing project.
+
+```sh title="Terminal"
+pite mcp [--project <PATH>]
+pite mcp init [--path <PATH>]
+```
+
+| Subcommand / Flag    | Description                                                                      |
+| :------------------- | :------------------------------------------------------------------------------- |
+| `--project <PATH>`   | Project root directory for the MCP server; defaults to current directory.        |
+| `init [--path PATH]` | Scaffold `.mcp.json`, `.agents/skills/pite-gamedev/SKILL.md`, and `.gitignore`.  |
 
 ---
 

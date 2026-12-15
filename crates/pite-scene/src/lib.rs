@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub mod cache;
 pub mod color;
 mod error;
+pub mod ops;
 pub mod tilemap;
 
 pub use cache::{CacheStatus, CACHE_VERSION};

@@ -15,8 +15,12 @@ struct RunData {
     status: &'static str,
 }
 
-pub fn run(ui: &mut Ui, scene: Option<&str>, no_reload: bool) -> Result<Outcome> {
+pub fn run(ui: &mut Ui, scene: Option<&str>, no_reload: bool, headless: bool) -> Result<Outcome> {
     let path = crate::resolve_scene(scene)?;
+    if headless {
+        pite_runtime::run_headless_ipc(&path, no_reload)?;
+        return Ok(Outcome::silent());
+    }
     let label = path.to_string_lossy().to_string();
     let mut note = Spans::new().info("Running").plain(" ").strong(&label);
     if !no_reload {
