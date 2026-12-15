@@ -25,5 +25,8 @@ crate::pite_props! {
         texture: Str,
         atlas: Str,
         frame: Str,
+        modulate: Color,
+        blend_mode: Str,
+        shader: Str,
     }
 }

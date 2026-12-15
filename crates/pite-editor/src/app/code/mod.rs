@@ -14,7 +14,8 @@ use crate::ops;
 
 use super::EditorApp;
 
-const EDITOR_TEXT_EXTENSIONS: &[&str] = &["py", "toml", "cfg", "ini", "json", "yaml", "yml"];
+const EDITOR_TEXT_EXTENSIONS: &[&str] =
+    &["py", "wgsl", "toml", "cfg", "ini", "json", "yaml", "yml"];
 
 impl EditorApp {
     pub(super) fn current_file_errors(&self) -> Vec<String> {

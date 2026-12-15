@@ -331,6 +331,31 @@ impl<'a> Walker<'a> {
             self.referenced.insert(reference.to_string());
             let asset_path = resolve_asset(self.root, scene_dir, reference);
             if asset_path.as_ref().is_some_and(|p| p.is_file()) {
+                if let Some(p) = asset_path
+                    .as_ref()
+                    .filter(|p| p.extension().is_some_and(|e| e == "wgsl"))
+                {
+                    match std::fs::read_to_string(p) {
+                        Ok(src) => {
+                            if let Err(err) = pite_render::validate_wgsl_source(&src) {
+                                self.error(Finding::invalid_shader(
+                                    scene,
+                                    &node.id,
+                                    reference,
+                                    &format!("{err:#}"),
+                                ));
+                            }
+                        }
+                        Err(err) => {
+                            self.error(Finding::invalid_shader(
+                                scene,
+                                &node.id,
+                                reference,
+                                &format!("{err}"),
+                            ));
+                        }
+                    }
+                }
                 continue;
             }
             let moved_to = self

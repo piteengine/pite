@@ -216,7 +216,7 @@ impl EditorApp {
                     .to_ascii_lowercase()
                     .as_str()
                 {
-                    "py" => regular::FILE_CODE,
+                    "py" | "wgsl" => regular::FILE_CODE,
                     "ptscn" => regular::FILM_SLATE,
                     "toml" | "cfg" | "ini" | "json" | "yaml" | "yml" => regular::GEAR,
                     "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "svg" => regular::IMAGE,

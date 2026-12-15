@@ -255,6 +255,111 @@ fn tokenize_config(text: &[u8]) -> Vec<Span> {
     spans
 }
 
+fn is_wgsl_keyword(word: &[u8]) -> bool {
+    matches!(
+        word,
+        b"fn"
+            | b"struct"
+            | b"var"
+            | b"let"
+            | b"const"
+            | b"override"
+            | b"return"
+            | b"if"
+            | b"else"
+            | b"for"
+            | b"while"
+            | b"loop"
+            | b"switch"
+            | b"case"
+            | b"default"
+            | b"break"
+            | b"continue"
+            | b"discard"
+            | b"true"
+            | b"false"
+            | b"uniform"
+            | b"storage"
+            | b"private"
+            | b"workgroup"
+            | b"function"
+            | b"vec2"
+            | b"vec3"
+            | b"vec4"
+            | b"mat2x2"
+            | b"mat3x3"
+            | b"mat4x4"
+            | b"f32"
+            | b"f16"
+            | b"u32"
+            | b"i32"
+            | b"bool"
+            | b"texture_2d"
+            | b"sampler"
+            | b"textureSample"
+            | b"sin"
+            | b"cos"
+            | b"tan"
+            | b"mix"
+            | b"clamp"
+            | b"smoothstep"
+            | b"step"
+            | b"dot"
+            | b"length"
+            | b"normalize"
+            | b"pow"
+            | b"floor"
+            | b"fract"
+            | b"select"
+    )
+}
+
+fn tokenize_wgsl(text: &[u8]) -> Vec<Span> {
+    let mut spans = Vec::new();
+    let mut i = 0;
+    let mut plain = 0;
+    while i < text.len() {
+        let c = text[i];
+        if c == b'/' && text.get(i + 1) == Some(&b'/') {
+            let end = scan_line_comment(text, i);
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Comment);
+        } else if c == b'/' && text.get(i + 1) == Some(&b'*') {
+            let mut j = i + 2;
+            while j + 1 < text.len() && !(text[j] == b'*' && text[j + 1] == b'/') {
+                j += 1;
+            }
+            let end = (j + 2).min(text.len());
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Comment);
+        } else if c == b'@' {
+            let mut j = i + 1;
+            while j < text.len() && is_word(text[j]) {
+                j += 1;
+            }
+            push_span(&mut spans, &mut plain, &mut i, j, Kind::Keyword);
+        } else if c.is_ascii_digit()
+            || (c == b'.' && text.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
+        {
+            let end = scan_number(text, i);
+            push_span(&mut spans, &mut plain, &mut i, end, Kind::Number);
+        } else if is_word(c) {
+            let mut j = i;
+            while j < text.len() && is_word(text[j]) {
+                j += 1;
+            }
+            let kind = if is_wgsl_keyword(&text[i..j]) {
+                Kind::Keyword
+            } else {
+                Kind::Plain
+            };
+            push_span(&mut spans, &mut plain, &mut i, j, kind);
+        } else {
+            i += 1;
+        }
+    }
+    flush(&mut spans, &mut plain, text.len());
+    spans
+}
+
 /// Build the laid-out galley for editor text: no wrapping (one text row
 /// per line keeps the gutter exact), colored by file extension.
 pub(crate) fn layout(ui: &egui::Ui, text: &str, ext: &str) -> Arc<egui::Galley> {
@@ -264,6 +369,7 @@ pub(crate) fn layout(ui: &egui::Ui, text: &str, ext: &str) -> Arc<egui::Galley> 
     job.sections.clear();
     let spans = match ext {
         "py" => tokenize_python(text.as_bytes()),
+        "wgsl" => tokenize_wgsl(text.as_bytes()),
         "toml" | "cfg" | "ini" | "yaml" | "yml" | "json" => tokenize_config(text.as_bytes()),
         _ => Vec::new(),
     };
@@ -336,6 +442,17 @@ mod tests {
         assert!(got
             .iter()
             .any(|(s, k)| *k == Kind::Str && s.starts_with("r\"")));
+    }
+
+    #[test]
+    fn wgsl_highlights_comments_attributes_keywords_and_numbers() {
+        let src = "// glow\n@fragment\nfn fs(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {\n    return vec4<f32>(uv, 0.5, 1.0);\n}\n";
+        let got = kinds(tokenize_wgsl, src);
+        assert!(got.contains(&("// glow", Kind::Comment)));
+        assert!(got.contains(&("@fragment", Kind::Keyword)));
+        assert!(got.contains(&("fn", Kind::Keyword)));
+        assert!(got.contains(&("vec4", Kind::Keyword)));
+        assert!(got.contains(&("0.5", Kind::Number)));
     }
 
     #[test]

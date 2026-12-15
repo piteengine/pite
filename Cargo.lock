@@ -3218,6 +3218,7 @@ dependencies = [
  "pite-export",
  "pite-mcp",
  "pite-project",
+ "pite-render",
  "pite-runtime",
  "pite-scene",
  "pite-script",

@@ -9,12 +9,14 @@ mod offscreen;
 mod pipeline;
 mod post_process;
 mod queue;
+pub mod shader_cache;
 pub mod text;
 mod wgpu_renderer;
 
 pub use atlas::{Atlas, AtlasAnimation, AtlasFrame, AtlasStack};
 pub use coords::{fit_scale, screen_to_ndc, screen_to_world, world_to_screen};
 pub use offscreen::OffscreenRenderer;
+pub use shader_cache::{validate_wgsl_source, PiteShaderUniforms};
 pub use wgpu_renderer::WgpuRenderer;
 
 /// Blending mode for 2D sprite, particle, and tile draws.
@@ -107,6 +109,7 @@ pub struct DrawSpriteCmd<'a> {
     pub color: [u8; 4],
     pub blend_mode: BlendMode,
     pub layer: RenderLayer,
+    pub shader: Option<&'a str>,
 }
 
 impl<'a> DrawSpriteCmd<'a> {
@@ -125,6 +128,7 @@ impl<'a> DrawSpriteCmd<'a> {
             color: [255, 255, 255, 255],
             blend_mode: BlendMode::Normal,
             layer: RenderLayer::World,
+            shader: None,
         }
     }
 }

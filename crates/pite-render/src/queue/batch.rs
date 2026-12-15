@@ -15,6 +15,7 @@ pub(crate) struct SpriteBatch {
     pub(crate) clip_rect: [u32; 4],
     pub(crate) blend_mode: BlendMode,
     pub(crate) layer: RenderLayer,
+    pub(crate) shader: Option<String>,
     pub(crate) instance_range: std::ops::Range<u32>,
 }
 
@@ -36,6 +37,7 @@ pub(crate) struct QueuedSprite {
     pub(crate) depth_offset: f32,
     pub(crate) y_sort: bool,
     pub(crate) alpha_cutoff: f32,
+    pub(crate) shader: Option<String>,
 }
 
 impl QueuedSprite {
@@ -56,6 +58,7 @@ impl QueuedSprite {
             depth_offset: 0.0,
             y_sort: false,
             alpha_cutoff: 0.01,
+            shader: None,
         }
     }
 }
@@ -166,6 +169,7 @@ pub(crate) fn build_groups(
                 && last.clip_rect == pixel_clip
                 && last.blend_mode == sprite.blend_mode
                 && last.layer == sprite.layer
+                && last.shader == sprite.shader
             {
                 instances.push(instance);
                 last.instance_range.end += 1;
@@ -179,6 +183,7 @@ pub(crate) fn build_groups(
             clip_rect: pixel_clip,
             blend_mode: sprite.blend_mode,
             layer: sprite.layer,
+            shader: sprite.shader.clone(),
             instance_range: start..start + 1,
         });
     }
@@ -206,7 +211,7 @@ pub(crate) fn frame_uv(
 /// Encode one render pass drawing `batches` into `view`.
 pub(crate) fn encode_pass(
     encoder: &mut wgpu::CommandEncoder,
-    shared: &SharedQueue,
+    shared: &mut SharedQueue,
     batches: &[&SpriteBatch],
     view: &wgpu::TextureView,
     depth_view: Option<&wgpu::TextureView>,
@@ -235,6 +240,19 @@ pub(crate) fn encode_pass(
         }),
         stencil_ops: None,
     });
+    // Pre-compile any custom shaders before borrowing `shared` inside the render pass.
+    for batch in batches {
+        if let Some(shader_path) = batch.shader.as_deref() {
+            let _ = shared.shader_cache.get_or_compile(
+                &shared.device,
+                &shared.tex_layout,
+                shared.pipelines.format,
+                shader_path,
+                batch.blend_mode,
+                with_depth,
+            );
+        }
+    }
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("pite pass"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -254,7 +272,7 @@ pub(crate) fn encode_pass(
     pass.set_vertex_buffer(0, shared.quad_vbuf.slice(..));
     pass.set_index_buffer(shared.quad_ibuf.slice(..), wgpu::IndexFormat::Uint16);
     pass.set_vertex_buffer(1, shared.instance_buf.slice(..));
-    let mut active_blend: Option<BlendMode> = None;
+    let mut active_key: Option<(BlendMode, Option<&str>)> = None;
     for batch in batches {
         if batch.instance_range.is_empty() {
             continue;
@@ -262,9 +280,24 @@ pub(crate) fn encode_pass(
         let Some(Some(tex)) = shared.textures.get(batch.texture_id as usize) else {
             continue;
         };
-        if active_blend != Some(batch.blend_mode) {
-            pass.set_pipeline(shared.pipelines.for_mode(batch.blend_mode, with_depth));
-            active_blend = Some(batch.blend_mode);
+        let key = (batch.blend_mode, batch.shader.as_deref());
+        if active_key != Some(key) {
+            let mut used_custom = false;
+            if let Some(shader_path) = batch.shader.as_deref() {
+                if let Some(pipe) =
+                    shared
+                        .shader_cache
+                        .get_cached(shader_path, batch.blend_mode, with_depth)
+                {
+                    pass.set_pipeline(pipe);
+                    pass.set_bind_group(1, shared.shader_cache.uniform_bind_group(), &[]);
+                    used_custom = true;
+                }
+            }
+            if !used_custom {
+                pass.set_pipeline(shared.pipelines.for_mode(batch.blend_mode, with_depth));
+            }
+            active_key = Some(key);
         }
         pass.set_scissor_rect(
             batch.clip_rect[0],
