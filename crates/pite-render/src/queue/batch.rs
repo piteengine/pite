@@ -33,6 +33,9 @@ pub(crate) struct QueuedSprite {
     pub(crate) clip_rect: Option<[f64; 4]>,
     pub(crate) blend_mode: BlendMode,
     pub(crate) layer: RenderLayer,
+    pub(crate) depth_offset: f32,
+    pub(crate) y_sort: bool,
+    pub(crate) alpha_cutoff: f32,
 }
 
 impl QueuedSprite {
@@ -50,6 +53,9 @@ impl QueuedSprite {
             clip_rect: None,
             blend_mode: BlendMode::Normal,
             layer: RenderLayer::World,
+            depth_offset: 0.0,
+            y_sort: false,
+            alpha_cutoff: 0.01,
         }
     }
 }
@@ -120,6 +126,13 @@ pub(crate) fn build_groups(
         let screen = world_to_screen(sprite.world, cam, zoom, size);
         let ndc = screen_to_ndc(screen, size);
 
+        let base_depth = 0.5 - (sprite.z_index.clamp(-100, 100) as f32) * 0.004;
+        let y_term = if sprite.y_sort {
+            -(sprite.world.1 as f32).clamp(-10_000.0, 10_000.0) * 1e-7
+        } else {
+            0.0
+        };
+        let depth = (base_depth + y_term + sprite.depth_offset).clamp(0.0001, 0.9999);
         let instance = SpriteInstance {
             center_ndc: [ndc.0, ndc.1],
             size_px: [w, h],
@@ -127,6 +140,8 @@ pub(crate) fn build_groups(
             uv_rect: sprite.uv,
             rotation: sprite.rotation,
             color: sprite.color,
+            depth,
+            alpha_cutoff: sprite.alpha_cutoff,
         };
         let pixel_clip = match sprite.clip_rect {
             Some([rx, ry, rw, rh]) => {
@@ -194,6 +209,7 @@ pub(crate) fn encode_pass(
     shared: &SharedQueue,
     batches: &[&SpriteBatch],
     view: &wgpu::TextureView,
+    depth_view: Option<&wgpu::TextureView>,
     clear: bool,
 ) {
     let load = if clear {
@@ -206,6 +222,19 @@ pub(crate) fn encode_pass(
     } else {
         wgpu::LoadOp::Load
     };
+    let with_depth = depth_view.is_some();
+    let depth_stencil_attachment = depth_view.map(|dv| wgpu::RenderPassDepthStencilAttachment {
+        view: dv,
+        depth_ops: Some(wgpu::Operations {
+            load: if clear {
+                wgpu::LoadOp::Clear(1.0)
+            } else {
+                wgpu::LoadOp::Load
+            },
+            store: wgpu::StoreOp::Store,
+        }),
+        stencil_ops: None,
+    });
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("pite pass"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -217,7 +246,7 @@ pub(crate) fn encode_pass(
             },
             depth_slice: None,
         })],
-        depth_stencil_attachment: None,
+        depth_stencil_attachment,
         timestamp_writes: None,
         occlusion_query_set: None,
         multiview_mask: None,
@@ -234,7 +263,7 @@ pub(crate) fn encode_pass(
             continue;
         };
         if active_blend != Some(batch.blend_mode) {
-            pass.set_pipeline(shared.pipelines.for_mode(batch.blend_mode));
+            pass.set_pipeline(shared.pipelines.for_mode(batch.blend_mode, with_depth));
             active_blend = Some(batch.blend_mode);
         }
         pass.set_scissor_rect(

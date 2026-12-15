@@ -44,6 +44,9 @@ fn queued(atlas: &Atlas, frame: AtlasFrame, world: (f64, f64)) -> QueuedSprite {
         clip_rect: None,
         blend_mode: crate::BlendMode::Normal,
         layer: crate::RenderLayer::World,
+        depth_offset: 0.0,
+        y_sort: false,
+        alpha_cutoff: 0.01,
     }
 }
 

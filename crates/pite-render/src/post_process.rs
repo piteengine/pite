@@ -165,6 +165,8 @@ pub(crate) struct PostProcessPass {
     format: wgpu::TextureFormat,
     scene_tex: wgpu::Texture,
     scene_view: wgpu::TextureView,
+    depth_tex: wgpu::Texture,
+    depth_view: wgpu::TextureView,
     scene_size: (u32, u32),
     uniform_buf: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
@@ -252,6 +254,7 @@ impl PostProcessPass {
         });
         let scene_size = (initial_size.0.max(1), initial_size.1.max(1));
         let (scene_tex, scene_view) = create_scene_tex(device, format, scene_size);
+        let (depth_tex, depth_view) = create_depth_tex(device, scene_size);
         let init_u = PostUniforms {
             scene_size: [scene_size.0 as f32, scene_size.1 as f32],
             target_size: [scene_size.0 as f32, scene_size.1 as f32],
@@ -276,6 +279,8 @@ impl PostProcessPass {
             format,
             scene_tex,
             scene_view,
+            depth_tex,
+            depth_view,
             scene_size,
             uniform_buf,
             bind_group,
@@ -298,8 +303,11 @@ impl PostProcessPass {
         if self.scene_size != desired {
             self.scene_size = desired;
             let (tex, view) = create_scene_tex(device, self.format, desired);
+            let (dtex, dview) = create_depth_tex(device, desired);
             self.scene_tex = tex;
             self.scene_view = view;
+            self.depth_tex = dtex;
+            self.depth_view = dview;
             self.bind_group = create_post_bind_group(
                 device,
                 &self.bind_layout,
@@ -313,6 +321,10 @@ impl PostProcessPass {
 
     pub(crate) fn scene_view(&self) -> &wgpu::TextureView {
         &self.scene_view
+    }
+
+    pub(crate) fn depth_view(&self) -> &wgpu::TextureView {
+        &self.depth_view
     }
 
     pub(crate) fn write_uniforms(
@@ -400,6 +412,25 @@ fn create_scene_tex(
         dimension: wgpu::TextureDimension::D2,
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let view = tex.create_view(&Default::default());
+    (tex, view)
+}
+
+fn create_depth_tex(device: &wgpu::Device, size: (u32, u32)) -> (wgpu::Texture, wgpu::TextureView) {
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("pite scene depth target"),
+        size: wgpu::Extent3d {
+            width: size.0,
+            height: size.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Depth32Float,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
     });
     let view = tex.create_view(&Default::default());

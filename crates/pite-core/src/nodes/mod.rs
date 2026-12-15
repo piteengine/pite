@@ -28,6 +28,7 @@ pub mod physics_body2d;
 pub mod rigid_body2d;
 pub mod scroll_container;
 pub mod sprite2d;
+pub mod sprite_stack2d;
 pub mod static_body2d;
 pub mod tilemap;
 pub mod timer;
@@ -62,6 +63,7 @@ pub static ALL_NODES: &[&NodeTypeSchema] = &[
     &rigid_body2d::SCHEMA,
     &scroll_container::SCHEMA,
     &sprite2d::SCHEMA,
+    &sprite_stack2d::SCHEMA,
     &static_body2d::SCHEMA,
     &tilemap::SCHEMA,
     &timer::SCHEMA,

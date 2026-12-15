@@ -328,7 +328,10 @@ mod tests {
         let keys: Vec<&str> = all_props("Sprite2D").iter().map(|p| p.key).collect();
         assert_eq!(
             keys,
-            vec!["texture", "atlas", "frame", "modulate", "position", "rotation", "z_index"]
+            vec![
+                "texture", "atlas", "frame", "modulate", "position", "rotation", "z_index",
+                "y_sort"
+            ]
         );
 
         // AnimatedSprite2D → Node2D → Node
@@ -348,7 +351,8 @@ mod tests {
                 "modulate",
                 "position",
                 "rotation",
-                "z_index"
+                "z_index",
+                "y_sort"
             ]
         );
 
@@ -370,7 +374,8 @@ mod tests {
                 "size_flags_vertical",
                 "position",
                 "rotation",
-                "z_index"
+                "z_index",
+                "y_sort"
             ]
         );
         // Button's own color default wins over Control's white.
@@ -395,7 +400,8 @@ mod tests {
                 "collision_mask",
                 "position",
                 "rotation",
-                "z_index"
+                "z_index",
+                "y_sort"
             ]
         );
 
