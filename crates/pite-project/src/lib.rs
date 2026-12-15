@@ -39,6 +39,9 @@ pub struct PiteManifest {
     pub project: ProjectMeta,
     #[serde(default)]
     pub export: ExportConfig,
+    /// Rendering, viewport stretch, dithering, and post-processing defaults in `[render]`.
+    #[serde(default, skip_serializing_if = "RenderConfig::is_default")]
+    pub render: RenderConfig,
     /// Pinned third-party packages (`pite vendor add`). The table is the
     /// lock: committed `vendor/` bytes must match it (`pite vendor verify`).
     #[serde(default)]
@@ -131,6 +134,85 @@ pub struct ExportConfig {
     pub include: Vec<String>,
     #[serde(flatten, default)]
     pub extra: HashMap<String, toml::Value>,
+}
+
+/// Viewport scaling policy configured in `[render].stretch_mode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StretchMode {
+    Disabled,
+    #[default]
+    CanvasItems,
+    Viewport,
+}
+
+/// Ordered dithering mode configured in `[render].dither_mode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DitherMode {
+    #[default]
+    None,
+    Bayer4,
+    Bayer8,
+}
+
+/// Project-wide rendering, stretch, dithering, and post-processing defaults in `[render]`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RenderConfig {
+    #[serde(default)]
+    pub stretch_mode: StretchMode,
+    #[serde(default)]
+    pub pixel_snap: bool,
+    #[serde(default)]
+    pub dither_mode: DitherMode,
+    #[serde(default)]
+    pub dither_strength: f32,
+    #[serde(default = "default_dither_levels")]
+    pub dither_levels: u32,
+    #[serde(default)]
+    pub dither_ui: bool,
+    #[serde(default)]
+    pub bloom_intensity: f32,
+    #[serde(default)]
+    pub vignette: f32,
+    #[serde(default)]
+    pub crt: f32,
+    #[serde(default = "default_ambient_color")]
+    pub ambient_color: [u8; 4],
+    #[serde(flatten, default)]
+    pub extra: HashMap<String, toml::Value>,
+}
+
+impl Default for RenderConfig {
+    fn default() -> Self {
+        Self {
+            stretch_mode: StretchMode::default(),
+            pixel_snap: false,
+            dither_mode: DitherMode::default(),
+            dither_strength: 0.0,
+            dither_levels: default_dither_levels(),
+            dither_ui: false,
+            bloom_intensity: 0.0,
+            vignette: 0.0,
+            crt: 0.0,
+            ambient_color: default_ambient_color(),
+            extra: HashMap::new(),
+        }
+    }
+}
+
+impl RenderConfig {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+fn default_dither_levels() -> u32 {
+    16
+}
+
+fn default_ambient_color() -> [u8; 4] {
+    [255, 255, 255, 255]
 }
 
 /// One pinned package in `[vendor]`. `sha256` covers the `.whl` file.
@@ -733,5 +815,20 @@ mod tests {
                 .any(|e| e.contains("collides with a schema prop")),
             "got {errors:?}"
         );
+    }
+
+    #[test]
+    fn render_config_parses_and_skips_default_on_save() {
+        let m = load_text(
+            "[project]\nname = \"x\"\n\n[render]\nstretch_mode = \"viewport\"\npixel_snap = true\ndither_mode = \"bayer8\"\ndither_strength = 0.75\n",
+        );
+        assert_eq!(m.render.stretch_mode, StretchMode::Viewport);
+        assert!(m.render.pixel_snap);
+        assert_eq!(m.render.dither_mode, DitherMode::Bayer8);
+        assert!((m.render.dither_strength - 0.75).abs() < 1e-6);
+
+        let default_m = load_text("[project]\nname = \"x\"\n");
+        let serialized = toml::to_string_pretty(&default_m).unwrap();
+        assert!(!serialized.contains("[render]"));
     }
 }

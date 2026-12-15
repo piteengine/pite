@@ -17,6 +17,7 @@ mod sprite2d;
 mod static_body2d;
 mod tilemap;
 mod timer;
+mod world_environment2d;
 
 pub(crate) use animated_sprite2d::PyAnimatedSprite2D;
 pub(crate) use animation_player::PyAnimationPlayer;
@@ -37,3 +38,4 @@ pub(crate) use sprite2d::PySprite2D;
 pub(crate) use static_body2d::PyStaticBody2D;
 pub(crate) use tilemap::PyTileMap2D;
 pub(crate) use timer::PyTimer;
+pub(crate) use world_environment2d::PyWorldEnvironment2D;

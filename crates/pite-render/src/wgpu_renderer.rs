@@ -3,13 +3,15 @@
 
 use anyhow::Result;
 
-use crate::pipeline::{create_sprite_pipeline, request_device_for};
-use crate::queue::{delegate_renderer2d_to_shared, encode_groups, SharedQueue};
+use crate::pipeline::{create_sprite_pipelines, request_device_for};
+use crate::post_process::PostProcessPass;
+use crate::queue::{delegate_renderer2d_to_shared, SharedQueue};
 use crate::Renderer2D;
 
 pub struct WgpuRenderer {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    post: PostProcessPass,
     shared: SharedQueue,
 }
 
@@ -45,11 +47,13 @@ impl WgpuRenderer {
         };
         surface.configure(&device, &config);
 
-        let (tex_layout, pipeline, sampler) = create_sprite_pipeline(&device, format);
-        let shared = SharedQueue::new(device, queue, pipeline, sampler, tex_layout)?;
+        let (tex_layout, pipelines, sampler) = create_sprite_pipelines(&device, format);
+        let post = PostProcessPass::new(&device, format, (config.width, config.height));
+        let shared = SharedQueue::new(device, queue, pipelines, sampler, tex_layout)?;
         Ok(Self {
             surface,
             config,
+            post,
             shared,
         })
     }
@@ -72,7 +76,6 @@ impl Renderer2D for WgpuRenderer {
 
     fn end_frame(&mut self) -> Result<()> {
         let size = (self.config.width, self.config.height);
-        let batches = self.shared.build(size);
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
@@ -86,7 +89,7 @@ impl Renderer2D for WgpuRenderer {
             other => anyhow::bail!("surface failed: {other:?}"),
         };
         let view = frame.texture.create_view(&Default::default());
-        let cmd = encode_groups(&self.shared, &batches, &view);
+        let cmd = self.shared.encode_frame(&mut self.post, &view, size);
         self.shared.queue.submit(std::iter::once(cmd));
         self.shared.queue.present(frame);
         Ok(())

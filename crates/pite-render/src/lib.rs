@@ -7,6 +7,7 @@ pub mod atlas;
 mod coords;
 mod offscreen;
 mod pipeline;
+mod post_process;
 mod queue;
 pub mod text;
 mod wgpu_renderer;
@@ -16,8 +17,141 @@ pub use coords::{fit_scale, screen_to_ndc, screen_to_world, world_to_screen};
 pub use offscreen::OffscreenRenderer;
 pub use wgpu_renderer::WgpuRenderer;
 
+/// Blending mode for 2D sprite, particle, and tile draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum BlendMode {
+    #[default]
+    Normal,
+    Additive,
+    Multiply,
+    Screen,
+}
+
+/// Target render stage for a 2D draw submission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum RenderLayer {
+    /// World-space geometry: participates in lighting, depth, and post-processing.
+    #[default]
+    World,
+    /// Screen-space UI/HUD overlay: renders crisply after post-processing (unless `dither_ui` is set).
+    UiOverlay,
+}
+
+/// Viewport scaling policy for the render target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StretchMode {
+    Disabled,
+    #[default]
+    CanvasItems,
+    Viewport,
+}
+
+/// Ordered dithering pattern applied in the post-process pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DitherMode {
+    #[default]
+    None,
+    Bayer4,
+    Bayer8,
+}
+
+/// Per-frame environment, post-processing, and stretch configuration.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RenderEnvironment {
+    pub stretch_mode: StretchMode,
+    pub virtual_size: (u32, u32),
+    pub pixel_snap: bool,
+    pub dither_mode: DitherMode,
+    pub dither_strength: f32,
+    pub dither_levels: u32,
+    pub dither_ui: bool,
+    pub bloom_intensity: f32,
+    pub vignette: f32,
+    pub crt: f32,
+    pub ambient_color: [u8; 4],
+    pub time: f32,
+}
+
+impl Default for RenderEnvironment {
+    fn default() -> Self {
+        Self {
+            stretch_mode: StretchMode::CanvasItems,
+            virtual_size: (1280, 720),
+            pixel_snap: false,
+            dither_mode: DitherMode::None,
+            dither_strength: 0.0,
+            dither_levels: 16,
+            dither_ui: false,
+            bloom_intensity: 0.0,
+            vignette: 0.0,
+            crt: 0.0,
+            ambient_color: [255, 255, 255, 255],
+            time: 0.0,
+        }
+    }
+}
+
+/// Unified sprite draw descriptor submitted to [`Renderer2D::submit_sprite`].
+#[derive(Debug, Clone)]
+pub struct DrawSpriteCmd<'a> {
+    pub texture: &'a str,
+    pub frame: Option<&'a str>,
+    pub uv: Option<[f32; 4]>,
+    pub size_px: Option<(f32, f32)>,
+    pub pos: (f64, f64),
+    pub rotation: f64,
+    pub z_index: i32,
+    pub depth_offset: f32,
+    pub color: [u8; 4],
+    pub blend_mode: BlendMode,
+    pub layer: RenderLayer,
+}
+
+impl<'a> DrawSpriteCmd<'a> {
+    pub fn new(texture: &'a str, pos: (f64, f64)) -> Self {
+        Self {
+            texture,
+            frame: None,
+            uv: None,
+            size_px: None,
+            pos,
+            rotation: 0.0,
+            z_index: 0,
+            depth_offset: 0.0,
+            color: [255, 255, 255, 255],
+            blend_mode: BlendMode::Normal,
+            layer: RenderLayer::World,
+        }
+    }
+}
+
 pub trait Renderer2D {
     fn begin_frame(&mut self) -> Result<()>;
+    fn set_environment(&mut self, env: &RenderEnvironment) {
+        let _ = env;
+    }
+    fn submit_sprite(&mut self, cmd: DrawSpriteCmd<'_>) -> Result<()> {
+        if let (Some(uv), Some(size_px)) = (cmd.uv, cmd.size_px) {
+            self.draw_sprite_uv_tinted(
+                cmd.texture,
+                uv,
+                size_px,
+                cmd.pos,
+                cmd.rotation,
+                cmd.z_index,
+                cmd.color,
+            )
+        } else {
+            self.draw_sprite_tinted(
+                cmd.texture,
+                cmd.frame,
+                cmd.pos,
+                cmd.rotation,
+                cmd.z_index,
+                cmd.color,
+            )
+        }
+    }
     fn draw_sprite(&mut self, texture: &str, pos: (f64, f64), rotation: f64) -> Result<()>;
     /// Draw `texture`, optionally from one named atlas frame, rotated by
     /// `rotation` radians around the sprite center. The default impl
@@ -209,7 +343,7 @@ impl Renderer2D for NoopRenderer {
 mod tests {
     use super::*;
     use crate::pipeline::{
-        bind_group, create_sprite_pipeline, request_device_for, upload, SpriteInstance, FULL_UV,
+        bind_group, create_sprite_pipelines, request_device_for, upload, SpriteInstance, FULL_UV,
         QUAD_INDICES, UNIT_QUAD_VERTS,
     };
     use wgpu::util::DeviceExt;
@@ -230,7 +364,8 @@ mod tests {
             return None;
         };
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let (tex_layout, pipeline, sampler) = create_sprite_pipeline(&device, format);
+        let (tex_layout, pipelines, sampler) = create_sprite_pipelines(&device, format);
+        let pipeline = &pipelines.normal;
 
         let tex = upload(&device, &queue, rgba, w, h);
         let tex_view = tex.create_view(&Default::default());
@@ -521,5 +656,43 @@ mod tests {
             .filter(|px| px[0] > 200 && px[1] > 200 && px[2] > 200)
             .count();
         assert!(bright > 10, "expected bright glyph pixels, got {bright}");
+    }
+
+    #[test]
+    fn offscreen_bayer4_dithering_and_ui_overlay_isolation() {
+        let Ok(mut renderer) = OffscreenRenderer::new_offscreen(64, 64) else {
+            return;
+        };
+        let env = RenderEnvironment {
+            dither_mode: DitherMode::Bayer4,
+            dither_strength: 1.0,
+            dither_levels: 2,
+            dither_ui: false,
+            ambient_color: [128, 128, 128, 255],
+            ..RenderEnvironment::default()
+        };
+        renderer.begin_frame().unwrap();
+        renderer.set_environment(&env);
+        // World rect (gets darkened by ambient_color + dithered to 0 or 255).
+        renderer
+            .draw_rect((0.0, 0.0), (64.0, 64.0), [200, 100, 50, 255])
+            .unwrap();
+        // UI overlay sprite (stays crisp and un-darkened when dither_ui = false).
+        let mut ui_cmd = DrawSpriteCmd::new("__white__", (0.0, 0.0));
+        ui_cmd.size_px = Some((8.0, 8.0));
+        ui_cmd.color = [180, 180, 180, 255];
+        ui_cmd.layer = RenderLayer::UiOverlay;
+        renderer.submit_sprite(ui_cmd).unwrap();
+        let rgba = renderer.render_to_rgba().unwrap();
+
+        // Background corner pixel: quantized to 0 or 255 per channel by dither_levels=2.
+        assert!(rgba[0] == 0 || rgba[0] == 255, "got {}", rgba[0]);
+        // Center UI pixel: un-dithered & un-darkened (~180).
+        let center = (32 * 64 + 32) * 4;
+        assert!(
+            (rgba[center] as i32 - 180).abs() <= 2,
+            "got {}",
+            rgba[center]
+        );
     }
 }

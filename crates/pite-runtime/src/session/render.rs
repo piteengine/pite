@@ -201,10 +201,13 @@ impl GameSession {
         }
         let (cam, _) = self.camera_view();
         r.set_camera(cam, self.effective_zoom());
-        let default_font = self
+        let manifest = self
             .project_dir
             .as_deref()
-            .and_then(|dir| pite_project::load_manifest(dir).ok())
+            .and_then(|dir| pite_project::load_manifest(dir).ok());
+        let env = self.build_render_environment(manifest.as_ref());
+        r.set_environment(&env);
+        let default_font = manifest
             .map(|m| m.project.default_font)
             .filter(|s| !s.is_empty())
             .map(|f| self.resolve_path(&f).to_string_lossy().into_owned());
@@ -225,6 +228,77 @@ impl GameSession {
             self.draw_node_item(r, draw, cam)?;
         }
         self.draw_custom_scripts(r, &schemas)
+    }
+
+    fn build_render_environment(
+        &self,
+        manifest: Option<&pite_project::PiteManifest>,
+    ) -> pite_render::RenderEnvironment {
+        let mut env = pite_render::RenderEnvironment::default();
+        if let Some(m) = manifest {
+            env.virtual_size = (
+                m.project.window_width.max(1),
+                m.project.window_height.max(1),
+            );
+            env.stretch_mode = match m.render.stretch_mode {
+                pite_project::StretchMode::Disabled => pite_render::StretchMode::Disabled,
+                pite_project::StretchMode::CanvasItems => pite_render::StretchMode::CanvasItems,
+                pite_project::StretchMode::Viewport => pite_render::StretchMode::Viewport,
+            };
+            env.pixel_snap = m.render.pixel_snap;
+            env.dither_mode = match m.render.dither_mode {
+                pite_project::DitherMode::None => pite_render::DitherMode::None,
+                pite_project::DitherMode::Bayer4 => pite_render::DitherMode::Bayer4,
+                pite_project::DitherMode::Bayer8 => pite_render::DitherMode::Bayer8,
+            };
+            env.dither_strength = m.render.dither_strength;
+            env.dither_levels = m.render.dither_levels;
+            env.dither_ui = m.render.dither_ui;
+            env.bloom_intensity = m.render.bloom_intensity;
+            env.vignette = m.render.vignette;
+            env.crt = m.render.crt;
+            env.ambient_color = m.render.ambient_color;
+        }
+        self.host.with_tree(|tree| {
+            let Some(node) = tree.iter().find(|n| {
+                n.type_name == "WorldEnvironment2D" && n.props.get_bool("enabled").unwrap_or(true)
+            }) else {
+                return;
+            };
+            if let Some(c) = node
+                .props
+                .get("ambient_color")
+                .and_then(PropValue::as_color)
+            {
+                env.ambient_color = [c.r, c.g, c.b, c.a];
+            }
+            if let Some(mode) = node.props.get_str("dither_mode") {
+                env.dither_mode = match mode {
+                    "bayer4" => pite_render::DitherMode::Bayer4,
+                    "bayer8" => pite_render::DitherMode::Bayer8,
+                    _ => pite_render::DitherMode::None,
+                };
+            }
+            if let Some(v) = node.props.get_f64("dither_strength") {
+                env.dither_strength = v as f32;
+            }
+            if let Some(v) = node.props.get("dither_levels").and_then(PropValue::as_i64) {
+                env.dither_levels = v.max(2) as u32;
+            }
+            if let Some(v) = node.props.get_bool("dither_ui") {
+                env.dither_ui = v;
+            }
+            if let Some(v) = node.props.get_f64("bloom_intensity") {
+                env.bloom_intensity = v as f32;
+            }
+            if let Some(v) = node.props.get_f64("vignette") {
+                env.vignette = v as f32;
+            }
+            if let Some(v) = node.props.get_f64("crt") {
+                env.crt = v as f32;
+            }
+        });
+        env
     }
 
     fn draw_node_item(

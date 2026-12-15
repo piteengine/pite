@@ -33,6 +33,7 @@ pub mod tilemap;
 pub mod timer;
 pub mod vbox_container;
 pub mod vflow_container;
+pub mod world_environment2d;
 
 use crate::schema::NodeTypeSchema;
 
@@ -66,4 +67,5 @@ pub static ALL_NODES: &[&NodeTypeSchema] = &[
     &timer::SCHEMA,
     &vbox_container::SCHEMA,
     &vflow_container::SCHEMA,
+    &world_environment2d::SCHEMA,
 ];

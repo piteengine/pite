@@ -3,14 +3,16 @@
 
 use anyhow::{Context, Result};
 
-use crate::pipeline::{create_sprite_pipeline, request_device_for};
-use crate::queue::{delegate_renderer2d_to_shared, encode_groups, SharedQueue};
+use crate::pipeline::{create_sprite_pipelines, request_device_for};
+use crate::post_process::PostProcessPass;
+use crate::queue::{delegate_renderer2d_to_shared, SharedQueue};
 use crate::Renderer2D;
 
 pub struct OffscreenRenderer {
     target: wgpu::Texture,
     width: u32,
     height: u32,
+    post: PostProcessPass,
     pub(crate) shared: SharedQueue,
 }
 
@@ -22,7 +24,7 @@ impl OffscreenRenderer {
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
         let (_adapter, device, queue) = request_device_for(&instance, None, false)?;
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let (tex_layout, pipeline, sampler) = create_sprite_pipeline(&device, format);
+        let (tex_layout, pipelines, sampler) = create_sprite_pipelines(&device, format);
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("pite offscreen target"),
             size: wgpu::Extent3d {
@@ -37,11 +39,13 @@ impl OffscreenRenderer {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        let shared = SharedQueue::new(device, queue, pipeline, sampler, tex_layout)?;
+        let post = PostProcessPass::new(&device, format, (width, height));
+        let shared = SharedQueue::new(device, queue, pipelines, sampler, tex_layout)?;
         Ok(Self {
             target,
             width,
             height,
+            post,
             shared,
         })
     }
@@ -52,9 +56,8 @@ impl OffscreenRenderer {
 
     fn render_queued_to_target(&mut self) -> wgpu::CommandBuffer {
         let size = (self.width, self.height);
-        let batches = self.shared.build(size);
         let view = self.target.create_view(&Default::default());
-        encode_groups(&self.shared, &batches, &view)
+        self.shared.encode_frame(&mut self.post, &view, size)
     }
 
     pub fn render_to_rgba(&mut self) -> Result<Vec<u8>> {
