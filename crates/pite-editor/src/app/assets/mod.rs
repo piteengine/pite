@@ -375,7 +375,7 @@ impl EditorApp {
                     self.ensure_lsp();
                     let uri = self.code_uri();
                     let text = self.code_text.clone();
-                    if let (Some(client), Some(uri)) = (self.lsp.as_mut(), uri) {
+                    if let (Some(client), Some(uri)) = (self.lsp_client.as_mut(), uri) {
                         if let Err(e) = client.did_open(&uri, &text) {
                             self.log(format!("lsp: {e:#}"));
                         }

@@ -133,7 +133,7 @@ pub struct EditorApp {
     pub(super) seen_errors: HashSet<String>,
     pub(super) code_file: Option<PathBuf>,
     pub(super) code_text: String,
-    pub(super) lsp: Option<LspClient>,
+    pub(super) lsp_client: Option<LspClient>,
     pub(super) lsp_starter: Option<Receiver<LspOutcome>>,
     pub(super) lsp_status: String,
     pub(super) lsp_hint: String,
@@ -255,7 +255,7 @@ impl EditorApp {
             seen_errors: HashSet::new(),
             code_file: None,
             code_text: String::new(),
-            lsp: None,
+            lsp_client: None,
             lsp_starter: None,
             lsp_status: "lsp: off".to_string(),
             lsp_hint: String::new(),
@@ -427,6 +427,14 @@ impl EditorApp {
 
     pub(super) fn clear_console(&mut self) {
         self.console.clear();
+    }
+
+    pub(super) fn code_editor_id() -> egui::Id {
+        egui::Id::unique("code-editor")
+    }
+
+    pub(super) fn request_focus(ctx: &egui::Context, id: egui::Id) {
+        ctx.memory_mut(|m| m.request_focus(id));
     }
 
     pub(super) fn drain_script_errors(&mut self) {

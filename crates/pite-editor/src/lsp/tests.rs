@@ -338,32 +338,11 @@ fn path_to_uri_absolute_windows() {
 }
 
 #[test]
-fn positions_and_word_starts() {
+fn offset_to_position_maps_utf16() {
     let text = "ab\ncλd\n";
     assert_eq!(offset_to_position(text, 0), (0, 0));
     assert_eq!(offset_to_position(text, 3), (1, 0));
     assert_eq!(offset_to_position(text, 4), (1, 1));
-    assert_eq!(byte_offset_of_char(text, 0), 0);
-    assert_eq!(byte_offset_of_char(text, 4), 4);
-    assert_eq!(word_start_before("self.position", 13), 5);
-    assert_eq!(word_start_before("self.position", 4), 0);
-    assert_eq!(word_start_before("x = 1", 4), 4);
-    assert_eq!(word_start_before("x = 1", 5), 4);
-    assert_eq!(word_end_after("self.position", 5), 13);
-    assert_eq!(word_end_after("self.position", 0), 4);
-    assert_eq!(word_end_after("x = 1", 4), 5);
-    assert_eq!(word_end_after("x = 1", 5), 5);
-}
-
-#[test]
-fn line_starts_land() {
-    let text = "a\nbb\n\nc";
-    assert_eq!(line_start_byte(text, 0), 0);
-    assert_eq!(line_start_byte(text, 1), 0);
-    assert_eq!(line_start_byte(text, 2), 2);
-    assert_eq!(line_start_byte(text, 3), 5);
-    assert_eq!(line_start_byte(text, 4), 6);
-    assert_eq!(line_start_byte(text, 99), text.len());
 }
 
 #[test]
@@ -544,4 +523,13 @@ fn bridge_extra_paths_include_plugins_dir() {
             .unwrap(),
         &serde_json::json!(["/stubs", "/proj/plugins"])
     );
+}
+
+impl LspClient {
+    pub(crate) fn for_test(
+        transport: Box<dyn RpcTransport>,
+        server_version: Option<String>,
+    ) -> Self {
+        Self::new(transport, None, None, server_version)
+    }
 }

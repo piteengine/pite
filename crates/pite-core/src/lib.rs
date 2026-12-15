@@ -40,6 +40,7 @@ pub use schema_registry::{
 };
 pub use signals::{SignalDef, SignalRegistry};
 pub use tree::NodeTree;
+pub use vfs::TempStage;
 
 pub const VERSION: &str = "0.6.0";
 pub const PYTHON_VERSION: &str = "3.12";

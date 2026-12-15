@@ -44,14 +44,6 @@ pub fn uri_from_path_text(path: &str) -> String {
     out
 }
 
-/// Byte offset of a char offset (egui cursors count chars).
-pub fn byte_offset_of_char(text: &str, char_offset: usize) -> usize {
-    text.char_indices()
-        .map(|(b, _)| b)
-        .nth(char_offset)
-        .unwrap_or(text.len())
-}
-
 /// `(line, character)` for an LSP position. Lines are 0-based;
 /// characters count UTF-16 code units per the protocol.
 pub fn offset_to_position(text: &str, byte_offset: usize) -> (u32, u32) {
@@ -70,50 +62,6 @@ pub fn offset_to_position(text: &str, byte_offset: usize) -> (u32, u32) {
         }
     }
     (line, units)
-}
-
-/// Byte offset of the start of 1-based `line` (clamped to end of text).
-pub fn line_start_byte(text: &str, line: usize) -> usize {
-    if line <= 1 {
-        return 0;
-    }
-    let mut seen = 1usize;
-    for (b, c) in text.char_indices() {
-        if c == '\n' {
-            seen += 1;
-            if seen >= line {
-                return b + 1;
-            }
-        }
-    }
-    text.len()
-}
-
-/// Start byte offset of the identifier ending at `byte_offset`
-/// (letters, digits, `_`); completion replaces from here.
-pub fn word_start_before(text: &str, byte_offset: usize) -> usize {
-    let mut start = byte_offset.min(text.len());
-    while start > 0 {
-        match text[..start].chars().next_back() {
-            Some(c) if c.is_alphanumeric() || c == '_' => start -= c.len_utf8(),
-            _ => break,
-        }
-    }
-    start
-}
-
-/// End byte offset of the identifier starting at `byte_offset`
-/// (letters, digits, `_`); accepting mid-word replaces up to here.
-pub fn word_end_after(text: &str, byte_offset: usize) -> usize {
-    let mut end = byte_offset.min(text.len());
-    for c in text[end..].chars() {
-        if c.is_alphanumeric() || c == '_' {
-            end += c.len_utf8();
-        } else {
-            break;
-        }
-    }
-    end
 }
 
 /// Frame a JSON-RPC value with `Content-Length` headers.

@@ -25,12 +25,11 @@ use anyhow::Result;
 
 pub use bridge::{Bridge, ChildGuard, RpcTransport, StdioTransport};
 pub use protocol::{
-    byte_offset_of_char, completion_request, configuration_response, did_change_configuration,
-    did_change_notification, did_open_notification, encode_message, hover_request,
-    initialize_request, initialized_notification, line_start_byte, offset_to_position,
-    parse_completion_items, parse_hover, parse_publish_diagnostics, parse_signature_help,
-    path_to_uri, signature_request, uri_from_path_text, word_end_after, word_start_before,
-    CompletionItem, Diagnostic, FramingReader,
+    completion_request, configuration_response, did_change_configuration, did_change_notification,
+    did_open_notification, encode_message, hover_request, initialize_request,
+    initialized_notification, offset_to_position, parse_completion_items, parse_hover,
+    parse_publish_diagnostics, parse_signature_help, path_to_uri, signature_request,
+    uri_from_path_text, CompletionItem, Diagnostic, FramingReader,
 };
 
 /// Documented prerequisite; keep in sync with `docs/lsp.md`.

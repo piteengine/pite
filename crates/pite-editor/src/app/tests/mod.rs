@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Shared fixtures and test helpers for editor application unit tests.
 mod assets_playtest;
+mod code_pane;
 mod code_plugins;
 mod undo_dock;
 use std::path::{Path, PathBuf};

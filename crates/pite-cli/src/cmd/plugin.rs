@@ -124,7 +124,7 @@ pub fn run(ui: &mut Ui, action: PluginAction) -> Result<Outcome> {
 }
 
 fn copy_dir_clean(src: &Path, dst: &Path) -> Result<()> {
-    try_create_dir_all(&dst.to_path_buf(), "destination")?;
+    try_create_dir_all(dst, "destination")?;
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -157,7 +157,7 @@ fn extract_zip_to(zip_path: &Path, dst: &Path) -> Result<()> {
             try_create_dir_all(&out_path, "plugin")?;
         } else {
             if let Some(parent) = out_path.parent() {
-                try_create_dir_all(&parent.to_path_buf(), "plugin")?;
+                try_create_dir_all(parent, "plugin")?;
             }
             let mut out = fs::File::create(&out_path)?;
             io::copy(&mut entry, &mut out)?;
