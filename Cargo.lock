@@ -3321,7 +3321,6 @@ dependencies = [
  "pite-core",
  "pite-project",
  "pite-scene",
- "pite-script",
  "serde",
  "serde_json",
  "toml",
