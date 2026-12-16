@@ -44,8 +44,9 @@ impl EditorApp {
                 handled_keys.insert(def.key.to_string());
             }
 
-            let is_sprite_section =
-                section_name == "Sprite2D" || section_name == "AnimatedSprite2D";
+            let is_sprite_section = section_name == "Sprite2D"
+                || section_name == "AnimatedSprite2D"
+                || section_name == "SpriteStack2D";
             let has_atlas = matches!(
                 node.props.get("atlas"),
                 Some(PropValue::Str(s)) if !s.is_empty()
@@ -152,7 +153,8 @@ impl EditorApp {
                                         let is_atlas_picker = (section_name == "Sprite2D"
                                             && key == "frame")
                                             || (section_name == "AnimatedSprite2D"
-                                                && key == "animation");
+                                                && key == "animation")
+                                            || (section_name == "SpriteStack2D" && key == "stack");
                                         let handled_by_picker = if is_atlas_picker {
                                             if let Some(a_ref) = atlas_ref {
                                                 self.render_atlas_member_picker(
@@ -275,6 +277,12 @@ impl EditorApp {
                 .iter()
                 .map(|(n, f)| (n.clone(), format!("{n} ({}×{})", f.w, f.h)))
                 .collect()
+        } else if key == "stack" {
+            atlas
+                .stacks
+                .iter()
+                .map(|(n, s)| (n.clone(), format!("{n} ({} slices)", s.frames.len())))
+                .collect()
         } else {
             atlas
                 .animations
@@ -316,7 +324,7 @@ impl EditorApp {
         node: &Node,
         section_name: &str,
     ) {
-        let is_animated = section_name == "AnimatedSprite2D";
+        let is_atlas_only = section_name == "AnimatedSprite2D" || section_name == "SpriteStack2D";
         let atlas_ref = match node.props.get("atlas") {
             Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
             _ => None,
@@ -343,7 +351,7 @@ impl EditorApp {
                         self.open_atlas_editor(abs, a_ref.clone());
                     }
                 }
-                let filter: &[&str] = if is_animated {
+                let filter: &[&str] = if is_atlas_only {
                     &["ptatlas"]
                 } else {
                     &["png", "ptatlas"]
@@ -376,7 +384,7 @@ impl EditorApp {
                 }
             });
         } else {
-            let has_tex = !is_animated && tex_ref.is_some();
+            let has_tex = !is_atlas_only && tex_ref.is_some();
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = spacing;
                 let extra_btns = if has_tex { 2.0 } else { 1.0 };
@@ -406,7 +414,7 @@ impl EditorApp {
                         }
                     }
                 }
-                let filter: &[&str] = if is_animated {
+                let filter: &[&str] = if is_atlas_only {
                     &["ptatlas"]
                 } else {
                     &["png", "ptatlas"]
@@ -416,7 +424,7 @@ impl EditorApp {
                         egui::vec2(icon_btn_w, row_h),
                         egui::Button::new(egui_phosphor::regular::FOLDER_OPEN),
                     )
-                    .on_hover_text(if is_animated {
+                    .on_hover_text(if is_atlas_only {
                         "Browse atlas (.ptatlas)…"
                     } else {
                         "Browse texture (.png) or atlas (.ptatlas)…"

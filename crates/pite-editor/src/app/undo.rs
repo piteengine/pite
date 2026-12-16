@@ -103,6 +103,12 @@ pub(super) enum UndoCommand {
         new: Option<PropValue>,
         coalesce_key: Option<String>,
     },
+    SetProps {
+        id: NodeId,
+        label: String,
+        changes: Vec<(String, Option<PropValue>, Option<PropValue>)>,
+        coalesce_key: Option<String>,
+    },
     RenameNode {
         id: NodeId,
         old_name: String,
@@ -146,6 +152,7 @@ impl UndoCommand {
     pub(super) fn label(&self) -> String {
         match self {
             Self::SetProp { key, .. } => format!("Edit {key}"),
+            Self::SetProps { label, .. } => label.clone(),
             Self::RenameNode { new_name, .. } => format!("Rename to {new_name}"),
             Self::MoveNode { id, .. } => format!("Move {id}"),
             Self::InsertSubtree { snapshot } => format!("Add {}", snapshot.root_id),
@@ -159,6 +166,7 @@ impl UndoCommand {
     fn coalesce_key(&self) -> Option<&str> {
         match self {
             Self::SetProp { coalesce_key, .. }
+            | Self::SetProps { coalesce_key, .. }
             | Self::TileMapStroke { coalesce_key, .. }
             | Self::AtlasEdit { coalesce_key, .. } => coalesce_key.as_deref(),
             _ => None,
@@ -185,6 +193,29 @@ impl UndoCommand {
                 },
             ) if ca == cb && id_a == id_b && key_a == key_b => {
                 *new_a = new_b.clone();
+                true
+            }
+            (
+                Self::SetProps {
+                    id: id_a,
+                    changes: changes_a,
+                    coalesce_key: Some(ca),
+                    ..
+                },
+                Self::SetProps {
+                    id: id_b,
+                    changes: changes_b,
+                    coalesce_key: Some(cb),
+                    ..
+                },
+            ) if ca == cb && id_a == id_b => {
+                for (k, old_v, new_v) in changes_b {
+                    if let Some(existing) = changes_a.iter_mut().find(|(ek, _, _)| ek == k) {
+                        existing.2 = new_v.clone();
+                    } else {
+                        changes_a.push((k.clone(), old_v.clone(), new_v.clone()));
+                    }
+                }
                 true
             }
             (

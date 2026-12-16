@@ -476,6 +476,7 @@ impl EditorApp {
                 };
                 let ck = format!("gizmo:size:{}", drag.node_id);
                 self.undo_history.begin_coalesce(ck.clone());
+                let mut updates: Vec<(&str, PropValue)> = Vec::new();
                 if is_sprite {
                     let is_auto = self.session.host().with_tree(|t| {
                         t.get(&drag.node_id)
@@ -483,28 +484,14 @@ impl EditorApp {
                             .is_none_or(|m| m == "auto")
                     });
                     if is_auto {
-                        let _ = self.set_prop_recorded(
-                            &drag.node_id,
-                            "size_mode",
-                            PropValue::Str("stretch".to_string()),
-                            Some(ck.clone()),
-                        );
+                        updates.push(("size_mode", PropValue::Str("stretch".to_string())));
                     }
                 }
                 if (nx - start_local_pos.0).abs() > 1e-6 || (ny - start_local_pos.1).abs() > 1e-6 {
-                    let _ = self.set_prop_recorded(
-                        &drag.node_id,
-                        "position",
-                        PropValue::Vec2(nx, ny),
-                        Some(ck.clone()),
-                    );
+                    updates.push(("position", PropValue::Vec2(nx, ny)));
                 }
-                let _ = self.set_prop_recorded(
-                    &drag.node_id,
-                    "size",
-                    PropValue::Vec2(nw, nh),
-                    Some(ck),
-                );
+                updates.push(("size", PropValue::Vec2(nw, nh)));
+                let _ = self.set_props_recorded(&drag.node_id, "Resize", &updates, Some(ck));
             }
         }
     }

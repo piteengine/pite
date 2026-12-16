@@ -319,8 +319,8 @@ fn render_bool_toggle(ui: &mut egui::Ui, current: bool, available_w: f32) -> Opt
             regular::X,
             "Off",
             crate::theme::FAINT,
-            egui::Color32::from_rgb(22, 26, 32),
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(42, 49, 56)),
+            ui.visuals().widgets.inactive.bg_fill,
+            egui::Stroke::new(1.0, crate::theme::PANEL_STROKE),
         )
     };
     let btn = egui::Button::new(

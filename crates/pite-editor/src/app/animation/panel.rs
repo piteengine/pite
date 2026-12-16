@@ -225,6 +225,7 @@ impl EditorApp {
                             self.anim_editor.playhead = 0.0;
                             self.anim_editor.selected_track = None;
                             self.anim_editor.selected_keyframe = None;
+                            self.collapse_dock_tab(&super::super::dock::DockTab::Animation);
                         }
                         if icon_btn(ui, regular::MAGNIFYING_GLASS_PLUS, "Zoom in timeline") {
                             self.anim_editor.zoom_px_per_sec =

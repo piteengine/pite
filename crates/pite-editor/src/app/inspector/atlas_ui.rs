@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Renders atlas inspector controls and grid-slicing tools.
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use eframe::egui;
-use pite_render::atlas::sheet_for_sidecar;
+use egui_phosphor::regular;
+use pite_render::atlas::{save_atlas, sheet_dimensions, sheet_for_sidecar, Atlas};
 
 use super::super::EditorApp;
 use super::atlas::AtlasEditorState;
 use super::atlas_canvas::show_sheet_canvas;
 use super::atlas_lists::{show_animations_section, show_frames_section, show_stacks_section};
+use crate::theme;
 impl EditorApp {
     /// Open or focus the Atlas Editor for `ptatlas_path`, keeping unsaved edits
     /// if the same file is already loaded.
@@ -42,6 +45,63 @@ impl EditorApp {
         }
     }
 
+    /// Pick a `.png` sprite sheet and create/open its sibling `.ptatlas` in the Atlas Editor.
+    pub(in crate::app) fn new_atlas_from_png_dialog(&mut self) {
+        let Some(picked_png) = self.pick_asset_dialog(&["png"]) else {
+            return;
+        };
+        let Some(png_abs) = self.resolve_res(&picked_png) else {
+            return;
+        };
+        let ptatlas_abs = png_abs.with_extension("ptatlas");
+        let ptatlas_res = PathBuf::from(picked_png.trim_start_matches("res://"))
+            .with_extension("ptatlas")
+            .to_string_lossy()
+            .replace('\\', "/");
+        let ptatlas_res = format!("res://{ptatlas_res}");
+        if ptatlas_abs.exists() {
+            self.open_atlas_editor(ptatlas_abs, ptatlas_res);
+            return;
+        }
+        let size = match sheet_dimensions(&png_abs) {
+            Ok((w, h)) if w > 0 && h > 0 => (w, h),
+            Ok(_) => {
+                self.log(format!(
+                    "Cannot create atlas: {} has zero dimensions",
+                    png_abs.display()
+                ));
+                return;
+            }
+            Err(e) => {
+                self.log(format!(
+                    "Cannot read PNG dimensions for {}: {e:#}",
+                    png_abs.display()
+                ));
+                return;
+            }
+        };
+        let texture = png_abs
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("sheet.png")
+            .to_string();
+        let atlas = Atlas {
+            texture,
+            size,
+            frames: BTreeMap::new(),
+            animations: BTreeMap::new(),
+            stacks: BTreeMap::new(),
+        };
+        if let Err(e) = save_atlas(&ptatlas_abs, &atlas) {
+            self.log(format!(
+                "Cannot create atlas {}: {e:#}",
+                ptatlas_abs.display()
+            ));
+            return;
+        }
+        self.open_atlas_editor(ptatlas_abs, ptatlas_res);
+    }
+
     pub(in crate::app) fn save_atlas_editor(&mut self) {
         let Some(ed) = self.atlas_editor.as_mut() else {
             return;
@@ -65,9 +125,119 @@ impl EditorApp {
     }
 
     pub(in crate::app) fn show_atlas_editor(&mut self, ui: &mut egui::Ui) {
+        let mut new_requested = false;
+        let mut open_requested = false;
         let mut save_requested = false;
         let mut close_requested = false;
         let mut edit_toml_path: Option<PathBuf> = None;
+
+        // Unified 24px borderless icon toolbar (matches Animation panel).
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), 24.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_height(24.0);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let icon_btn = |ui: &mut egui::Ui, icon: &str, hint: &str| -> bool {
+                    ui.add(egui::Button::new(egui::RichText::new(icon).size(15.0)).frame(false))
+                        .on_hover_text(hint)
+                        .clicked()
+                };
+
+                if icon_btn(ui, regular::FILE_PLUS, "New atlas from PNG…") {
+                    new_requested = true;
+                }
+                if icon_btn(ui, regular::FOLDER_OPEN, "Open .ptatlas…") {
+                    open_requested = true;
+                }
+                let is_dirty = self.atlas_editor.as_ref().is_some_and(|ed| ed.dirty);
+                let save_hint = if is_dirty {
+                    "Save atlas (unsaved changes)"
+                } else {
+                    "Save atlas"
+                };
+                if ui
+                    .add_enabled(
+                        self.atlas_editor.is_some(),
+                        egui::Button::new(
+                            egui::RichText::new(regular::FLOPPY_DISK)
+                                .size(15.0)
+                                .color(if is_dirty { theme::ACCENT } else { theme::TEXT }),
+                        )
+                        .frame(false),
+                    )
+                    .on_hover_text(save_hint)
+                    .clicked()
+                {
+                    save_requested = true;
+                }
+
+                ui.separator();
+
+                if let Some(ed) = self.atlas_editor.as_mut() {
+                    ui.label(
+                        egui::RichText::new(&ed.res_path)
+                            .strong()
+                            .color(theme::TEXT),
+                    );
+                    if ed.dirty {
+                        ui.label(egui::RichText::new("*").strong().color(theme::ACCENT))
+                            .on_hover_text("Unsaved atlas changes");
+                    }
+                    ui.separator();
+                    let summary = format!(
+                        "{}x{}  •  {} frames  •  {} anims",
+                        ed.atlas.size.0,
+                        ed.atlas.size.1,
+                        ed.atlas.frames.len(),
+                        ed.atlas.animations.len()
+                    );
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(summary).size(11.0).color(theme::FAINT),
+                        )
+                        .truncate(),
+                    )
+                    .on_hover_text(format!("Sheet: {}", ed.atlas.texture));
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_space(6.0);
+                        if icon_btn(ui, regular::X, "Close atlas") {
+                            close_requested = true;
+                        }
+                        if icon_btn(ui, regular::CODE, "Edit raw .ptatlas in Code tab") {
+                            edit_toml_path = Some(ed.path.clone());
+                        }
+                        if icon_btn(ui, regular::MAGNIFYING_GLASS_PLUS, "Zoom in sheet") {
+                            ed.zoom = (ed.zoom * 1.25).clamp(0.25, 8.0);
+                        }
+                        if icon_btn(ui, regular::MAGNIFYING_GLASS_MINUS, "Zoom out sheet") {
+                            ed.zoom = (ed.zoom * 0.8).clamp(0.25, 8.0);
+                        }
+                        if icon_btn(ui, regular::FRAME_CORNERS, "Fit sheet to panel") {
+                            ed.zoom = 0.0;
+                            ed.pan = egui::Vec2::ZERO;
+                        }
+                        ui.label(
+                            egui::RichText::new(format!("{:.0}%", ed.zoom.max(0.01) * 100.0))
+                                .size(11.0)
+                                .color(theme::FAINT),
+                        );
+                    });
+                } else {
+                    ui.weak("Double-click a .ptatlas in Assets, or create/open one.");
+                }
+            },
+        );
+
+        ui.separator();
+
+        if new_requested {
+            self.new_atlas_from_png_dialog();
+        }
+        if open_requested {
+            self.open_atlas_picker();
+        }
 
         let Some(ed) = self.atlas_editor.as_mut() else {
             return;
@@ -75,69 +245,6 @@ impl EditorApp {
         let before_atlas = ed.atlas.clone();
         let atlas_path = ed.path.clone();
         ed.ensure_sheet_texture(ui.ctx());
-
-        // Single-line toolbar: identity, compact summary, then actions.
-        ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new(&ed.res_path)
-                    .strong()
-                    .color(crate::theme::TEXT),
-            );
-            if ed.dirty {
-                ui.label(
-                    egui::RichText::new("*")
-                        .strong()
-                        .color(crate::theme::ACCENT),
-                )
-                .on_hover_text("Unsaved atlas changes");
-            }
-            ui.separator();
-            let summary = format!(
-                "{}x{}  •  {} frames  •  {} anims",
-                ed.atlas.size.0,
-                ed.atlas.size.1,
-                ed.atlas.frames.len(),
-                ed.atlas.animations.len()
-            );
-            ui.add(
-                egui::Label::new(
-                    egui::RichText::new(summary)
-                        .size(11.0)
-                        .color(crate::theme::FAINT),
-                )
-                .truncate(),
-            )
-            .on_hover_text(format!("Sheet: {}", ed.atlas.texture));
-
-            ui.allocate_ui_with_layout(
-                egui::vec2(ui.available_width(), 24.0),
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    if ui
-                        .button("✕")
-                        .on_hover_text("Unload atlas (keeps the panel open)")
-                        .clicked()
-                    {
-                        close_requested = true;
-                    }
-                    if ui
-                        .button("TOML")
-                        .on_hover_text("Edit raw .ptatlas in Code tab")
-                        .clicked()
-                    {
-                        edit_toml_path = Some(ed.path.clone());
-                    }
-                    let save_label = egui::RichText::new("Save").color(if ed.dirty {
-                        crate::theme::ACCENT
-                    } else {
-                        crate::theme::FAINT
-                    });
-                    if ui.button(save_label).on_hover_text("Save atlas").clicked() {
-                        save_requested = true;
-                    }
-                },
-            );
-        });
 
         if let Some(err) = &ed.last_error {
             ui.colored_label(egui::Color32::from_rgb(230, 80, 80), err);
@@ -172,13 +279,17 @@ impl EditorApp {
                     let tab_id = ui.make_persistent_id("atlas_editor_right_tab");
                     let mut active_tab = ui.data(|d| d.get_temp::<u8>(tab_id)).unwrap_or(0);
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut active_tab, 0, "Frames");
-                        ui.selectable_value(&mut active_tab, 1, "Animations");
-                        ui.selectable_value(&mut active_tab, 2, "Stacks");
-                        ui.selectable_value(&mut active_tab, 3, "Grid Slicer");
+                        for (idx, label) in ["Frames", "Animations", "Stacks", "Grid Slicer"]
+                            .into_iter()
+                            .enumerate()
+                        {
+                            let idx_u8 = idx as u8;
+                            if EditorApp::draw_underline_tab(ui, active_tab == idx_u8, label) {
+                                active_tab = idx_u8;
+                            }
+                        }
                     });
                     ui.data_mut(|d| d.insert_temp(tab_id, active_tab));
-                    ui.separator();
                     egui::ScrollArea::vertical()
                         .id_salt("atlas_side_scroll")
                         .auto_shrink([false, false])
@@ -221,14 +332,19 @@ impl EditorApp {
         }
         if close_requested {
             self.atlas_editor = None;
+            self.collapse_dock_tab(&crate::app::dock::DockTab::AtlasEditor);
         }
     }
 }
 
 fn show_grid_slicer(ui: &mut egui::Ui, ed: &mut AtlasEditorState) {
     ui.horizontal(|ui| {
-        ui.selectable_value(&mut ed.slice_by_cols, false, "Tile Size");
-        ui.selectable_value(&mut ed.slice_by_cols, true, "Cols × Rows");
+        if EditorApp::draw_underline_tab(ui, !ed.slice_by_cols, "Tile Size") {
+            ed.slice_by_cols = false;
+        }
+        if EditorApp::draw_underline_tab(ui, ed.slice_by_cols, "Cols × Rows") {
+            ed.slice_by_cols = true;
+        }
     });
     ui.add_space(4.0);
     egui::Grid::new("atlas_grid_slicer_fields")
