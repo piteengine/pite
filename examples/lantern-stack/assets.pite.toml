@@ -20,10 +20,10 @@ size = 3212
 
 [[asset]]
 path = "res://assets/stone_floor.normal.png"
-hash = "d251da9c94c9f524"
-size = 320
+hash = "9037f90e511cbc0c"
+size = 139
 
 [[asset]]
 path = "res://assets/stone_floor.png"
-hash = "682314a8ac15184e"
-size = 500
+hash = "881583d04c62d81c"
+size = 209
