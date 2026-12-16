@@ -292,6 +292,8 @@ mod tests {
                 "modulate",
                 "blend_mode",
                 "shader",
+                "size",
+                "size_mode",
                 "use_texture_normal"
             ]
         );
@@ -308,6 +310,8 @@ mod tests {
                 "playing",
                 "autoplay",
                 "modulate",
+                "size",
+                "size_mode",
                 "use_texture_normal"
             ]
         );
@@ -347,6 +351,8 @@ mod tests {
                 "modulate",
                 "blend_mode",
                 "shader",
+                "size",
+                "size_mode",
                 "use_texture_normal",
                 "position",
                 "rotation",
@@ -370,6 +376,8 @@ mod tests {
                 "playing",
                 "autoplay",
                 "modulate",
+                "size",
+                "size_mode",
                 "use_texture_normal",
                 "position",
                 "rotation",
