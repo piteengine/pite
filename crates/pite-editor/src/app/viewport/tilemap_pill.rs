@@ -66,11 +66,13 @@ impl EditorApp {
 
         let doc_opt = self.session.host().get_tilemap_doc(&selected_id);
         let pill_origin = egui::pos2(outer_rect.left() + 236.0, outer_rect.top() + 8.0);
-        let max_w = (outer_rect.right() - pill_origin.x - 10.0).max(120.0);
-        let hud_rect = egui::Rect::from_min_size(pill_origin, egui::vec2(max_w, 26.0));
+        let max_w = (outer_rect.right() - pill_origin.x - 8.0).max(120.0);
+        let hud_rect = egui::Rect::from_min_size(pill_origin, egui::vec2(max_w, 24.0));
 
         let Some(mut doc) = doc_opt else {
             ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
+                ui.visuals_mut().button_frame = false;
+                ui.spacing_mut().interact_size.y = 18.0;
                 egui::Frame::NONE
                     .fill(crate::theme::PANEL)
                     .stroke(egui::Stroke::new(1.0, crate::theme::PANEL_STROKE))
@@ -79,7 +81,7 @@ impl EditorApp {
                     .show(ui, |ui| {
                         ui.horizontal_centered(|ui| {
                             if ui
-                                .button("Setup .ptmap…")
+                                .add(egui::Button::new("Setup .ptmap…").frame(false))
                                 .on_hover_text("Create or assign a .ptmap file for this TileMap2D")
                                 .clicked()
                             {
@@ -107,6 +109,8 @@ impl EditorApp {
         let mut rename_draft: Option<(usize, String)> = ui.data(|d| d.get_temp(rename_state_id));
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
+            ui.visuals_mut().button_frame = false;
+            ui.spacing_mut().interact_size.y = 18.0;
             egui::Frame::NONE
                 .fill(crate::theme::PANEL)
                 .stroke(egui::Stroke::new(1.0, crate::theme::PANEL_STROKE))
@@ -114,7 +118,7 @@ impl EditorApp {
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.spacing_mut().item_spacing.x = 3.0;
 
                         // Pen & Eraser toggles (clicking active toggle deselects it -> hides grid)
                         let pen_col = if self.tilemap_pen {
@@ -499,12 +503,22 @@ fn draw_tile_thumb(
                 egui::pos2(uv_arr[0], uv_arr[1]),
                 egui::pos2(uv_arr[2], uv_arr[3]),
             );
-            return ui.add(
+            let resp = ui.add(
                 egui::Button::image(
                     egui::Image::new((tex.id(), egui::vec2(size_px, size_px))).uv(uv),
                 )
+                .frame(false)
                 .selected(selected),
             );
+            if selected {
+                ui.painter().rect_stroke(
+                    resp.rect,
+                    2.0,
+                    egui::Stroke::new(1.5, crate::theme::ACCENT),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            return resp;
         }
     }
     ui.selectable_label(selected, frame_name)
