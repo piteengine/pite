@@ -14,11 +14,12 @@ impl EditorApp {
         &mut self,
         ui: &mut egui::Ui,
         painter: &egui::Painter,
+        outer_rect: egui::Rect,
         view_rect: egui::Rect,
         view_size: (u32, u32),
-    ) {
+    ) -> bool {
         let Some(selected_id) = self.selected.clone() else {
-            return;
+            return false;
         };
         let node_id = NodeId::from(selected_id.clone());
         let is_tilemap = self
@@ -26,11 +27,11 @@ impl EditorApp {
             .host()
             .with_tree(|t| t.get(&node_id).is_some_and(|n| n.type_name == "TileMap2D"));
         if !is_tilemap || (!self.tilemap_pen && !self.tilemap_eraser) {
-            return;
+            return false;
         }
 
         let Some(mut doc) = self.session.host().get_tilemap_doc(&selected_id) else {
-            return;
+            return true;
         };
 
         let origin = self
@@ -42,14 +43,14 @@ impl EditorApp {
         let eff_zoom = self.session.effective_zoom();
 
         let Some(cursor_pos) = ui.input(|i| i.pointer.hover_pos()) else {
-            return;
+            return true;
         };
-        if !view_rect.contains(cursor_pos) {
-            return;
+        if !outer_rect.contains(cursor_pos) {
+            return true;
         }
 
         let Some(offscreen_coords) = viewport_cursor(view_rect, view_size, cursor_pos) else {
-            return;
+            return true;
         };
         let world = pite_render::screen_to_world(
             (offscreen_coords.0 as f32, offscreen_coords.1 as f32),
@@ -144,14 +145,16 @@ impl EditorApp {
             self.session.rebuild_physics();
             self.viewport_dirty = true;
         }
+        true
     }
 
-    /// Interactive viewport handles for `CollisionShape2D`, `LightOccluder2D`, and `PointLight2D`.
+    /// Interactive viewport handles for `CollisionShape2D`, `LightOccluder2D`, `PointLight2D`, and `DirectionalLight2D`.
     /// Returns `true` while actively dragging a handle so the transform gizmo yields priority.
     pub(super) fn handle_shape_and_light_gizmo(
         &mut self,
         ui: &mut egui::Ui,
         painter: &egui::Painter,
+        outer_rect: egui::Rect,
         view_rect: egui::Rect,
         view_size: (u32, u32),
     ) -> bool {
@@ -163,20 +166,23 @@ impl EditorApp {
             let n = tree.get(&node_id)?;
             if !matches!(
                 n.type_name.as_str(),
-                "CollisionShape2D" | "LightOccluder2D" | "PointLight2D"
+                "CollisionShape2D" | "LightOccluder2D" | "PointLight2D" | "DirectionalLight2D"
             ) {
                 return None;
             }
             Some((
                 n.type_name.clone(),
-                pite_core::global_position(tree, &node_id),
+                pite_core::global_transform(tree, &node_id),
                 n.props.get_str("shape").unwrap_or("box").to_string(),
                 n.props.get_vec2("size").unwrap_or((32.0, 32.0)),
                 n.props.get_f64("radius").unwrap_or(16.0),
+                n.props.get_vec2("direction").unwrap_or((0.5, 0.866)),
                 n.props.get_str("points").unwrap_or("").to_string(),
             ))
         });
-        let Some((type_name, center, shape, size, radius, points_raw)) = info else {
+        let Some((type_name, (center, rotation), shape, size, radius, direction, points_raw)) =
+            info
+        else {
             return false;
         };
 
@@ -192,20 +198,35 @@ impl EditorApp {
             )
         };
 
+        let (sin_r, cos_r) = rotation.sin_cos();
+        let local_to_world = |lx: f64, ly: f64| -> (f64, f64) {
+            (
+                center.0 + lx * cos_r - ly * sin_r,
+                center.1 + lx * sin_r + ly * cos_r,
+            )
+        };
         let mut handles_world: Vec<(f64, f64)> = Vec::new();
         if type_name == "PointLight2D" {
             handles_world.push((center.0 + radius, center.1));
+        } else if type_name == "DirectionalLight2D" {
+            let len = (direction.0 * direction.0 + direction.1 * direction.1)
+                .sqrt()
+                .max(1e-4);
+            handles_world.push((
+                center.0 + (direction.0 / len) * 28.0,
+                center.1 + (direction.1 / len) * 28.0,
+            ));
         } else {
             match shape.as_str() {
-                "circle" | "capsule" => handles_world.push((center.0 + radius, center.1)),
+                "circle" | "capsule" => handles_world.push(local_to_world(radius, 0.0)),
                 "polygon" => {
                     for (px, py) in
                         pite_core::nodes::light_occluder2d::parse_polygon_points(&points_raw)
                     {
-                        handles_world.push((center.0 + px, center.1 + py));
+                        handles_world.push(local_to_world(px, py));
                     }
                 }
-                _ => handles_world.push((center.0 + size.0 * 0.5, center.1 + size.1 * 0.5)),
+                _ => handles_world.push(local_to_world(size.0 * 0.5, size.1 * 0.5)),
             }
         }
         if handles_world.is_empty() {
@@ -225,7 +246,7 @@ impl EditorApp {
         if !primary_down {
             active_idx = None;
         } else if primary_pressed {
-            if let Some(hp) = hover_pos.filter(|p| view_rect.contains(*p)) {
+            if let Some(hp) = hover_pos.filter(|p| outer_rect.contains(*p)) {
                 active_idx = handles_world
                     .iter()
                     .enumerate()
@@ -262,14 +283,31 @@ impl EditorApp {
                 let wy = w.1 as f64;
                 let ck = format!("shape_gizmo:{selected_id}:{idx}");
                 self.undo_history.begin_coalesce(ck.clone());
-                if type_name == "PointLight2D" || shape == "circle" || shape == "capsule" {
+                if type_name == "DirectionalLight2D" {
+                    let dx = wx - center.0;
+                    let dy = wy - center.1;
+                    let len = (dx * dx + dy * dy).sqrt().max(1e-4);
+                    let _ = self.set_prop_recorded(
+                        &node_id,
+                        "direction",
+                        PropValue::Vec2(
+                            (dx / len * 1000.0).round() / 1000.0,
+                            (dy / len * 1000.0).round() / 1000.0,
+                        ),
+                        Some(ck),
+                    );
+                } else if type_name == "PointLight2D" || shape == "circle" || shape == "capsule" {
                     let r = ((wx - center.0).hypot(wy - center.1)).max(1.0).round();
                     let _ = self.set_prop_recorded(&node_id, "radius", PropValue::Num(r), Some(ck));
                 } else if shape == "polygon" {
                     let mut pts =
                         pite_core::nodes::light_occluder2d::parse_polygon_points(&points_raw);
                     if let Some(pt) = pts.get_mut(idx) {
-                        *pt = ((wx - center.0).round(), (wy - center.1).round());
+                        let dx = wx - center.0;
+                        let dy = wy - center.1;
+                        let lx = dx * cos_r + dy * sin_r;
+                        let ly = -dx * sin_r + dy * cos_r;
+                        *pt = (lx.round(), ly.round());
                         let formatted =
                             pite_core::nodes::light_occluder2d::format_polygon_points(&pts);
                         let _ = self.set_prop_recorded(
@@ -280,8 +318,12 @@ impl EditorApp {
                         );
                     }
                 } else {
-                    let nw = ((wx - center.0).abs() * 2.0).max(2.0).round();
-                    let nh = ((wy - center.1).abs() * 2.0).max(2.0).round();
+                    let dx = wx - center.0;
+                    let dy = wy - center.1;
+                    let lx = dx * cos_r + dy * sin_r;
+                    let ly = -dx * sin_r + dy * cos_r;
+                    let nw = (lx.abs() * 2.0).max(2.0).round();
+                    let nh = (ly.abs() * 2.0).max(2.0).round();
                     let _ =
                         self.set_prop_recorded(&node_id, "size", PropValue::Vec2(nw, nh), Some(ck));
                 }
@@ -460,6 +502,11 @@ pub(super) fn draw_collision_overlays(
             ));
             painter.circle_filled(center_pos, 4.0, stroke_col);
             painter.line_segment([center_pos, tip], stroke);
+            let dir_vp = (tip - center_pos).normalized();
+            let perp = egui::vec2(-dir_vp.y, dir_vp.x);
+            let head = 7.0;
+            painter.line_segment([tip, tip - dir_vp * head + perp * (head * 0.55)], stroke);
+            painter.line_segment([tip, tip - dir_vp * head - perp * (head * 0.55)], stroke);
             continue;
         }
 
@@ -478,14 +525,30 @@ pub(super) fn draw_collision_overlays(
                 painter.circle_stroke(center_pos, r, stroke);
             }
             "capsule" => {
-                let r = (gizmo.radius as f32 * scale).max(1.0);
-                let half_h = (gizmo.height as f32 * 0.5 * scale).max(0.0);
-                let rect = egui::Rect::from_center_size(
-                    center_pos,
-                    egui::vec2(r * 2.0, half_h * 2.0 + r * 2.0),
-                );
-                painter.rect_filled(rect, r, fill_col);
-                painter.rect_stroke(rect, r, stroke, egui::StrokeKind::Middle);
+                let r = gizmo.radius.max(1.0);
+                let half_h = (gizmo.height * 0.5).max(0.0);
+                let (sin_r, cos_r) = gizmo.rotation.sin_cos();
+                let mut pts = Vec::with_capacity(24);
+                let steps = 10usize;
+                for i in 0..=steps {
+                    let a = std::f64::consts::PI * (i as f64 / steps as f64);
+                    let lx = r * a.cos();
+                    let ly = -half_h - r * a.sin();
+                    pts.push(to_vp((
+                        gizmo.center.0 + lx * cos_r - ly * sin_r,
+                        gizmo.center.1 + lx * sin_r + ly * cos_r,
+                    )));
+                }
+                for i in 0..=steps {
+                    let a = std::f64::consts::PI * (i as f64 / steps as f64);
+                    let lx = -r * a.cos();
+                    let ly = half_h + r * a.sin();
+                    pts.push(to_vp((
+                        gizmo.center.0 + lx * cos_r - ly * sin_r,
+                        gizmo.center.1 + lx * sin_r + ly * cos_r,
+                    )));
+                }
+                painter.add(egui::Shape::convex_polygon(pts, fill_col, stroke));
             }
             "polygon" if gizmo.points.len() >= 2 => {
                 let (sin_r, cos_r) = gizmo.rotation.sin_cos();
@@ -502,11 +565,19 @@ pub(super) fn draw_collision_overlays(
                 painter.add(egui::Shape::closed_line(screen_pts, stroke));
             }
             _ => {
-                let w = (gizmo.size.0 as f32 * scale).max(2.0);
-                let h = (gizmo.size.1 as f32 * scale).max(2.0);
-                let rect = egui::Rect::from_center_size(center_pos, egui::vec2(w, h));
-                painter.rect_filled(rect, 0.0, fill_col);
-                painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Middle);
+                let hw = gizmo.size.0 * 0.5;
+                let hh = gizmo.size.1 * 0.5;
+                let (sin_r, cos_r) = gizmo.rotation.sin_cos();
+                let corners = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
+                    .into_iter()
+                    .map(|(lx, ly)| {
+                        to_vp((
+                            gizmo.center.0 + lx * cos_r - ly * sin_r,
+                            gizmo.center.1 + lx * sin_r + ly * cos_r,
+                        ))
+                    })
+                    .collect();
+                painter.add(egui::Shape::convex_polygon(corners, fill_col, stroke));
             }
         }
     }

@@ -11,8 +11,16 @@ use super::gizmo_math::{
 };
 use super::viewport_cursor;
 
-/// World-space OBB for a node: `(center, size, rotation_rad, local_pos, has_size, in_container)`.
-type NodeBounds = ((f64, f64), (f64, f64), f64, (f64, f64), bool, bool);
+#[derive(Clone, Copy)]
+struct NodeBounds {
+    center: (f64, f64),
+    size: (f64, f64),
+    rot: f64,
+    local_pos: (f64, f64),
+    has_size: bool,
+    in_container: bool,
+    show_box: bool,
+}
 
 const AXIS_LEN: f32 = 42.0;
 
@@ -25,6 +33,7 @@ impl EditorApp {
         painter: &egui::Painter,
         view_rect: egui::Rect,
         view_size: (u32, u32),
+        allow_interaction: bool,
     ) {
         let (hover_pos, primary_pressed, primary_down, secondary_clicked, space_down, modifiers) =
             ui.input(|i| {
@@ -75,7 +84,8 @@ impl EditorApp {
                 self.viewport_tool
             };
 
-        if effective_tool == ViewportTool::Select
+        if allow_interaction
+            && effective_tool == ViewportTool::Select
             && secondary_clicked
             && outer.hovered()
             && !space_down
@@ -94,17 +104,20 @@ impl EditorApp {
         let handle_positions =
             draw_selection_box(painter, selected_bounds, effective_tool, &world_to_vp);
 
-        let show_move_gizmos = effective_tool == ViewportTool::Move && selected_bounds.is_some();
-        let show_resize_gizmos = effective_tool == ViewportTool::Resize
-            && selected_bounds.is_some_and(|(_, _, _, _, has_size, _)| has_size);
-        let origin = selected_bounds.map(|(c, _, _, _, _, _)| world_to_vp(c));
+        let show_move_gizmos = allow_interaction
+            && (effective_tool == ViewportTool::Move || effective_tool == ViewportTool::Select)
+            && selected_bounds.is_some();
+        let show_resize_gizmos = allow_interaction
+            && effective_tool == ViewportTool::Resize
+            && selected_bounds.is_some_and(|b| b.has_size);
+        let origin = selected_bounds.map(|b| world_to_vp(b.center));
 
         let hit_axis = if show_move_gizmos || show_resize_gizmos {
             hit_test_axis(origin, hover_pos)
         } else {
             None
         };
-        let hit_handle = if effective_tool == ViewportTool::Select {
+        let hit_handle = if allow_interaction && effective_tool == ViewportTool::Select {
             hover_pos.and_then(|p| {
                 handle_positions
                     .iter()
@@ -115,9 +128,9 @@ impl EditorApp {
             None
         };
 
-        if !space_down && primary_pressed && outer.hovered() {
+        if allow_interaction && !space_down && primary_pressed && outer.hovered() {
             if let (Some(cp), Some(cw)) = (hover_pos, cursor_world) {
-                if view_rect.contains(cp) {
+                if outer.rect.contains(cp) {
                     self.start_gizmo_drag(
                         effective_tool,
                         cw,
@@ -130,7 +143,7 @@ impl EditorApp {
             }
         }
 
-        if !primary_down {
+        if !primary_down || !allow_interaction {
             if self.gizmo_drag.is_some() {
                 self.gizmo_drag = None;
                 self.undo_history.end_coalesce();
@@ -212,6 +225,45 @@ impl EditorApp {
         })?;
 
         let (type_name, gp, rot, local_pos, size_prop, in_container, sprite_info) = info;
+        if type_name == "CollisionShape2D" || type_name == "LightOccluder2D" {
+            return Some(NodeBounds {
+                center: gp,
+                size: (20.0, 20.0),
+                rot,
+                local_pos,
+                has_size: false,
+                in_container,
+                show_box: false,
+            });
+        }
+        if type_name == "TileMap2D" {
+            let (center, sz) = self.tilemap_world_bounds(id, gp);
+            return Some(NodeBounds {
+                center,
+                size: sz,
+                rot,
+                local_pos,
+                has_size: false,
+                in_container,
+                show_box: true,
+            });
+        }
+        if matches!(
+            type_name.as_str(),
+            "Area2D" | "StaticBody2D" | "CharacterBody2D" | "RigidBody2D"
+        ) {
+            if let Some((center, sz)) = self.collision_object_bounds(id) {
+                return Some(NodeBounds {
+                    center,
+                    size: sz,
+                    rot,
+                    local_pos,
+                    has_size: false,
+                    in_container,
+                    show_box: true,
+                });
+            }
+        }
         let is_sprite = type_name == "Sprite2D" || type_name == "AnimatedSprite2D";
         if let Some((w, h)) = size_prop {
             let center = if is_sprite {
@@ -219,7 +271,15 @@ impl EditorApp {
             } else {
                 (gp.0 + w * 0.5, gp.1 + h * 0.5)
             };
-            Some((center, (w, h), rot, local_pos, true, in_container))
+            Some(NodeBounds {
+                center,
+                size: (w, h),
+                rot,
+                local_pos,
+                has_size: true,
+                in_container,
+                show_box: true,
+            })
         } else if let Some((tex_res, atlas_res, frame_opt)) = sprite_info {
             let mut sz = (32.0, 32.0);
             if let Some(atlas_res) = atlas_res {
@@ -241,10 +301,115 @@ impl EditorApp {
                     }
                 }
             }
-            Some((gp, sz, rot, local_pos, true, in_container))
+            Some(NodeBounds {
+                center: gp,
+                size: sz,
+                rot,
+                local_pos,
+                has_size: true,
+                in_container,
+                show_box: true,
+            })
         } else {
-            Some((gp, (24.0, 24.0), rot, local_pos, false, in_container))
+            Some(NodeBounds {
+                center: gp,
+                size: (20.0, 20.0),
+                rot,
+                local_pos,
+                has_size: false,
+                in_container,
+                show_box: false,
+            })
         }
+    }
+
+    fn tilemap_world_bounds(&self, id: &NodeId, gp: (f64, f64)) -> ((f64, f64), (f64, f64)) {
+        if let Some(doc) = self.session.host().get_tilemap_doc(id.as_str()) {
+            let tw = doc.tile_size[0].max(1) as f64;
+            let th = doc.tile_size[1].max(1) as f64;
+            let mut min_c = i32::MAX;
+            let mut min_r = i32::MAX;
+            let mut max_c = i32::MIN;
+            let mut max_r = i32::MIN;
+            for layer in &doc.layers {
+                if !layer.visible {
+                    continue;
+                }
+                for cell in &layer.tiles {
+                    min_c = min_c.min(cell.col());
+                    min_r = min_r.min(cell.row());
+                    max_c = max_c.max(cell.col());
+                    max_r = max_r.max(cell.row());
+                }
+            }
+            if min_c <= max_c && min_r <= max_r {
+                let x0 = gp.0 + min_c as f64 * tw;
+                let y0 = gp.1 + min_r as f64 * th;
+                let w = (max_c - min_c + 1) as f64 * tw;
+                let h = (max_r - min_r + 1) as f64 * th;
+                return ((x0 + w * 0.5, y0 + h * 0.5), (w, h));
+            }
+            return ((gp.0 + tw * 0.5, gp.1 + th * 0.5), (tw, th));
+        }
+        ((gp.0 + 16.0, gp.1 + 16.0), (32.0, 32.0))
+    }
+
+    fn collision_object_bounds(&self, id: &NodeId) -> Option<((f64, f64), (f64, f64))> {
+        self.session.host().with_tree(|t| {
+            let mut min_x = f64::INFINITY;
+            let mut min_y = f64::INFINITY;
+            let mut max_x = f64::NEG_INFINITY;
+            let mut max_y = f64::NEG_INFINITY;
+            let mut found = false;
+            for cid in t.children_of(id) {
+                let Some(cn) = t.get(&cid) else {
+                    continue;
+                };
+                if cn.type_name != "CollisionShape2D" {
+                    continue;
+                }
+                let gp = pite_core::global_position(t, &cid);
+                let (hw, hh) = match cn.props.get_str("shape").unwrap_or("box") {
+                    "circle" => {
+                        let r = cn.props.get_f64("radius").unwrap_or(16.0);
+                        (r, r)
+                    }
+                    "capsule" => {
+                        let r = cn.props.get_f64("radius").unwrap_or(16.0);
+                        let h = cn.props.get_f64("height").unwrap_or(32.0);
+                        (r, r + h * 0.5)
+                    }
+                    "polygon" => {
+                        let pts = pite_core::nodes::light_occluder2d::parse_polygon_points(
+                            cn.props.get_str("points").unwrap_or(""),
+                        );
+                        let mut px0 = 0.0_f64;
+                        let mut py0 = 0.0_f64;
+                        for (px, py) in pts {
+                            px0 = px0.max(px.abs());
+                            py0 = py0.max(py.abs());
+                        }
+                        (px0.max(4.0), py0.max(4.0))
+                    }
+                    _ => {
+                        let sz = cn.props.get_vec2("size").unwrap_or((32.0, 32.0));
+                        (sz.0 * 0.5, sz.1 * 0.5)
+                    }
+                };
+                min_x = min_x.min(gp.0 - hw);
+                min_y = min_y.min(gp.1 - hh);
+                max_x = max_x.max(gp.0 + hw);
+                max_y = max_y.max(gp.1 + hh);
+                found = true;
+            }
+            if found {
+                let w = (max_x - min_x).max(4.0);
+                let h = (max_y - min_y).max(4.0);
+                Some(((min_x + w * 0.5, min_y + h * 0.5), (w, h)))
+            } else {
+                None
+            }
+        })
     }
 
     fn pick_nodes_at(&self, cw: (f64, f64)) -> Vec<(String, String)> {
@@ -255,8 +420,8 @@ impl EditorApp {
         });
         let mut hits = Vec::new();
         for (id, label) in ids.into_iter().rev() {
-            if let Some((center, size, rot, _, _, _)) = self.node_bounds(&id) {
-                if point_in_box(cw, center, size, rot) {
+            if let Some(b) = self.node_bounds(&id) {
+                if point_in_box(cw, b.center, b.size, b.rot) {
                     hits.push((id.to_string(), label));
                 }
             }
@@ -270,9 +435,9 @@ impl EditorApp {
             .host()
             .with_tree(|t| t.iter().map(|n| n.id.clone()).collect());
         for id in ids.into_iter().rev() {
-            if let Some((c, s, r, lp, _, _)) = self.node_bounds(&id) {
-                if point_in_box(cw, c, s, r) {
-                    return Some((id, lp));
+            if let Some(b) = self.node_bounds(&id) {
+                if point_in_box(cw, b.center, b.size, b.rot) {
+                    return Some((id, b.local_pos));
                 }
             }
         }
@@ -290,28 +455,35 @@ impl EditorApp {
     ) {
         match tool {
             ViewportTool::Select => {
-                if let (Some(h), Some(id), Some((_, size, _, local_pos, _, _))) =
-                    (hit_handle, selected_id, selected_bounds)
-                {
+                if let (Some(h), Some(id), Some(b)) = (hit_handle, selected_id, selected_bounds) {
                     self.gizmo_drag = Some(GizmoDragState {
                         node_id: id.clone(),
                         kind: GizmoKind::Resize {
                             handle: h,
                             start_world: cw,
-                            start_local_pos: local_pos,
-                            start_size: size,
+                            start_local_pos: b.local_pos,
+                            start_size: b.size,
                         },
                     });
-                } else if let (Some(id), Some((center, size, rot, local_pos, _, _))) =
-                    (selected_id, selected_bounds)
+                } else if let (Some(axis), Some(id), Some(b)) =
+                    (hit_axis, selected_id, selected_bounds)
                 {
-                    if point_in_box(cw, center, size, rot) {
+                    self.gizmo_drag = Some(GizmoDragState {
+                        node_id: id.clone(),
+                        kind: GizmoKind::Move {
+                            axis,
+                            start_world: cw,
+                            start_local_pos: b.local_pos,
+                        },
+                    });
+                } else if let (Some(id), Some(b)) = (selected_id, selected_bounds) {
+                    if point_in_box(cw, b.center, b.size, b.rot) {
                         self.gizmo_drag = Some(GizmoDragState {
                             node_id: id.clone(),
                             kind: GizmoKind::Move {
                                 axis: GizmoAxis::Free,
                                 start_world: cw,
-                                start_local_pos: local_pos,
+                                start_local_pos: b.local_pos,
                             },
                         });
                     } else if let Some((pid, lp)) = self.pick_topmost_node(cw) {
@@ -340,35 +512,31 @@ impl EditorApp {
                 }
             }
             ViewportTool::Move => {
-                if let (Some(id), Some((_, _, _, local_pos, _, _))) = (selected_id, selected_bounds)
-                {
+                if let (Some(id), Some(b)) = (selected_id, selected_bounds) {
                     self.gizmo_drag = Some(GizmoDragState {
                         node_id: id.clone(),
                         kind: GizmoKind::Move {
                             axis: hit_axis.unwrap_or(GizmoAxis::Free),
                             start_world: cw,
-                            start_local_pos: local_pos,
+                            start_local_pos: b.local_pos,
                         },
                     });
                 }
             }
             ViewportTool::Rotate => {
-                if let (Some(id), Some((center, _, rot, _, _, _))) = (selected_id, selected_bounds)
-                {
+                if let (Some(id), Some(b)) = (selected_id, selected_bounds) {
                     self.gizmo_drag = Some(GizmoDragState {
                         node_id: id.clone(),
                         kind: GizmoKind::Rotate {
-                            center_world: center,
+                            center_world: b.center,
                             start_world: cw,
-                            start_rotation: rot,
+                            start_rotation: b.rot,
                         },
                     });
                 }
             }
             ViewportTool::Resize => {
-                if let (Some(id), Some((_, size, _, local_pos, true, _))) =
-                    (selected_id, selected_bounds)
-                {
+                if let (Some(id), Some(b)) = (selected_id, selected_bounds.filter(|b| b.has_size)) {
                     let handle = match hit_axis {
                         Some(GizmoAxis::X) => ResizeHandle::Right,
                         Some(GizmoAxis::Y) => ResizeHandle::Bottom,
@@ -379,8 +547,8 @@ impl EditorApp {
                         kind: GizmoKind::Resize {
                             handle,
                             start_world: cw,
-                            start_local_pos: local_pos,
-                            start_size: size,
+                            start_local_pos: b.local_pos,
+                            start_size: b.size,
                         },
                     });
                 }
@@ -512,20 +680,43 @@ fn draw_selection_box(
     effective_tool: ViewportTool,
     world_to_vp: &dyn Fn((f64, f64)) -> egui::Pos2,
 ) -> Vec<(ResizeHandle, egui::Pos2)> {
-    let Some((center, size, rot, _, has_size, in_container)) = selected_bounds else {
+    let Some(b) = selected_bounds else {
         return Vec::new();
     };
-    let hw = size.0 * 0.5;
-    let hh = size.1 * 0.5;
-    let (s, c) = rot.sin_cos();
+    let center_vp = world_to_vp(b.center);
+    // Godot-style center pointer crosshair.
+    let ptr_stroke = egui::Stroke::new(1.5, crate::theme::ACCENT);
+    painter.line_segment(
+        [
+            center_vp - egui::vec2(6.0, 0.0),
+            center_vp + egui::vec2(6.0, 0.0),
+        ],
+        ptr_stroke,
+    );
+    painter.line_segment(
+        [
+            center_vp - egui::vec2(0.0, 6.0),
+            center_vp + egui::vec2(0.0, 6.0),
+        ],
+        ptr_stroke,
+    );
+    painter.circle_filled(center_vp, 2.5, egui::Color32::WHITE);
+
+    if !b.show_box {
+        return Vec::new();
+    }
+
+    let hw = b.size.0 * 0.5;
+    let hh = b.size.1 * 0.5;
+    let (s, c) = b.rot.sin_cos();
     let corners = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
-        .map(|(lx, ly)| world_to_vp((center.0 + lx * c - ly * s, center.1 + lx * s + ly * c)));
+        .map(|(lx, ly)| world_to_vp((b.center.0 + lx * c - ly * s, b.center.1 + lx * s + ly * c)));
     painter.add(egui::Shape::closed_line(
         corners.to_vec(),
         egui::Stroke::new(1.5, crate::theme::ACCENT),
     ));
 
-    if effective_tool != ViewportTool::Select || !has_size || in_container {
+    if effective_tool != ViewportTool::Select || !b.has_size || b.in_container {
         return Vec::new();
     }
     let mid = |a: egui::Pos2, b: egui::Pos2| egui::pos2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
