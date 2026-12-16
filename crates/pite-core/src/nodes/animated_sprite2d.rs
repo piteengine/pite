@@ -91,6 +91,22 @@ pub static PROPS: &[PropSchema] = &[
         read_only: false,
     },
     PropSchema {
+        key: "size",
+        label: "Size",
+        doc: "Target draw size in world pixels when `size_mode` is not `auto` (`[0, 0]` = native).",
+        default_value: DefaultPropValue::Vec2(0.0, 0.0),
+        hint: PropHint::Vec2 { speed: 1.0 },
+        read_only: false,
+    },
+    PropSchema {
+        key: "size_mode",
+        label: "Size Mode",
+        doc: "How `size` scales the sprite: `auto` (native), `stretch`, `keep_aspect`, or `tile`.",
+        default_value: DefaultPropValue::Str("auto"),
+        hint: PropHint::Enum(&["auto", "stretch", "keep_aspect", "tile"]),
+        read_only: false,
+    },
+    PropSchema {
         key: "use_texture_normal",
         label: "Use Texture Normal",
         doc: "When true, automatically uses a sibling `<stem>.normal.<ext>` normal map if present.",
