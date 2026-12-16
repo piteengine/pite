@@ -63,4 +63,14 @@ pub static PROPS: &[PropSchema] = &[
         hint: PropHint::Asset { filter: &["wgsl"] },
         read_only: false,
     },
+    PropSchema {
+        key: "normal_texture",
+        label: "Normal Texture",
+        doc: "Optional res:// normal map image (tangent-space RGB) for dynamic 2D lighting.",
+        default_value: DefaultPropValue::Str(""),
+        hint: PropHint::Asset {
+            filter: &["png", "jpg", "jpeg", "webp"],
+        },
+        read_only: false,
+    },
 ];

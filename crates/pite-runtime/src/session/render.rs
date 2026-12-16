@@ -50,6 +50,7 @@ pub(crate) enum NodeDraw {
         blend_mode: pite_render::BlendMode,
         layer: pite_render::RenderLayer,
         shader: Option<String>,
+        normal_texture: Option<String>,
         z_index: i32,
         y_sort: bool,
     },
@@ -64,6 +65,7 @@ pub(crate) enum NodeDraw {
         alpha_cutoff: f32,
         modulate: [u8; 4],
         blend_mode: pite_render::BlendMode,
+        normal_texture: Option<String>,
         z_index: i32,
         y_sort: bool,
     },
@@ -145,6 +147,7 @@ pub(crate) fn extract_draw(
             blend_mode: parse_blend(node.props.get_str("blend_mode")),
             layer: pite_render::RenderLayer::World,
             shader: non_empty_str("shader"),
+            normal_texture: non_empty_str("normal_texture"),
             z_index,
             y_sort,
         }),
@@ -167,6 +170,7 @@ pub(crate) fn extract_draw(
                 .clamp(0.0, 1.0) as f32,
             modulate: color_or("modulate", [255, 255, 255, 255]),
             blend_mode: parse_blend(node.props.get_str("blend_mode")),
+            normal_texture: non_empty_str("normal_texture"),
             z_index,
             y_sort,
         }),
@@ -361,7 +365,9 @@ impl GameSession {
         let resolve_tex = |raw: &str| self.resolve_path(raw).to_string_lossy().into_owned();
         self.host.with_tree(|tree| {
             self.particle_manager
-                .draw(r, tree, &resolve_tex, pite_render::RenderLayer::World)
+                .draw(r, tree, &resolve_tex, pite_render::RenderLayer::World)?;
+            submit_lights_and_occluders(r, tree);
+            Ok::<_, anyhow::Error>(())
         })?;
         self.draw_custom_scripts(r, &schemas)
     }
@@ -455,6 +461,7 @@ impl GameSession {
                 blend_mode,
                 layer,
                 shader,
+                normal_texture,
                 z_index,
                 y_sort,
             } => {
@@ -462,6 +469,9 @@ impl GameSession {
                 let atlas = atlas.filter(|s| !s.is_empty());
                 let frame = frame.filter(|s| !s.is_empty());
                 let resolved_shader = shader
+                    .as_deref()
+                    .map(|s| self.resolve_path(s).to_string_lossy().into_owned());
+                let resolved_normal = normal_texture
                     .as_deref()
                     .map(|s| self.resolve_path(s).to_string_lossy().into_owned());
                 if has_texture && atlas.is_some() {
@@ -481,6 +491,7 @@ impl GameSession {
                         cmd.blend_mode = blend_mode;
                         cmd.layer = layer;
                         cmd.shader = resolved_shader.as_deref();
+                        cmd.normal_texture = resolved_normal.as_deref();
                         r.submit_sprite(cmd)?;
                     }
                     (Some(_), None) => anyhow::bail!("node {id}: tlas requires a rame"),
@@ -496,6 +507,7 @@ impl GameSession {
                         cmd.blend_mode = blend_mode;
                         cmd.layer = layer;
                         cmd.shader = resolved_shader.as_deref();
+                        cmd.normal_texture = resolved_normal.as_deref();
                         r.submit_sprite(cmd)?;
                     }
                     (None, None) => {}
@@ -512,12 +524,16 @@ impl GameSession {
                 alpha_cutoff,
                 modulate,
                 blend_mode,
+                normal_texture,
                 z_index,
                 y_sort,
             } => {
                 if atlas.is_empty() {
                     return Ok(());
                 }
+                let resolved_normal = normal_texture
+                    .as_deref()
+                    .map(|s| self.resolve_path(s).to_string_lossy().into_owned());
                 let sidecar = self.resolve_path(&atlas);
                 let Some(atlas_obj) = self.cached_atlas(&id, &sidecar) else {
                     return Ok(());
@@ -555,6 +571,7 @@ impl GameSession {
                             cmd.alpha_cutoff = alpha_cutoff;
                             cmd.color = slice_color;
                             cmd.blend_mode = blend_mode;
+                            cmd.normal_texture = resolved_normal.as_deref();
                             r.submit_sprite(cmd)?;
                         }
                     }
@@ -734,5 +751,80 @@ impl GameSession {
             }
         }
         Ok(())
+    }
+}
+
+fn submit_lights_and_occluders(r: &mut dyn Renderer2D, tree: &pite_core::NodeTree) {
+    for node in tree.iter() {
+        if !node.props.get_bool("enabled").unwrap_or(true) {
+            continue;
+        }
+        match node.type_name.as_str() {
+            "PointLight2D" => {
+                let pos = global_position(tree, &node.id);
+                let color = node
+                    .props
+                    .get_color("color")
+                    .map(pite_core::Color::to_array)
+                    .unwrap_or([255, 255, 255, 255]);
+                r.submit_point_light(pite_render::PointLightCmd {
+                    pos,
+                    color,
+                    energy: node.props.get_f64("energy").unwrap_or(1.0) as f32,
+                    radius: node.props.get_f64("radius").unwrap_or(128.0) as f32,
+                    shadow_enabled: node.props.get_bool("shadow_enabled").unwrap_or(false),
+                    shadow_softness: node.props.get_f64("shadow_softness").unwrap_or(2.0) as f32,
+                    light_mask: node.props.get_i64("light_mask").unwrap_or(1).max(0) as u32,
+                });
+            }
+            "DirectionalLight2D" => {
+                let color = node
+                    .props
+                    .get_color("color")
+                    .map(pite_core::Color::to_array)
+                    .unwrap_or([255, 255, 255, 255]);
+                let dir = node.props.get_vec2("direction").unwrap_or((0.5, 0.866));
+                r.submit_directional_light(pite_render::DirectionalLightCmd {
+                    direction: (dir.0 as f32, dir.1 as f32),
+                    color,
+                    energy: node.props.get_f64("energy").unwrap_or(1.0) as f32,
+                    light_mask: node.props.get_i64("light_mask").unwrap_or(1).max(0) as u32,
+                });
+            }
+            "LightOccluder2D" => {
+                let pos = global_position(tree, &node.id);
+                let rotation = node.props.get_f64("rotation").unwrap_or(0.0) as f32;
+                let shape = match node.props.get_str("shape").unwrap_or("box") {
+                    "circle" => pite_render::OccluderShape::Circle(
+                        node.props.get_f64("radius").unwrap_or(16.0) as f32,
+                    ),
+                    "capsule" => pite_render::OccluderShape::Capsule {
+                        radius: node.props.get_f64("radius").unwrap_or(16.0) as f32,
+                        height: node.props.get_f64("height").unwrap_or(32.0) as f32,
+                    },
+                    "polygon" => {
+                        let pts = pite_core::nodes::light_occluder2d::parse_polygon_points(
+                            node.props.get_str("points").unwrap_or(""),
+                        )
+                        .into_iter()
+                        .map(|(x, y)| (x as f32, y as f32))
+                        .collect();
+                        pite_render::OccluderShape::Polygon(pts)
+                    }
+                    _ => {
+                        let sz = node.props.get_vec2("size").unwrap_or((32.0, 32.0));
+                        pite_render::OccluderShape::Box(sz.0 as f32, sz.1 as f32)
+                    }
+                };
+                r.submit_light_occluder(pite_render::LightOccluderCmd {
+                    pos,
+                    rotation,
+                    shape,
+                    self_lit: node.props.get_bool("occluder_self_lit").unwrap_or(true),
+                    light_mask: node.props.get_i64("light_mask").unwrap_or(1).max(0) as u32,
+                });
+            }
+            _ => {}
+        }
     }
 }

@@ -1,0 +1,29 @@
+texture = "stack_sheet.png"
+size = [128, 32]
+
+[frames.slice_0]
+x = 0
+y = 0
+w = 32
+h = 32
+
+[frames.slice_1]
+x = 32
+y = 0
+w = 32
+h = 32
+
+[frames.slice_2]
+x = 64
+y = 0
+w = 32
+h = 32
+
+[frames.slice_3]
+x = 96
+y = 0
+w = 32
+h = 32
+
+[stacks.rover]
+frames = ["slice_0", "slice_1", "slice_2", "slice_3"]

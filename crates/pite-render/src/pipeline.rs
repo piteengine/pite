@@ -110,6 +110,15 @@ fn fs(in: VertexOut) -> @location(0) vec4<f32> {
     }
     return sampled;
 }
+
+@fragment
+fn fs_normal(in: VertexOut) -> @location(0) vec4<f32> {
+    let sampled = textureSample(sprite_tex, sprite_smp, in.uv);
+    if sampled.a < in.alpha_cutoff {
+        discard;
+    }
+    return vec4<f32>(sampled.rgb, sampled.a);
+}
 "#;
 
 /// Helper to keep the device limits describing centralized. Uses `Limits::downlevel_webgl2_defaults()` instead
@@ -159,6 +168,7 @@ pub(crate) struct SpritePipelines {
     pub(crate) world_additive: wgpu::RenderPipeline,
     pub(crate) world_multiply: wgpu::RenderPipeline,
     pub(crate) world_screen: wgpu::RenderPipeline,
+    pub(crate) normal_map: wgpu::RenderPipeline,
 }
 
 impl SpritePipelines {
@@ -261,11 +271,16 @@ pub(crate) fn create_sprite_pipelines(
         bind_group_layouts: &[Some(&tex_layout)],
         immediate_size: 0,
     });
-    let make_pipeline = |mode: crate::BlendMode, with_depth: bool, label: &str| {
+    let make_pipeline = |mode: crate::BlendMode,
+                         with_depth: bool,
+                         target_format: wgpu::TextureFormat,
+                         frag_entry: &str,
+                         depth_write: bool,
+                         label: &str| {
         let depth_stencil = if with_depth {
             Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(mode == crate::BlendMode::Normal),
+                depth_write_enabled: Some(depth_write),
                 depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
@@ -350,9 +365,9 @@ pub(crate) fn create_sprite_pipelines(
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("fs"),
+                entry_point: Some(frag_entry),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format,
+                    format: target_format,
                     blend: Some(blend_state_for(mode)),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -364,22 +379,78 @@ pub(crate) fn create_sprite_pipelines(
     };
     let pipelines = SpritePipelines {
         format,
-        normal: make_pipeline(crate::BlendMode::Normal, false, "pite sprite normal"),
-        additive: make_pipeline(crate::BlendMode::Additive, false, "pite sprite additive"),
-        multiply: make_pipeline(crate::BlendMode::Multiply, false, "pite sprite multiply"),
-        screen: make_pipeline(crate::BlendMode::Screen, false, "pite sprite screen"),
-        world_normal: make_pipeline(crate::BlendMode::Normal, true, "pite sprite world normal"),
+        normal: make_pipeline(
+            crate::BlendMode::Normal,
+            false,
+            format,
+            "fs",
+            false,
+            "pite sprite normal",
+        ),
+        additive: make_pipeline(
+            crate::BlendMode::Additive,
+            false,
+            format,
+            "fs",
+            false,
+            "pite sprite additive",
+        ),
+        multiply: make_pipeline(
+            crate::BlendMode::Multiply,
+            false,
+            format,
+            "fs",
+            false,
+            "pite sprite multiply",
+        ),
+        screen: make_pipeline(
+            crate::BlendMode::Screen,
+            false,
+            format,
+            "fs",
+            false,
+            "pite sprite screen",
+        ),
+        world_normal: make_pipeline(
+            crate::BlendMode::Normal,
+            true,
+            format,
+            "fs",
+            true,
+            "pite sprite world normal",
+        ),
         world_additive: make_pipeline(
             crate::BlendMode::Additive,
             true,
+            format,
+            "fs",
+            false,
             "pite sprite world additive",
         ),
         world_multiply: make_pipeline(
             crate::BlendMode::Multiply,
             true,
+            format,
+            "fs",
+            false,
             "pite sprite world multiply",
         ),
-        world_screen: make_pipeline(crate::BlendMode::Screen, true, "pite sprite world screen"),
+        world_screen: make_pipeline(
+            crate::BlendMode::Screen,
+            true,
+            format,
+            "fs",
+            false,
+            "pite sprite world screen",
+        ),
+        normal_map: make_pipeline(
+            crate::BlendMode::Normal,
+            true,
+            wgpu::TextureFormat::Rgba8Unorm,
+            "fs_normal",
+            false,
+            "pite sprite normal map",
+        ),
     };
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("pite sampler"),

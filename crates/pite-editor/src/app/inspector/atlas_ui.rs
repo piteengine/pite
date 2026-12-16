@@ -8,7 +8,7 @@ use pite_render::atlas::sheet_for_sidecar;
 use super::super::EditorApp;
 use super::atlas::AtlasEditorState;
 use super::atlas_canvas::show_sheet_canvas;
-use super::atlas_lists::{show_animations_section, show_frames_section};
+use super::atlas_lists::{show_animations_section, show_frames_section, show_stacks_section};
 impl EditorApp {
     /// Open or focus the Atlas Editor for `ptatlas_path`, keeping unsaved edits
     /// if the same file is already loaded.
@@ -174,7 +174,8 @@ impl EditorApp {
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut active_tab, 0, "Frames");
                         ui.selectable_value(&mut active_tab, 1, "Animations");
-                        ui.selectable_value(&mut active_tab, 2, "Grid Slicer");
+                        ui.selectable_value(&mut active_tab, 2, "Stacks");
+                        ui.selectable_value(&mut active_tab, 3, "Grid Slicer");
                     });
                     ui.data_mut(|d| d.insert_temp(tab_id, active_tab));
                     ui.separator();
@@ -186,6 +187,7 @@ impl EditorApp {
                             match active_tab {
                                 0 => show_frames_section(ui, ed),
                                 1 => show_animations_section(ui, ed),
+                                2 => show_stacks_section(ui, ed),
                                 _ => show_grid_slicer(ui, ed),
                             }
                         });

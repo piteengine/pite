@@ -10,14 +10,20 @@ use anyhow::Result;
 use wgpu::util::DeviceExt;
 
 use crate::atlas::Atlas;
+use crate::lighting::LightingPass;
 use crate::pipeline::{
     bind_group, upload, GpuTexture, SpriteInstance, SpritePipelines, FULL_UV, QUAD_INDICES,
     UNIT_QUAD_VERTS,
 };
 use crate::post_process::PostProcessPass;
-use crate::{text, DrawSpriteCmd, RenderEnvironment, RenderLayer};
+use crate::{
+    text, DirectionalLightCmd, DrawSpriteCmd, LightOccluderCmd, PointLightCmd, RenderEnvironment,
+    RenderLayer,
+};
 
-pub(crate) use batch::{build_groups, encode_pass, frame_uv, QueuedSprite, SpriteBatch};
+pub(crate) use batch::{
+    build_groups, encode_normal_pass, encode_pass, frame_uv, QueuedSprite, SpriteBatch,
+};
 pub(crate) use delegate::delegate_renderer2d_to_shared;
 /// The GPU objects, caches, sprite queue and camera that the surface and
 /// offscreen paths share. Only submission (and readback) differs between them,
@@ -45,6 +51,10 @@ pub(crate) struct SharedQueue {
     cam: (f64, f64),
     zoom: f64,
     pub(crate) env: RenderEnvironment,
+    pub(crate) point_lights: Vec<PointLightCmd>,
+    pub(crate) dir_lights: Vec<DirectionalLightCmd>,
+    pub(crate) occluders: Vec<LightOccluderCmd>,
+    lighting: LightingPass,
     quad_vbuf: wgpu::Buffer,
     quad_ibuf: wgpu::Buffer,
     instance_buf: wgpu::Buffer,
@@ -78,6 +88,7 @@ impl SharedQueue {
             mapped_at_creation: false,
         });
         let shader_cache = crate::shader_cache::ShaderCache::new(&device);
+        let lighting = LightingPass::new(&device, (1, 1));
         Ok(Self {
             device,
             queue,
@@ -101,6 +112,10 @@ impl SharedQueue {
             cam: (0.0, 0.0),
             zoom: 1.0,
             env: RenderEnvironment::default(),
+            point_lights: Vec::new(),
+            dir_lights: Vec::new(),
+            occluders: Vec::new(),
+            lighting,
             quad_vbuf,
             quad_ibuf,
             instance_buf,
@@ -111,6 +126,9 @@ impl SharedQueue {
 
     pub(crate) fn begin_frame(&mut self) {
         self.queue_list.clear();
+        self.point_lights.clear();
+        self.dir_lights.clear();
+        self.occluders.clear();
         self.order_counter = 0;
         self.clip_stack.clear();
     }
@@ -268,6 +286,10 @@ impl SharedQueue {
             ),
         };
         let texture_id = self.texture_id_for(cmd.texture);
+        let normal_texture_id = cmd
+            .normal_texture
+            .filter(|s| !s.is_empty())
+            .map(|s| self.texture_id_for(s));
         let clip_rect = self.current_clip();
         self.queue_list.push(QueuedSprite {
             texture_id,
@@ -286,6 +308,7 @@ impl SharedQueue {
             y_sort: cmd.y_sort,
             alpha_cutoff: cmd.alpha_cutoff,
             shader: cmd.shader.filter(|s| !s.is_empty()).map(str::to_string),
+            normal_texture_id,
         });
         Ok(())
     }
@@ -339,6 +362,7 @@ impl SharedQueue {
             y_sort: false,
             alpha_cutoff: 0.01,
             shader: None,
+            normal_texture_id: None,
         });
         Ok(())
     }
@@ -351,8 +375,17 @@ impl SharedQueue {
         target_size: (u32, u32),
     ) -> wgpu::CommandBuffer {
         let env = self.env.clone();
-        let scene_size = post.ensure_scene_target(&self.device, target_size, &env);
-        post.write_uniforms(&self.queue, target_size, &env);
+        let has_lights = !self.point_lights.is_empty() || !self.dir_lights.is_empty();
+        let desired_scene = PostProcessPass::desired_scene_size(target_size, &env);
+        let light_resized = self.lighting.ensure_size(&self.device, desired_scene);
+        let scene_size = post.ensure_scene_target(
+            &self.device,
+            target_size,
+            &env,
+            self.lighting.light_view(),
+            light_resized,
+        );
+        post.write_uniforms(&self.queue, target_size, &env, has_lights);
         self.shader_cache
             .write_uniforms(&self.queue, env.time, scene_size);
 
@@ -376,6 +409,26 @@ impl SharedQueue {
             Some(post.depth_view()),
             true,
         );
+        if has_lights {
+            encode_normal_pass(
+                &mut encoder,
+                self,
+                &world_batches,
+                self.lighting.normal_view(),
+                post.depth_view(),
+            );
+            self.lighting.write_uniforms(
+                &self.queue,
+                self.cam,
+                self.zoom,
+                scene_size,
+                &env,
+                &self.point_lights,
+                &self.dir_lights,
+                &self.occluders,
+            );
+            self.lighting.encode(&mut encoder);
+        }
         post.encode(&mut encoder, target_view);
         if !ui_batches.is_empty() {
             encode_pass(&mut encoder, self, &ui_batches, target_view, None, false);

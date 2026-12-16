@@ -5,6 +5,7 @@ use anyhow::Result;
 
 pub mod atlas;
 mod coords;
+mod lighting;
 mod offscreen;
 mod pipeline;
 mod post_process;
@@ -110,6 +111,47 @@ pub struct DrawSpriteCmd<'a> {
     pub blend_mode: BlendMode,
     pub layer: RenderLayer,
     pub shader: Option<&'a str>,
+    pub normal_texture: Option<&'a str>,
+}
+
+/// 2D radial point light submitted to [`Renderer2D::submit_point_light`].
+#[derive(Debug, Clone)]
+pub struct PointLightCmd {
+    pub pos: (f64, f64),
+    pub color: [u8; 4],
+    pub energy: f32,
+    pub radius: f32,
+    pub shadow_enabled: bool,
+    pub shadow_softness: f32,
+    pub light_mask: u32,
+}
+
+/// Global directional 2D light submitted to [`Renderer2D::submit_directional_light`].
+#[derive(Debug, Clone)]
+pub struct DirectionalLightCmd {
+    pub direction: (f32, f32),
+    pub color: [u8; 4],
+    pub energy: f32,
+    pub light_mask: u32,
+}
+
+/// Occluder hull geometry for [`LightOccluderCmd`].
+#[derive(Debug, Clone)]
+pub enum OccluderShape {
+    Box(f32, f32),
+    Circle(f32),
+    Capsule { radius: f32, height: f32 },
+    Polygon(Vec<(f32, f32)>),
+}
+
+/// 2D shadow occluder submitted to [`Renderer2D::submit_light_occluder`].
+#[derive(Debug, Clone)]
+pub struct LightOccluderCmd {
+    pub pos: (f64, f64),
+    pub rotation: f32,
+    pub shape: OccluderShape,
+    pub self_lit: bool,
+    pub light_mask: u32,
 }
 
 impl<'a> DrawSpriteCmd<'a> {
@@ -129,6 +171,7 @@ impl<'a> DrawSpriteCmd<'a> {
             blend_mode: BlendMode::Normal,
             layer: RenderLayer::World,
             shader: None,
+            normal_texture: None,
         }
     }
 }
@@ -137,6 +180,15 @@ pub trait Renderer2D {
     fn begin_frame(&mut self) -> Result<()>;
     fn set_environment(&mut self, env: &RenderEnvironment) {
         let _ = env;
+    }
+    fn submit_point_light(&mut self, light: PointLightCmd) {
+        let _ = light;
+    }
+    fn submit_directional_light(&mut self, light: DirectionalLightCmd) {
+        let _ = light;
+    }
+    fn submit_light_occluder(&mut self, occluder: LightOccluderCmd) {
+        let _ = occluder;
     }
     fn submit_sprite(&mut self, cmd: DrawSpriteCmd<'_>) -> Result<()> {
         if let (Some(uv), Some(size_px)) = (cmd.uv, cmd.size_px) {
@@ -734,6 +786,51 @@ mod tests {
             rgba[center + 1] > 180 && rgba[center] < 40,
             "got {:?}",
             &rgba[center..center + 4]
+        );
+    }
+
+    #[test]
+    fn offscreen_point_light_and_occluder_self_lit() {
+        let Ok(mut renderer) = OffscreenRenderer::new_offscreen(64, 64) else {
+            return;
+        };
+        let env = RenderEnvironment {
+            ambient_color: [20, 20, 20, 255],
+            ..RenderEnvironment::default()
+        };
+        renderer.begin_frame().unwrap();
+        renderer.set_environment(&env);
+        renderer
+            .draw_rect((0.0, 0.0), (64.0, 64.0), [240, 240, 240, 255])
+            .unwrap();
+        renderer.submit_point_light(PointLightCmd {
+            pos: (-16.0, 0.0),
+            color: [255, 255, 255, 255],
+            energy: 1.5,
+            radius: 64.0,
+            shadow_enabled: true,
+            shadow_softness: 0.0,
+            light_mask: 1,
+        });
+        // Box occluder centered at (0, 0) with self_lit = true:
+        // pixel at (0, 0) is inside (lit), pixel at (20, 0) is behind (shadowed),
+        // pixel at (-16, 0) is at the light (bright).
+        renderer.submit_light_occluder(LightOccluderCmd {
+            pos: (0.0, 0.0),
+            rotation: 0.0,
+            shape: OccluderShape::Box(10.0, 20.0),
+            self_lit: true,
+            light_mask: 1,
+        });
+        let rgba = renderer.render_to_rgba().unwrap();
+        let px = |x: usize, y: usize| rgba[(y * 64 + x) * 4];
+        let lit_side = px(16, 32); // world x = -16
+        let inside_occ = px(32, 32); // world x = 0 (inside self_lit occluder)
+        let behind_occ = px(52, 32); // world x = +20 (in shadow)
+        assert!(lit_side > 150, "lit_side={lit_side}");
+        assert!(
+            inside_occ > behind_occ + 30,
+            "inside={inside_occ} behind={behind_occ}"
         );
     }
 }

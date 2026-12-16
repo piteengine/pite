@@ -85,4 +85,14 @@ pub static PROPS: &[PropSchema] = &[
         hint: PropHint::Enum(&["normal", "additive", "multiply", "screen"]),
         read_only: false,
     },
+    PropSchema {
+        key: "normal_texture",
+        label: "Normal Texture",
+        doc: "Optional res:// normal map image for dynamic 2D lighting.",
+        default_value: DefaultPropValue::Str(""),
+        hint: PropHint::Asset {
+            filter: &["png", "jpg", "jpeg", "webp"],
+        },
+        read_only: false,
+    },
 ];

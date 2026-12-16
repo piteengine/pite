@@ -1,0 +1,29 @@
+[[asset]]
+path = "res://assets/crystal.png"
+hash = "293d30598eb865cc"
+size = 160
+
+[[asset]]
+path = "res://assets/spark.png"
+hash = "122c835a4dccce18"
+size = 126
+
+[[asset]]
+path = "res://assets/stack_sheet.png"
+hash = "dd8bff9fc4a11ae6"
+size = 261
+
+[[asset]]
+path = "res://assets/stars.png"
+hash = "e0bc21288b8c299e"
+size = 3212
+
+[[asset]]
+path = "res://assets/stone_floor.png"
+hash = "86de360cd4d9f549"
+size = 2267
+
+[[asset]]
+path = "res://assets/stone_floor_n.png"
+hash = "15b1c0b8e11808c1"
+size = 943

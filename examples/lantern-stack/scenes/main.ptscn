@@ -1,0 +1,469 @@
+format_version = 1
+root = "Root"
+
+[[node]]
+id = "Root"
+type = "Node2D"
+name = "Root"
+
+[[node]]
+id = "Env"
+type = "WorldEnvironment2D"
+name = "Env"
+parent = "Root"
+
+[node.props]
+ambient_color = "#1a1f2eff"
+bloom_intensity = 0.35
+dither_mode = "bayer4"
+dither_strength = 0.25
+vignette = 0.28
+
+[[node]]
+id = "Sun"
+type = "DirectionalLight2D"
+name = "Sun"
+parent = "Root"
+
+[node.props]
+color = "#88aaffff"
+direction = [0.6, 0.8]
+energy = 0.25
+
+[[node]]
+id = "SkyParallax"
+type = "Parallax2D"
+name = "SkyParallax"
+parent = "Root"
+
+[node.props]
+scroll_scale = [0.25, 0.25]
+
+[[node]]
+id = "SkySprite"
+type = "Sprite2D"
+name = "SkySprite"
+parent = "SkyParallax"
+
+[node.props]
+texture = "res://assets/stars.png"
+z_index = -20
+
+[[node]]
+id = "FloorTileA"
+type = "Sprite2D"
+name = "FloorTileA"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [-128.0, -64.0]
+texture = "res://assets/stone_floor.png"
+z_index = -10
+
+[[node]]
+id = "FloorTileB"
+type = "Sprite2D"
+name = "FloorTileB"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [0.0, -64.0]
+texture = "res://assets/stone_floor.png"
+z_index = -10
+
+[[node]]
+id = "FloorTileC"
+type = "Sprite2D"
+name = "FloorTileC"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [128.0, -64.0]
+texture = "res://assets/stone_floor.png"
+z_index = -10
+
+[[node]]
+id = "FloorTileD"
+type = "Sprite2D"
+name = "FloorTileD"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [-128.0, -65.0]
+texture = "res://assets/stone_floor.png"
+z_index = -10
+
+[[node]]
+id = "FloorTileE"
+type = "Sprite2D"
+name = "FloorTileE"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [0.0, 64.0]
+texture = "res://assets/stone_floor.png"
+z_index = -10
+
+[[node]]
+id = "FloorTileF"
+type = "Sprite2D"
+name = "FloorTileF"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [128.0, 64.0]
+texture = "res://assets/stone_floor.png"
+z_index = -10
+
+[[node]]
+id = "PillarLeft"
+type = "StaticBody2D"
+name = "PillarLeft"
+parent = "Root"
+
+[node.props]
+position = [-80.0, -10.0]
+y_sort = true
+
+[[node]]
+id = "PillarLeftCol"
+type = "CollisionShape2D"
+name = "PillarLeftCol"
+parent = "PillarLeft"
+
+[node.props]
+size = [24.0, 24.0]
+
+[[node]]
+id = "PillarLeftOcc"
+type = "LightOccluder2D"
+name = "PillarLeftOcc"
+parent = "PillarLeft"
+
+[node.props]
+size = [24.0, 24.0]
+
+[[node]]
+id = "PillarLeftSprite"
+type = "SpriteStack2D"
+name = "PillarLeftSprite"
+parent = "PillarLeft"
+
+[node.props]
+ao_strength = 0.35
+atlas = "res://assets/stack_sheet.ptatlas"
+layer_spacing = 3.0
+modulate = "#94a3b8ff"
+stack = "rover"
+y_sort = true
+
+[[node]]
+id = "PillarRight"
+type = "StaticBody2D"
+name = "PillarRight"
+parent = "Root"
+
+[node.props]
+position = [90.0, 20.0]
+y_sort = true
+
+[[node]]
+id = "PillarRightCol"
+type = "CollisionShape2D"
+name = "PillarRightCol"
+parent = "PillarRight"
+
+[node.props]
+radius = 12.0
+size = [24.0, 24.0]
+
+[[node]]
+id = "PillarRightOcc"
+type = "LightOccluder2D"
+name = "PillarRightOcc"
+parent = "PillarRight"
+
+[node.props]
+radius = 12.0
+shape = "circle"
+
+[[node]]
+id = "PillarRightSprite"
+type = "SpriteStack2D"
+name = "PillarRightSprite"
+parent = "PillarRight"
+
+[node.props]
+ao_strength = 0.35
+atlas = "res://assets/stack_sheet.ptatlas"
+layer_spacing = 3.0
+modulate = "#94a3b8ff"
+stack = "rover"
+y_sort = true
+
+[[node]]
+id = "Crystal"
+type = "Area2D"
+name = "Crystal"
+parent = "Root"
+
+[node.props]
+position = [160.0, -70.0]
+
+[node.script]
+path = "res://scripts/crystal.py"
+class = "Crystal"
+
+[[node]]
+id = "CrystalShape"
+type = "CollisionShape2D"
+name = "CrystalShape"
+parent = "Crystal"
+
+[node.props]
+radius = 14.0
+shape = "circle"
+
+[[node]]
+id = "CrystalSprite"
+type = "Sprite2D"
+name = "CrystalSprite"
+parent = "Crystal"
+
+[node.props]
+blend_mode = "additive"
+shader = "res://shaders/pulse.wgsl"
+texture = "res://assets/crystal.png"
+y_sort = true
+
+[[node]]
+id = "CrystalLight"
+type = "PointLight2D"
+name = "CrystalLight"
+parent = "Crystal"
+
+[node.props]
+color = "#3ee6d8ff"
+energy = 1.2
+radius = 110.0
+
+[[node]]
+id = "Player"
+type = "CharacterBody2D"
+name = "Player"
+parent = "Root"
+
+[node.props]
+y_sort = true
+
+[node.script]
+path = "res://scripts/player.py"
+class = "Player"
+
+[[node]]
+id = "PlayerCol"
+type = "CollisionShape2D"
+name = "PlayerCol"
+parent = "Player"
+
+[node.props]
+radius = 12.0
+shape = "circle"
+
+[[node]]
+id = "RoverStack"
+type = "SpriteStack2D"
+name = "RoverStack"
+parent = "Player"
+
+[node.props]
+atlas = "res://assets/stack_sheet.ptatlas"
+layer_spacing = 2.0
+stack = "rover"
+y_sort = true
+
+[[node]]
+id = "Lantern"
+type = "PointLight2D"
+name = "Lantern"
+parent = "Player"
+
+[node.props]
+color = "#ffd080ff"
+energy = 1.5
+radius = 180.0
+shadow_enabled = true
+
+[[node]]
+id = "Embers"
+type = "CPUParticles2D"
+name = "Embers"
+parent = "Player"
+
+[node.props]
+amount = 18
+blend_mode = "additive"
+color_end = "#ff552200"
+color_start = "#ffb84dff"
+gravity = [0.0, -25.0]
+initial_velocity = 28.0
+lifetime = 0.8
+spread_deg = 180.0
+texture = "res://assets/spark.png"
+
+[[node]]
+id = "Cam"
+type = "Camera2D"
+name = "Cam"
+parent = "Player"
+
+[node.props]
+smoothing = true
+smoothing_speed = 8.0
+zoom = 2.5
+
+[[node]]
+id = "HudLayer"
+type = "CanvasLayer"
+name = "HudLayer"
+parent = "Root"
+
+[node.props]
+layer = 10
+
+[[node]]
+id = "ScoreLabel"
+type = "Label"
+name = "ScoreLabel"
+parent = "HudLayer"
+
+[node.props]
+color = "#e2e8f0ff"
+font_size = 6.0
+position = [-50.0, 100.0]
+size = [100.0, 30.0]
+text = "Shards: 0   |   WASD / Arrows to move"
+
+[[node]]
+id = "staticbody2d"
+type = "StaticBody2D"
+name = "FloorLimit"
+parent = "Root"
+
+[[node]]
+id = "collisionshape2d"
+type = "CollisionShape2D"
+name = "CollisionShape2D"
+parent = "staticbody2d"
+
+[node.props]
+position = [0.0, 130.0]
+size = [400.0, 10.0]
+
+[[node]]
+id = "collisionshape2d_copy"
+type = "CollisionShape2D"
+name = "CollisionShape2D_copy"
+parent = "staticbody2d"
+
+[node.props]
+position = [0.0, -130.0]
+size = [400.0, 10.0]
+
+[[node]]
+id = "collisionshape2d_copy_copy"
+type = "CollisionShape2D"
+name = "CollisionShape2D_copy_copy"
+parent = "staticbody2d"
+
+[node.props]
+position = [195.0, 0.0]
+size = [10.0, 250.0]
+
+[[node]]
+id = "collisionshape2d_copy_copy_copy"
+type = "CollisionShape2D"
+name = "CollisionShape2D_copy_copy_copy"
+parent = "staticbody2d"
+
+[node.props]
+position = [-195.0, 0.0]
+size = [10.0, 250.0]
+
+[[node]]
+id = "node2d"
+type = "Node2D"
+name = "FloorTiles"
+parent = "Root"
+
+[[node]]
+id = "sprite2d"
+type = "Sprite2D"
+name = "A"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [-128.0, -64.0]
+texture = "res://assets/stone_floor.png"
+
+[[node]]
+id = "sprite2d_copy_2"
+type = "Sprite2D"
+name = "B"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [0.0, -64.0]
+texture = "res://assets/stone_floor.png"
+
+[[node]]
+id = "sprite2d_copy_copy"
+type = "Sprite2D"
+name = "E"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [0.0, 64.0]
+texture = "res://assets/stone_floor.png"
+
+[[node]]
+id = "sprite2d_copy_copy_copy"
+type = "Sprite2D"
+name = "F"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [128.0, 64.0]
+texture = "res://assets/stone_floor.png"
+
+[[node]]
+id = "sprite2d_copy_copy_copy_copy"
+type = "Sprite2D"
+name = "C"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [128.0, -64.0]
+texture = "res://assets/stone_floor.png"
+
+[[node]]
+id = "sprite2d_copy"
+type = "Sprite2D"
+name = "D"
+parent = "node2d"
+
+[node.props]
+normal_texture = "res://assets/stone_floor_n.png"
+position = [-128.0, 64.0]
+texture = "res://assets/stone_floor.png"

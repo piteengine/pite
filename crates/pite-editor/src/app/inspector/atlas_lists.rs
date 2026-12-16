@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use eframe::egui;
 use egui_phosphor::regular;
-use pite_render::atlas::AtlasAnimation;
+use pite_render::atlas::{AtlasAnimation, AtlasStack};
 
 use super::atlas::AtlasEditorState;
 use super::atlas_canvas::{clamp_frame, draw_checkerboard};
@@ -458,6 +458,199 @@ pub(super) fn show_animations_section(ui: &mut egui::Ui, ed: &mut AtlasEditorSta
         }
         if let Some(i) = rm_idx {
             anim.frames.remove(i);
+            ed.dirty = true;
+        }
+    }
+}
+
+pub(super) fn show_stacks_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) {
+    let sel_id = ui.make_persistent_id("atlas_selected_stack");
+    let mut selected_stack: Option<String> = ui.data(|d| d.get_temp(sel_id)).flatten();
+    if selected_stack
+        .as_ref()
+        .is_some_and(|n| !ed.atlas.stacks.contains_key(n))
+    {
+        selected_stack = ed.atlas.stacks.keys().next().cloned();
+    }
+    if selected_stack.is_none() {
+        selected_stack = ed.atlas.stacks.keys().next().cloned();
+    }
+
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new("Stacks").strong());
+        if ui
+            .button("+ Stack")
+            .on_hover_text("Create a new SpriteStack2D slice stack")
+            .clicked()
+        {
+            let mut idx = 1usize;
+            let name = loop {
+                let cand = format!("stack_{idx}");
+                if !ed.atlas.stacks.contains_key(&cand) {
+                    break cand;
+                }
+                idx += 1;
+            };
+            let frames = ed
+                .selected_frame
+                .clone()
+                .map(|f| vec![f])
+                .or_else(|| ed.atlas.frames.keys().next().cloned().map(|f| vec![f]))
+                .unwrap_or_default();
+            ed.atlas.stacks.insert(name.clone(), AtlasStack { frames });
+            selected_stack = Some(name);
+            ed.dirty = true;
+        }
+    });
+
+    let names: Vec<String> = ed.atlas.stacks.keys().cloned().collect();
+    if names.is_empty() {
+        ui.label(
+            egui::RichText::new("No [stacks.*] entries yet. Click + Stack to create one.")
+                .size(11.0)
+                .color(crate::theme::FAINT),
+        );
+        ui.data_mut(|d| d.insert_temp(sel_id, selected_stack));
+        return;
+    }
+
+    ui.horizontal_wrapped(|ui| {
+        for name in &names {
+            let active = selected_stack.as_deref() == Some(name.as_str());
+            if ui.selectable_label(active, name).clicked() {
+                selected_stack = Some(name.clone());
+            }
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(sel_id, selected_stack.clone()));
+
+    let Some(cur_name) = selected_stack else {
+        return;
+    };
+    ui.separator();
+
+    // Live 2.5D stacked preview box
+    if let (Some(tex), Some(st)) = (ed.sheet_tex.as_ref(), ed.atlas.stacks.get(&cur_name)) {
+        let preview_size = egui::vec2(ui.available_width().min(160.0), 88.0);
+        let (rect, _) = ui.allocate_exact_size(preview_size, egui::Sense::hover());
+        let p = ui.painter_at(rect);
+        draw_checkerboard(&p, rect);
+        p.rect_stroke(
+            rect,
+            2.0,
+            egui::Stroke::new(1.0, crate::theme::PANEL_STROKE),
+            egui::StrokeKind::Inside,
+        );
+        let count = st.frames.len();
+        let center = rect.center() + egui::vec2(0.0, (count as f32) * 1.5);
+        for (i, fname) in st.frames.iter().enumerate() {
+            let Some(frame) = ed.atlas.frames.get(fname) else {
+                continue;
+            };
+            let uv_arr = frame.uv(ed.atlas.size);
+            let uv_rect = egui::Rect::from_min_max(
+                egui::pos2(uv_arr[0], uv_arr[1]),
+                egui::pos2(uv_arr[2], uv_arr[3]),
+            );
+            let scale = (44.0 / (frame.w.max(frame.h).max(1) as f32)).min(2.5);
+            let sz = egui::vec2(frame.w as f32 * scale, frame.h as f32 * scale);
+            let slice_pos = center - egui::vec2(0.0, (i as f32) * 3.0);
+            let dst = egui::Rect::from_center_size(slice_pos, sz);
+            let ao = if count > 1 {
+                (0.75 + 0.25 * (i as f32 / (count - 1) as f32)).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let c = (ao * 255.0).round() as u8;
+            p.image(tex.id(), dst, uv_rect, egui::Color32::from_rgb(c, c, c));
+        }
+    }
+
+    let mut delete_stack = false;
+    let mut rename_to: Option<String> = None;
+    ui.horizontal(|ui| {
+        let mut draft = cur_name.clone();
+        let resp = ui.add(
+            egui::TextEdit::singleline(&mut draft)
+                .desired_width(120.0)
+                .hint_text("Stack name"),
+        );
+        if resp.lost_focus() && !draft.trim().is_empty() && draft != cur_name {
+            rename_to = Some(draft.trim().to_string());
+        }
+        if ui
+            .small_button("Delete")
+            .on_hover_text("Delete this stack")
+            .clicked()
+        {
+            delete_stack = true;
+        }
+    });
+
+    if delete_stack {
+        ed.atlas.stacks.remove(&cur_name);
+        ed.dirty = true;
+        return;
+    }
+    if let Some(new_name) = rename_to {
+        if !ed.atlas.stacks.contains_key(&new_name) {
+            if let Some(st) = ed.atlas.stacks.remove(&cur_name) {
+                ed.atlas.stacks.insert(new_name.clone(), st);
+                ui.data_mut(|d| d.insert_temp(sel_id, Some(new_name)));
+                ed.dirty = true;
+                return;
+            }
+        }
+    }
+
+    let add_frame_choice = ed
+        .selected_frame
+        .clone()
+        .or_else(|| ed.atlas.frames.keys().next().cloned());
+    let mut swap: Option<(usize, usize)> = None;
+    let mut rm_idx: Option<usize> = None;
+
+    if let Some(st) = ed.atlas.stacks.get_mut(&cur_name) {
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(format!("Slices ({}, bottom → top)", st.frames.len()))
+                    .size(11.0)
+                    .color(crate::theme::FAINT),
+            );
+            if let Some(f) = add_frame_choice {
+                if ui.small_button(format!("+ {f}")).clicked() {
+                    st.frames.push(f);
+                    ed.dirty = true;
+                }
+            }
+        });
+        let len = st.frames.len();
+        for (idx, fname) in st.frames.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.label(format!("{idx}: {fname}"));
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), 20.0),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        if ui.small_button("✕").clicked() {
+                            rm_idx = Some(idx);
+                        }
+                        if idx + 1 < len && ui.small_button("↓").clicked() {
+                            swap = Some((idx, idx + 1));
+                        }
+                        if idx > 0 && ui.small_button("↑").clicked() {
+                            swap = Some((idx, idx - 1));
+                        }
+                    },
+                );
+            });
+        }
+        if let Some((a, b)) = swap {
+            st.frames.swap(a, b);
+            ed.dirty = true;
+        }
+        if let Some(i) = rm_idx {
+            st.frames.remove(i);
             ed.dirty = true;
         }
     }
