@@ -171,15 +171,25 @@ impl EditorApp {
                 Some(PropValue::Num(r)) => *r,
                 _ => 0.0,
             };
-            let size_prop = n.props.get_vec2("size");
+            let is_sprite = n.type_name == "Sprite2D" || n.type_name == "AnimatedSprite2D";
+            let size_prop = if is_sprite {
+                let sz = n.props.get_vec2("size").unwrap_or((0.0, 0.0));
+                let mode = n.props.get_str("size_mode").unwrap_or("auto");
+                (mode != "auto" && sz.0 > 0.0 && sz.1 > 0.0).then_some(sz)
+            } else {
+                n.props.get_vec2("size")
+            };
             let in_container = n
                 .parent
                 .as_ref()
                 .and_then(|pid| t.get(pid))
                 .is_some_and(|p| schemas.is_subtype_of(&p.type_name, "Container"));
-            let atlas_frame = if size_prop.is_none()
-                && (n.type_name == "Sprite2D" || n.type_name == "AnimatedSprite2D")
-            {
+            let sprite_info = if is_sprite && size_prop.is_none() {
+                let tex_res = n
+                    .props
+                    .get_str("texture")
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string);
                 let atlas_res = n
                     .props
                     .get_str("atlas")
@@ -190,37 +200,52 @@ impl EditorApp {
                     .get_str("frame")
                     .filter(|s| !s.is_empty())
                     .map(str::to_string);
-                Some((atlas_res, frame_name))
+                Some((tex_res, atlas_res, frame_name))
             } else {
                 None
             };
-            Some((gp, rot, local_pos, size_prop, in_container, atlas_frame))
-        })?;
-
-        let (gp, rot, local_pos, size_prop, in_container, atlas_frame) = info;
-        if let Some((w, h)) = size_prop {
             Some((
-                (gp.0 + w * 0.5, gp.1 + h * 0.5),
-                (w, h),
+                n.type_name.clone(),
+                gp,
                 rot,
                 local_pos,
-                true,
+                size_prop,
                 in_container,
+                sprite_info,
             ))
-        } else if let Some((Some(atlas_res), frame_opt)) = atlas_frame {
+        })?;
+
+        let (type_name, gp, rot, local_pos, size_prop, in_container, sprite_info) = info;
+        let is_sprite = type_name == "Sprite2D" || type_name == "AnimatedSprite2D";
+        if let Some((w, h)) = size_prop {
+            let center = if is_sprite {
+                gp
+            } else {
+                (gp.0 + w * 0.5, gp.1 + h * 0.5)
+            };
+            Some((center, (w, h), rot, local_pos, true, in_container))
+        } else if let Some((tex_res, atlas_res, frame_opt)) = sprite_info {
             let mut sz = (32.0, 32.0);
-            if let Some(abs) = self.resolve_res(&atlas_res) {
-                if let Ok(atlas) = pite_render::atlas::load_atlas(&abs) {
-                    let f = frame_opt
-                        .as_deref()
-                        .and_then(|k| atlas.frames.get(k))
-                        .or_else(|| atlas.frames.values().next());
-                    if let Some(fr) = f {
-                        sz = (fr.w as f64, fr.h as f64);
+            if let Some(atlas_res) = atlas_res {
+                if let Some(abs) = self.resolve_res(&atlas_res) {
+                    if let Ok(atlas) = pite_render::atlas::load_atlas(&abs) {
+                        let f = frame_opt
+                            .as_deref()
+                            .and_then(|k| atlas.frames.get(k))
+                            .or_else(|| atlas.frames.values().next());
+                        if let Some(fr) = f {
+                            sz = (fr.w as f64, fr.h as f64);
+                        }
+                    }
+                }
+            } else if let Some(tex_res) = tex_res {
+                if let Some(abs) = self.resolve_res(&tex_res) {
+                    if let Ok((w, h)) = image::image_dimensions(&abs) {
+                        sz = (w as f64, h as f64);
                     }
                 }
             }
-            Some((gp, sz, rot, local_pos, false, in_container))
+            Some((gp, sz, rot, local_pos, true, in_container))
         } else {
             Some((gp, (24.0, 24.0), rot, local_pos, false, in_container))
         }
@@ -417,7 +442,7 @@ impl EditorApp {
                 start_local_pos,
                 start_size,
             } => {
-                let ((nx, ny), (nw, nh)) = apply_resize_drag(
+                let ((tl_x, tl_y), (nw, nh)) = apply_resize_drag(
                     start_local_pos,
                     start_size,
                     start_world,
@@ -426,8 +451,37 @@ impl EditorApp {
                     shift,
                     snap,
                 );
+                let is_sprite = self.session.host().with_tree(|t| {
+                    t.get(&drag.node_id).is_some_and(|n| {
+                        n.type_name == "Sprite2D" || n.type_name == "AnimatedSprite2D"
+                    })
+                });
+                let (nx, ny) = if is_sprite {
+                    // Sprite position is centered, so only shift by half the size change on left/top drag.
+                    (
+                        start_local_pos.0 + (tl_x - start_local_pos.0) * 0.5,
+                        start_local_pos.1 + (tl_y - start_local_pos.1) * 0.5,
+                    )
+                } else {
+                    (tl_x, tl_y)
+                };
                 let ck = format!("gizmo:size:{}", drag.node_id);
                 self.undo_history.begin_coalesce(ck.clone());
+                if is_sprite {
+                    let is_auto = self.session.host().with_tree(|t| {
+                        t.get(&drag.node_id)
+                            .and_then(|n| n.props.get_str("size_mode"))
+                            .is_none_or(|m| m == "auto")
+                    });
+                    if is_auto {
+                        let _ = self.set_prop_recorded(
+                            &drag.node_id,
+                            "size_mode",
+                            PropValue::Str("stretch".to_string()),
+                            Some(ck.clone()),
+                        );
+                    }
+                }
                 if (nx - start_local_pos.0).abs() > 1e-6 || (ny - start_local_pos.1).abs() > 1e-6 {
                     let _ = self.set_prop_recorded(
                         &drag.node_id,
