@@ -433,6 +433,11 @@ fn place_node_reorders_and_moves_across_parents() {
     place_node(&mut tree, &NodeId::from("a".to_string()), &sub, 0).unwrap();
     assert_eq!(children_of(&tree, "main"), vec!["c", "b", "sub"]);
     assert_eq!(children_of(&tree, sub.as_ref()), vec!["a"]);
+
+    let doc = build_doc(&tree, None, None).unwrap();
+    let reloaded = pite_scene::to_node_tree(&doc).unwrap();
+    assert_eq!(children_of(&reloaded, "main"), vec!["c", "b", "sub"]);
+    assert_eq!(children_of(&reloaded, sub.as_ref()), vec!["a"]);
 }
 
 #[test]
