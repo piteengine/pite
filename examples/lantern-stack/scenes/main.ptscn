@@ -50,75 +50,15 @@ texture = "res://assets/stars.png"
 z_index = -20
 
 [[node]]
-id = "FloorTileA"
-type = "Sprite2D"
-name = "FloorTileA"
-parent = "node2d"
+id = "Floor"
+type = "TileMap2D"
+name = "Floor"
+parent = "Root"
 
 [node.props]
 normal_texture = "res://assets/stone_floor_n.png"
-position = [-128.0, -64.0]
-texture = "res://assets/stone_floor.png"
-z_index = -10
-
-[[node]]
-id = "FloorTileB"
-type = "Sprite2D"
-name = "FloorTileB"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [0.0, -64.0]
-texture = "res://assets/stone_floor.png"
-z_index = -10
-
-[[node]]
-id = "FloorTileC"
-type = "Sprite2D"
-name = "FloorTileC"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [128.0, -64.0]
-texture = "res://assets/stone_floor.png"
-z_index = -10
-
-[[node]]
-id = "FloorTileD"
-type = "Sprite2D"
-name = "FloorTileD"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [-128.0, -65.0]
-texture = "res://assets/stone_floor.png"
-z_index = -10
-
-[[node]]
-id = "FloorTileE"
-type = "Sprite2D"
-name = "FloorTileE"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [0.0, 64.0]
-texture = "res://assets/stone_floor.png"
-z_index = -10
-
-[[node]]
-id = "FloorTileF"
-type = "Sprite2D"
-name = "FloorTileF"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [128.0, 64.0]
-texture = "res://assets/stone_floor.png"
+position = [-192.0, -128.0]
+tilemap = "res://assets/floor.ptmap"
 z_index = -10
 
 [[node]]
@@ -359,7 +299,7 @@ parent = "Root"
 [[node]]
 id = "collisionshape2d"
 type = "CollisionShape2D"
-name = "CollisionShape2D"
+name = "Down"
 parent = "staticbody2d"
 
 [node.props]
@@ -369,7 +309,7 @@ size = [400.0, 10.0]
 [[node]]
 id = "collisionshape2d_copy"
 type = "CollisionShape2D"
-name = "CollisionShape2D_copy"
+name = "Up"
 parent = "staticbody2d"
 
 [node.props]
@@ -379,7 +319,7 @@ size = [400.0, 10.0]
 [[node]]
 id = "collisionshape2d_copy_copy"
 type = "CollisionShape2D"
-name = "CollisionShape2D_copy_copy"
+name = "Right"
 parent = "staticbody2d"
 
 [node.props]
@@ -389,81 +329,9 @@ size = [10.0, 250.0]
 [[node]]
 id = "collisionshape2d_copy_copy_copy"
 type = "CollisionShape2D"
-name = "CollisionShape2D_copy_copy_copy"
+name = "Left"
 parent = "staticbody2d"
 
 [node.props]
 position = [-195.0, 0.0]
 size = [10.0, 250.0]
-
-[[node]]
-id = "node2d"
-type = "Node2D"
-name = "FloorTiles"
-parent = "Root"
-
-[[node]]
-id = "sprite2d"
-type = "Sprite2D"
-name = "A"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [-128.0, -64.0]
-texture = "res://assets/stone_floor.png"
-
-[[node]]
-id = "sprite2d_copy_2"
-type = "Sprite2D"
-name = "B"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [0.0, -64.0]
-texture = "res://assets/stone_floor.png"
-
-[[node]]
-id = "sprite2d_copy_copy"
-type = "Sprite2D"
-name = "E"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [0.0, 64.0]
-texture = "res://assets/stone_floor.png"
-
-[[node]]
-id = "sprite2d_copy_copy_copy"
-type = "Sprite2D"
-name = "F"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [128.0, 64.0]
-texture = "res://assets/stone_floor.png"
-
-[[node]]
-id = "sprite2d_copy_copy_copy_copy"
-type = "Sprite2D"
-name = "C"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [128.0, -64.0]
-texture = "res://assets/stone_floor.png"
-
-[[node]]
-id = "sprite2d_copy"
-type = "Sprite2D"
-name = "D"
-parent = "node2d"
-
-[node.props]
-normal_texture = "res://assets/stone_floor_n.png"
-position = [-128.0, 64.0]
-texture = "res://assets/stone_floor.png"

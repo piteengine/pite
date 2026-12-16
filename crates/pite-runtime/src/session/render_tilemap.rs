@@ -30,11 +30,13 @@ impl GameSession {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_tilemap(
         &mut self,
         r: &mut dyn Renderer2D,
         id: &str,
         pos: (f64, f64),
+        normal_texture: Option<&str>,
         z_index: i32,
         y_sort: bool,
         cam: (f64, f64),
@@ -84,6 +86,7 @@ impl GameSession {
                             draw_chunk_tiles(
                                 r,
                                 &baked.sheet_str,
+                                normal_texture,
                                 chunk,
                                 (tile_w, tile_h),
                                 pos,
@@ -103,6 +106,7 @@ impl GameSession {
                         draw_chunk_tiles(
                             r,
                             &baked.sheet_str,
+                            normal_texture,
                             chunk,
                             (tile_w, tile_h),
                             pos,
@@ -148,9 +152,11 @@ impl GameSession {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_chunk_tiles(
     r: &mut dyn Renderer2D,
     sheet_str: &str,
+    normal_texture: Option<&str>,
     chunk: &BakedChunk,
     (tile_w, tile_h): (f64, f64),
     pos: (f64, f64),
@@ -166,6 +172,7 @@ fn draw_chunk_tiles(
         cmd.size_px = Some((tile_w as f32, tile_h as f32));
         cmd.z_index = layer_z;
         cmd.y_sort = y_sort;
+        cmd.normal_texture = normal_texture;
         r.submit_sprite(cmd)?;
     }
     Ok(())

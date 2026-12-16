@@ -163,5 +163,6 @@ fn read_tilemap_grid(slf: &Bound<'_, PyTileMap2D>) -> PyResult<TilemapGrid> {
 crate::pite_props! {
     PyTileMap2D {
         tilemap: Str,
+        normal_texture: Str,
     }
 }

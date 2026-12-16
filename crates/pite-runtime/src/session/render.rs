@@ -103,6 +103,7 @@ pub(crate) enum NodeDraw {
     TileMap {
         id: String,
         pos: (f64, f64),
+        normal_texture: Option<String>,
         z_index: i32,
         y_sort: bool,
     },
@@ -209,6 +210,7 @@ pub(crate) fn extract_draw(
         RenderRole::TileMap => Some(NodeDraw::TileMap {
             id: node.id.to_string(),
             pos,
+            normal_texture: non_empty_str("normal_texture"),
             z_index,
             y_sort,
         }),
@@ -661,10 +663,22 @@ impl GameSession {
             NodeDraw::TileMap {
                 id,
                 pos,
+                normal_texture,
                 z_index,
                 y_sort,
             } => {
-                self.draw_tilemap(r, &id, pos, z_index, y_sort, cam)?;
+                let resolved_normal = normal_texture
+                    .as_deref()
+                    .map(|s| self.resolve_path(s).to_string_lossy().into_owned());
+                self.draw_tilemap(
+                    r,
+                    &id,
+                    pos,
+                    resolved_normal.as_deref(),
+                    z_index,
+                    y_sort,
+                    cam,
+                )?;
             }
         }
         Ok(())

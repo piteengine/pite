@@ -1,0 +1,10 @@
+atlas = "res://assets/stone_floor.ptatlas"
+tile_size = [128, 128]
+
+[[layer]]
+name = "Floor"
+visible = true
+collision_enabled = false
+collision_layer = 1
+collision_mask = 1
+tiles = [[0, 0, "stone"], [1, 0, "stone"], [2, 0, "stone"], [0, 1, "stone"], [1, 1, "stone"], [2, 1, "stone"]]
