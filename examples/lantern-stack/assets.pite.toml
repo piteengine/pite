@@ -19,11 +19,11 @@ hash = "e0bc21288b8c299e"
 size = 3212
 
 [[asset]]
-path = "res://assets/stone_floor.png"
-hash = "86de360cd4d9f549"
-size = 2267
+path = "res://assets/stone_floor.normal.png"
+hash = "d251da9c94c9f524"
+size = 320
 
 [[asset]]
-path = "res://assets/stone_floor_n.png"
-hash = "15b1c0b8e11808c1"
-size = 943
+path = "res://assets/stone_floor.png"
+hash = "682314a8ac15184e"
+size = 500

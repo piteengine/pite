@@ -56,7 +56,6 @@ name = "Floor"
 parent = "Root"
 
 [node.props]
-normal_texture = "res://assets/stone_floor_n.png"
 position = [-192.0, -128.0]
 tilemap = "res://assets/floor.ptmap"
 z_index = -10

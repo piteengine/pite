@@ -1,8 +1,20 @@
 texture = "stone_floor.png"
-size = [128, 128]
+size = [96, 32]
 
 [frames.stone]
 x = 0
 y = 0
-w = 128
-h = 128
+w = 32
+h = 32
+
+[frames.cracked]
+x = 32
+y = 0
+w = 32
+h = 32
+
+[frames.mossy]
+x = 64
+y = 0
+w = 32
+h = 32

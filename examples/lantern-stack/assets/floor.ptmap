@@ -1,10 +1,17 @@
 atlas = "res://assets/stone_floor.ptatlas"
-tile_size = [128, 128]
+tile_size = [32, 32]
 
 [[layer]]
 name = "Floor"
 visible = true
 collision_enabled = false
-collision_layer = 1
-collision_mask = 1
-tiles = [[0, 0, "stone"], [1, 0, "stone"], [2, 0, "stone"], [0, 1, "stone"], [1, 1, "stone"], [2, 1, "stone"]]
+tiles = [
+    [0, 0, "mossy"], [1, 0, "stone"], [2, 0, "stone"], [3, 0, "cracked"], [4, 0, "stone"], [5, 0, "stone"], [6, 0, "stone"], [7, 0, "mossy"], [8, 0, "stone"], [9, 0, "cracked"], [10, 0, "stone"], [11, 0, "mossy"],
+    [0, 1, "stone"], [1, 1, "cracked"], [2, 1, "stone"], [3, 1, "stone"], [4, 1, "mossy"], [5, 1, "stone"], [6, 1, "stone"], [7, 1, "stone"], [8, 1, "cracked"], [9, 1, "stone"], [10, 1, "stone"], [11, 1, "stone"],
+    [0, 2, "stone"], [1, 2, "stone"], [2, 2, "mossy"], [3, 2, "stone"], [4, 2, "stone"], [5, 2, "cracked"], [6, 2, "stone"], [7, 2, "stone"], [8, 2, "stone"], [9, 2, "mossy"], [10, 2, "stone"], [11, 2, "cracked"],
+    [0, 3, "cracked"], [1, 3, "stone"], [2, 3, "stone"], [3, 3, "stone"], [4, 3, "stone"], [5, 3, "stone"], [6, 3, "mossy"], [7, 3, "stone"], [8, 3, "stone"], [9, 3, "stone"], [10, 3, "cracked"], [11, 3, "stone"],
+    [0, 4, "stone"], [1, 4, "mossy"], [2, 4, "stone"], [3, 4, "cracked"], [4, 4, "stone"], [5, 4, "stone"], [6, 4, "stone"], [7, 4, "cracked"], [8, 4, "stone"], [9, 4, "stone"], [10, 4, "stone"], [11, 4, "mossy"],
+    [0, 5, "stone"], [1, 5, "stone"], [2, 5, "stone"], [3, 5, "stone"], [4, 5, "mossy"], [5, 5, "stone"], [6, 5, "cracked"], [7, 5, "stone"], [8, 5, "mossy"], [9, 5, "stone"], [10, 5, "stone"], [11, 5, "stone"],
+    [0, 6, "mossy"], [1, 6, "cracked"], [2, 6, "stone"], [3, 6, "stone"], [4, 6, "stone"], [5, 6, "stone"], [6, 6, "stone"], [7, 6, "stone"], [8, 6, "stone"], [9, 6, "cracked"], [10, 6, "mossy"], [11, 6, "stone"],
+    [0, 7, "stone"], [1, 7, "stone"], [2, 7, "cracked"], [3, 7, "mossy"], [4, 7, "stone"], [5, 7, "cracked"], [6, 7, "stone"], [7, 7, "mossy"], [8, 7, "stone"], [9, 7, "stone"], [10, 7, "stone"], [11, 7, "cracked"],
+]
