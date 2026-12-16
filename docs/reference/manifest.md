@@ -28,6 +28,18 @@ window_height = 720
 # spawn_group = "string"  # Project-level custom property declarations
 # boss_hp = "int"
 # tint = "color"
+
+[render]
+# stretch_mode = "canvas_items"  # "disabled" | "canvas_items" | "viewport"
+# pixel_snap = false
+# dither_mode = "none"           # "none" | "bayer4" | "bayer8"
+# dither_strength = 0.0
+# dither_levels = 16
+# dither_ui = false
+# bloom_intensity = 0.0
+# vignette = 0.0
+# crt = 0.0
+# ambient_color = [255, 255, 255, 255]
 ```
 
 ---
@@ -71,6 +83,19 @@ Declares custom, project-wide properties for game nodes:
 - Entries follow the format `property_name = "type"`, where `type` is one of `string`, `int`, `number`, `bool`, `vec2`, or `color`.
 - Declared properties appear in the editor inspector and can be read and written from Python scripts (`get_custom_property` / `set_custom_property`).
 - Registering custom properties here prevents `pite check` from raising unknown-property warnings and ensures values are safely preserved across scene saves. Property names must not collide with core engine schema keys.
+
+### Render Section
+
+Configures viewport scaling, ordered dithering, lighting ambient defaults, and post-processing:
+
+- **`stretch_mode`** (`str`, default `"canvas_items"`): Viewport scaling policy: `"disabled"`, `"canvas_items"`, or `"viewport"`.
+- **`pixel_snap`** (`bool`, default `false`): Snaps rendered sprites and camera coordinates to integer pixels.
+- **`dither_mode`** (`str`, default `"none"`): Screen-space ordered dithering matrix: `"none"`, `"bayer4"`, or `"bayer8"`.
+- **`dither_strength`** (`float`, default `0.0`): Blend strength of color quantization dithering (`0.0`–`1.0`).
+- **`dither_levels`** (`int`, default `16`): Color quantization levels per channel when dithering is enabled.
+- **`dither_ui`** (`bool`, default `false`): Apply ordered dithering to `Control` / `CanvasLayer` UI elements too.
+- **`bloom_intensity`** (`float`, default `0.0`), **`vignette`** (`float`, default `0.0`), **`crt`** (`float`, default `0.0`): Screen-space post-processing effect intensities.
+- **`ambient_color`** (`[u8; 4]`, default `[255, 255, 255, 255]`): Default RGBA ambient light color when no `WorldEnvironment2D` overrides it.
 
 ---
 

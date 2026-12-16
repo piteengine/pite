@@ -16,7 +16,7 @@ pub static PROPS: &[PropSchema] = &[
     PropSchema {
         key: "enabled",
         label: "Enabled",
-        doc: "When true, overrides [render] post-processing settings for the active scene.",
+        doc: "When true, overrides `[render]` post-processing settings for the active scene.",
         default_value: DefaultPropValue::Bool(true),
         hint: PropHint::Bool,
         read_only: false,

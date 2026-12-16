@@ -42,7 +42,7 @@ The **Viewport** renders your game using the same camera and rendering pipeline 
 - **Resolution Scaling**: The viewport automatically contain-fits your game's design resolution (configured in `pite.toml`) into the available panel space, preserving your aspect ratio with clean letterboxing.
 - **Pan & Zoom**: While editing, pan with **middle-mouse drag** or **`Space` + left-drag**, zoom around the cursor (`0.25x`–`8.0x`) with the **scroll wheel** or trackpad pinch, and press ++ctrl+0++ (or click **Reset** in the top-right zoom HUD) to return to `100%`. Play mode resets framing to 1:1.
 - **Viewport Edit Modes**: The top-left viewport toolbar provides four Godot-style edit modes alongside the **Snap** (`16px` grid) toggle, with each drag recorded as a single undoable step:
-    - **Select (`Q`)**: Shows a bounding box around the selected node (with 8 resize handles for `Control` nodes outside `Container`s; hold ++shift++ to keep aspect ratio). Drag inside a bounding box to move (or click another node to select and drag it), right-click to pick from overlapping nodes under the cursor, or hold ++ctrl++ (Rotate), ++alt++ (Move), or ++ctrl+alt++ (Resize) for temporary mode overrides.
+    - **Select (`Q`)**: Shows 2-axis X/Y move arrows by default for 2D nodes, center pointer crosshairs, and real bounding boxes for sized sprites, `Control`s, `TileMap2D`s, and `CollisionObject2D`s (with 8 resize handles for `Control`s outside `Container`s and sized `Sprite2D`/`AnimatedSprite2D`s; hold ++shift++ to keep aspect ratio). Also exposes interactive shape/light handles (`PointLight2D` radius, `DirectionalLight2D` arrow, `LightOccluder2D` and `CollisionShape2D` rotated box/circle/capsule/polygon handles) even when panned outside the game frame. Drag inside a bounding box to move (or click another node to select and drag it), right-click to pick from overlapping nodes under the cursor, or hold ++ctrl++ (Rotate), ++alt++ (Move), or ++ctrl+alt++ (Resize) for temporary mode overrides.
     - **Move (`W`)**: Shows 2-axis X/Y move arrows and locks selection to the Scene Tree. Drag anywhere in the viewport to move the selected node, or hold ++shift++ to lock to a single axis.
     - **Rotate (`E`)**: Shows the bounding box and rotates the selected node on drag. Hold ++shift++ to snap to 15° steps.
     - **Resize (`S`)**: Shows 2-axis resize gizmos for `Control` nodes and resizes on drag. Hold ++shift++ to keep aspect ratio.
@@ -177,7 +177,7 @@ Clicking any script in the Assets browser or choosing **Open Script** switches t
 
 ### Features
 
-- **Syntax Highlighting**: Colors Python keywords, strings, function definitions, numbers, and comments.
+- **Syntax Highlighting**: Colors Python keywords, strings, function definitions, numbers, and comments, as well as TOML configs and `.wgsl` fragment shaders.
 - **Error Gutter**: Line numbers line the left margin. Lines encountering runtime errors or syntax issues display diagnostic badges with hover tooltips.
 - **Live Code Reload**: Saving a script (++ctrl+s++) while the game is playing updates logic in real time via hot reloading.
 
@@ -216,16 +216,13 @@ Scripts still run through `pite edit` / `pite run`.
 
 ## Tilemap Editing
 
-When a `TileMap2D` node is selected in the scene tree:
+Adding a `TileMap2D` node prompts to create or pick a `.ptmap` file. When a `TileMap2D` node is selected in the scene tree:
 
-- **Inspector Tilemap Panel**:
-    - Active layer switcher and layer toggles (`visible`, `collision_enabled`).
-    - Tool mode switcher: **Brush** (paint selected tile) vs **Eraser** (erase tile).
-    - Tile palette displaying all named frames in the referenced atlas.
+- **TileMap2D Viewport Pill**: Appears beside the viewport mode toolbar with **Pen** / **Eraser** toggles, a **Current Layer Only** solo toggle, an active layer dropdown (with visibility/collision toggles and add/rename/delete modals), recent tile thumbnails, an all-tiles grid picker, and a shortcut to open the referenced atlas.
+- **Inspector Tilemap Panel**: Mirrors layer management, collision layer/mask settings, and tile palette selection.
 - **Interactive Viewport Painting**:
-    - Hovering over the viewport displays a snapped tile preview rectangle at the grid cell.
-    - Left-clicking (or dragging) paints the selected tile into the active layer.
-    - Right-clicking (or dragging) erases tiles.
+    - Hovering over the viewport displays a snapped tile preview rectangle at the grid cell; viewport node selection is disabled while Pen or Eraser mode is active.
+    - Left-clicking (or dragging) paints the selected tile into the active layer; right-clicking (or dragging) erases tiles.
     - Edits automatically update the scene, refresh Rapier static physics colliders, and save the `.ptmap` file.
 
 ---
@@ -234,10 +231,9 @@ When a `TileMap2D` node is selected in the scene tree:
 
 Create and edit `.ptatlas` sprite sheets directly inside the editor without hand-editing TOML:
 
-- **Create an Atlas**: Right-click any `.png` in the Assets panel and choose **Create Atlas…**, or click **Create Atlas…** in the Inspector on a `Sprite2D` / `AnimatedSprite2D`.
-- **Open the Editor**: Double-click any `.ptatlas` file in Assets, click **Edit Atlas…** in the Inspector, or create an atlas. The dedicated **Atlas Editor** tab opens in the bottom dock and can be moved or floated like any other panel.
+- **Create or Open an Atlas**: Right-click any `.png` in the Assets panel and choose **Create Atlas…**, click **Create Atlas…** / **Edit Atlas…** in the Inspector on a `Sprite2D` / `AnimatedSprite2D` / `SpriteStack2D`, double-click a `.ptatlas` in Assets, or use the **New Atlas from PNG** / **Open** icons in the Atlas Editor toolbar. Closing the loaded atlas or animation collapses the bottom dock, while collapsing the dock keeps loaded assets open; use the expand button beside the collapse caret to maximize the bottom dock to full height.
 - **Frame Canvas & Slicing**: Zoom and pan the sheet, drag to create, move, or resize frames, rename frames, or run the **Grid Slicer** (by tile dimensions or column/row counts, with optional offsets, spacing, and transparent-tile skipping).
-- **Animation Builder**: Create named animations, append frame ranges, configure `fps` and `loop`, and preview playback live in the Atlas Editor. Saving updates both the `.ptatlas` file and the active viewport immediately.
+- **Animation & Stack Builders**: Under **Animations**, create/duplicate/rename animations, append frame ranges, configure `fps` and `loop`, and preview playback live. Under **Stacks**, compose `[stacks.*]` slice lists for `SpriteStack2D` with a live 2.5D stacked preview. Saving updates both the `.ptatlas` file and the active viewport immediately.
 
 ---
 

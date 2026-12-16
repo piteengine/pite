@@ -9,7 +9,7 @@ Pite is a **2D scene-tree game engine** (not ECS) with a Rust core and embedded 
 
 ## Core Mental Model and Hard Rules
 
-- **Scene tree, not ECS**: Games are trees of typed nodes (`Node`, `Node2D`, `Sprite2D`, `CharacterBody2D`, `Area2D`, `Label`, `Button`, `Timer`, `Camera2D`, `TileMap2D`, etc.) saved in human-readable `.ptscn` TOML files.
+- **Scene tree, not ECS**: Games are trees of typed nodes (`Node`, `Node2D`, `Sprite2D`, `AnimatedSprite2D`, `SpriteStack2D`, `CharacterBody2D`, `Area2D`, `Label`, `Button`, `Timer`, `Camera2D`, `TileMap2D`, `PointLight2D`, `DirectionalLight2D`, `LightOccluder2D`, `WorldEnvironment2D`, `CPUParticles2D`, `CanvasLayer`, `Parallax2D`, etc.) saved in human-readable `.ptscn` TOML files.
 - **Never edit `_cache/` or `.pite/`**: Binary `_cache/<stem>.<hash>.bin` files and `.pite/bridge.json` are derived/ephemeral. Always mutate `.ptscn` via MCP tools or TOML.
 - **Always use `res://` paths**: Every scene, script, texture, font, and audio reference must be `res://`-prefixed relative to the project root. Absolute filesystem paths are forbidden.
 - **Keep `[[instance]]` entries intact**: Never inline sub-scenes. Instance edits belong in `overrides` as `"child_id.prop"`.

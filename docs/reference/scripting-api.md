@@ -43,8 +43,12 @@ All 2D spatial objects inherit from `pite.Node2D`:
 
 ### Visual Elements
 
-- **`Sprite2D`**: Inherits `Node2D`. Adds `texture: str` (`res://` path to image), `atlas: str` (`res://` path to `.ptatlas`), and `frame: str` (active frame name within the atlas).
-- **`AnimatedSprite2D`**: Inherits `Node2D`. Plays 2D flipbook frame sequences defined in an atlas sidecar (`.ptatlas`). Properties include `atlas: str`, `animation: str`, `frame: int`, `speed_scale: float`, `playing: bool`, and `autoplay: str`. Methods: `play(animation=None, loop_override=None)`, `pause()`, `stop()`, and `is_playing() -> bool`. Signals: `animation_finished(anim_name: str)` and `animation_looped(anim_name: str)`.
+- **`Sprite2D`**: Inherits `Node2D`. Adds `texture: str` (`res://` path to image), `atlas: str` (`res://` path to `.ptatlas`), `frame: str` (active frame name within the atlas), `size: Vec2`, `size_mode: str` (`"auto"`, `"stretch"`, `"tile"`), `use_texture_normal: bool` (resolves `<stem>.normal.<ext>` automatically), `blend_mode: str`, and `shader: str` (`.wgsl` fragment shader).
+- **`AnimatedSprite2D`**: Inherits `Node2D`. Plays 2D flipbook frame sequences defined in an atlas sidecar (`.ptatlas`). Properties include `atlas: str`, `animation: str`, `frame: int`, `size: Vec2`, `size_mode: str`, `use_texture_normal: bool`, `speed_scale: float`, `playing: bool`, and `autoplay: str`. Methods: `play(animation=None, loop_override=None)`, `pause()`, `stop()`, and `is_playing() -> bool`. Signals: `animation_finished(anim_name: str)` and `animation_looped(anim_name: str)`.
+- **`SpriteStack2D`**: Inherits `Node2D`. Renders 2.5D stacked slices from a `[stacks.*]` entry in `.ptatlas` (`atlas: str`, `stack: str`, `slice_spacing: float`, `stack_rotation: float`, `ao_strength: float`, `use_texture_normal: bool`).
+- **`CPUParticles2D`**: Inherits `Node2D`. Emits 2D particles with configurable `emitting: bool`, `amount: int`, `lifetime: float`, `one_shot: bool`, `direction: Vec2`, `spread: float`, `initial_velocity_min/max`, `gravity: Vec2`, `color`, and `texture: str`.
+- **`PointLight2D` / `DirectionalLight2D` / `LightOccluder2D` / `WorldEnvironment2D`**: 2D dynamic lighting, shadow casting (`LightOccluder2D` preset or polygon shapes), normal-map shading, and ambient/post-process overrides (`WorldEnvironment2D`).
+- **`CanvasLayer` / `Parallax2D`**: Screen-space UI/HUD layer (`layer: int`) and camera-relative parallax scrolling layer (`scroll_scale: Vec2`).
 - **`Camera2D`**: Inherits `Node2D`. Adds `zoom: float` (default `1.0`). Centers the game viewport around the camera's global position.
 
 ### User Interface Elements
