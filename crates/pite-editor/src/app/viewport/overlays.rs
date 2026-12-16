@@ -339,7 +339,7 @@ pub(super) fn draw_collision_overlays(
                         },
                         shape_type: n.props.get_str("shape").unwrap_or("box").to_string(),
                         center: pite_core::global_position(tree, &n.id),
-                        rotation: n.props.get_f64("rotation").unwrap_or(0.0),
+                        rotation: pite_core::global_rotation(tree, &n.id),
                         size: n.props.get_vec2("size").unwrap_or((32.0, 32.0)),
                         radius: n.props.get_f64("radius").unwrap_or(16.0),
                         height: n.props.get_f64("height").unwrap_or(32.0),

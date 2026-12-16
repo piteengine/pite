@@ -21,7 +21,9 @@ pub mod vfs;
 pub use error::{CoreError, Result};
 pub use layout::layout_containers;
 pub use lifecycle::LifecycleSink;
-pub use math::{global_position, global_positions, Vec2};
+pub use math::{
+    global_position, global_positions, global_rotation, global_transform, global_transforms, Vec2,
+};
 pub use node::{Node, NodeDesc, NodeId, ScriptRef};
 pub use path::{
     base_texture_for_normal, normal_map_candidate, normalize_relative_path, parse_res_uri,

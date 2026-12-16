@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Synchronizes scene-tree physics nodes with the Rapier2D world.
 
-use pite_core::{global_positions, Node, NodeSchemaRegistry, PropValue};
+use pite_core::{global_transforms, Node, NodeSchemaRegistry, PropValue};
 use pite_physics::{
     world::{ColliderProps, CollisionData},
     PhysicsWorld, ShapeConfig,
@@ -61,10 +61,13 @@ impl GameSession {
         let schemas = self.schemas.clone();
         let mut world = PhysicsWorld::new();
         self.host.with_tree(|tree| {
-            let globals = global_positions(tree);
+            let transforms = global_transforms(tree);
             for node in tree.iter() {
-                let pos = globals.get(&node.id).copied().unwrap_or((0.0, 0.0));
-                let rot = prop_num_in(&schemas, node, "rotation");
+                let (pos, rot_f64) = transforms
+                    .get(&node.id)
+                    .copied()
+                    .unwrap_or(((0.0, 0.0), 0.0));
+                let rot = rot_f64 as f32;
                 if let Some(role) = physics_role_in(&schemas, &node.type_name) {
                     match role {
                         PhysicsRole::Static => {
@@ -145,17 +148,20 @@ impl GameSession {
                     continue;
                 };
 
-                let body_pos = globals.get(&body.id).copied().unwrap_or((0.0, 0.0));
-                let shape_pos = globals.get(&node.id).copied().unwrap_or((0.0, 0.0));
-                let offset = (
-                    (shape_pos.0 - body_pos.0) as f32,
-                    (shape_pos.1 - body_pos.1) as f32,
-                );
+                let (body_pos, body_rot) = transforms
+                    .get(&body.id)
+                    .copied()
+                    .unwrap_or(((0.0, 0.0), 0.0));
+                let (shape_pos, shape_rot_global) = transforms
+                    .get(&node.id)
+                    .copied()
+                    .unwrap_or(((0.0, 0.0), 0.0));
+                let dx = shape_pos.0 - body_pos.0;
+                let dy = shape_pos.1 - body_pos.1;
+                let (s, c) = (-body_rot).sin_cos();
+                let offset = ((dx * c - dy * s) as f32, (dx * s + dy * c) as f32);
 
-                let shape_rot = match node.props.get("rotation") {
-                    Some(PropValue::Num(r)) => *r as f32,
-                    _ => 0.0,
-                };
+                let shape_rot = (shape_rot_global - body_rot) as f32;
 
                 let shape_type = match node.props.get("shape") {
                     Some(PropValue::Str(s)) => s.as_str(),
