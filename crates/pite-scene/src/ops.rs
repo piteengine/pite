@@ -396,8 +396,21 @@ pub fn build_doc_with_schemas(
             instance.push(plan.entry);
         }
     }
+    let mut ordered_ids = Vec::with_capacity(tree.len());
+    if let Some(root_id) = tree.root() {
+        let mut stack = vec![root_id.clone()];
+        while let Some(id) = stack.pop() {
+            ordered_ids.push(id.clone());
+            for child in tree.children_of(&id).into_iter().rev() {
+                stack.push(child);
+            }
+        }
+    }
     let mut node = Vec::new();
-    for n in tree.iter() {
+    for id in &ordered_ids {
+        let Some(n) = tree.get(id) else {
+            continue;
+        };
         if owned.contains(n.id.as_str()) {
             continue;
         }
