@@ -361,6 +361,7 @@ impl LightingPass {
         &self.light_view
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn write_uniforms(
         &self,
         queue: &wgpu::Queue,

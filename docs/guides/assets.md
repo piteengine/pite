@@ -65,9 +65,12 @@ Pite supports the following file formats natively:
 
 | Asset Type         | Supported Extensions            | Verification                                                      |
 | :----------------- | :------------------------------ | :---------------------------------------------------------------- |
-| **Graphics**       | `.png`                          | PNG magic byte validation                                         |
+| **Graphics**       | `.png`                          | PNG magic byte validation (`<stem>.normal.png` auto-paired)       |
 | **Audio**          | `.wav`, `.ogg`, `.mp3`, `.flac` | Header validation (`RIFF...WAVE`, `OggS`, ID3/frame sync, `fLaC`) |
 | **Sprite Atlases** | `.ptatlas`                      | TOML schema validation paired with a sibling PNG                  |
+| **Tilemaps**       | `.ptmap`                        | TOML layer/tile validation paired with a `.ptatlas`               |
+| **Animations**     | `.ptanim`                       | TOML clip/track validation for `AnimationPlayer`                  |
+| **Shaders**        | `.wgsl`                         | WGSL fragment shader source for per-node `shader` overrides       |
 
 ---
 
@@ -98,7 +101,14 @@ h = 64
 frames = ["player", "enemy"]
 fps = 8.0
 loop = true
+
+[stacks.crate]
+frames = ["crate_0", "crate_1", "crate_2"]
 ```
+
+### Normal Maps
+
+Any sprite, animated sprite, sprite stack, or tilemap with `use_texture_normal = true` (enabled by default) automatically pairs a `<stem>.normal.<ext>` sibling texture (for example, `stone.normal.png` beside `stone.png`, or `<sheet>.normal.png` beside a `.ptatlas` sheet) for dynamic `PointLight2D` and `DirectionalLight2D` shading.
 
 ### Using an Atlas in Scenes
 

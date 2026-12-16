@@ -81,7 +81,8 @@ prefix = "e1_"
 - **Sprite2D**: Renders its `texture` centered at the node's global position, scaled by camera zoom and window scale, with optional RGBA `modulate` tinting and `z_index` draw ordering. If a texture is missing, a magenta placeholder quad renders with a one-time console warning.
 - **AnimatedSprite2D**: Renders flipbook animations from an atlas sidecar (`.ptatlas`), advancing frames according to the animation's configured frame rate and playback speed, with `modulate` tinting and `z_index` draw ordering.
 - **Camera2D**: The first active `Camera2D` in the scene centers the viewport on its global position. The optional `zoom` property (`float`, default `1.0`) scales the viewport.
-- **Transform Propagation**: Global positions are computed by accumulating local `position` vectors along ancestor chains, so moving or rotating a parent node carries all descendants naturally.
+- **Transform Propagation**: Global transforms accumulate both `position` and `rotation` along ancestor chains, orbiting child `position` offsets around rotated parents.
+- **Depth, Lighting & Post-FX**: Supports hardware depth sorting, `SpriteStack2D` (2.5D `[stacks.*]` slice stacks), `PointLight2D` / `DirectionalLight2D` / `LightOccluder2D` / `WorldEnvironment2D` lighting and shadows, `CPUParticles2D`, `CanvasLayer`, `Parallax2D`, per-node `.wgsl` `shader` overrides, `blend_mode`, and `[render]` ordered dithering / bloom / vignette / CRT post-processing.
 
 ---
 
