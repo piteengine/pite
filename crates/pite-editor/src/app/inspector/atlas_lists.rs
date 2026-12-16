@@ -8,32 +8,26 @@ use pite_render::atlas::{AtlasAnimation, AtlasStack};
 
 use super::atlas::AtlasEditorState;
 use super::atlas_canvas::{clamp_frame, draw_checkerboard};
+fn icon_btn(ui: &mut egui::Ui, icon: &str, hint: &str) -> bool {
+    ui.add(egui::Button::new(egui::RichText::new(icon).size(14.0)).frame(false))
+        .on_hover_text(hint)
+        .clicked()
+}
+
 pub(super) fn show_frames_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) {
     ui.allocate_ui_with_layout(
         egui::vec2(ui.available_width(), 24.0),
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             if let Some(sel) = ed.selected_frame.clone() {
-                if ui
-                    .button("Del")
-                    .on_hover_text("Delete selected frame")
-                    .clicked()
-                {
+                if icon_btn(ui, regular::TRASH, "Delete selected frame") {
                     ed.delete_frame(&sel);
                 }
-                if ui
-                    .button("Dup")
-                    .on_hover_text("Duplicate selected frame")
-                    .clicked()
-                {
+                if icon_btn(ui, regular::COPY, "Duplicate selected frame") {
                     ed.duplicate_frame(&sel);
                 }
             }
-            if ui
-                .button("+ Full")
-                .on_hover_text("Add full-sheet frame")
-                .clicked()
-            {
+            if icon_btn(ui, regular::FRAME_CORNERS, "Add full-sheet frame") {
                 ed.add_full_image_frame();
             }
             ui.add(
@@ -147,16 +141,46 @@ pub(super) fn show_frames_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) 
 }
 
 pub(super) fn show_animations_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) {
-    ui.horizontal(|ui| {
-        ui.add(
-            egui::TextEdit::singleline(&mut ed.anim_new_name)
-                .hint_text("new_anim")
-                .desired_width((ui.available_width() - 72.0).max(80.0))
-                .align(egui::Align2::LEFT_CENTER),
-        );
-        if ui.button("+ Add").clicked() {
-            let name = ed.anim_new_name.trim().to_string();
-            if !name.is_empty() && !ed.atlas.animations.contains_key(&name) {
+    let anim_names: Vec<String> = ed.atlas.animations.keys().cloned().collect();
+    if ed
+        .selected_anim
+        .as_ref()
+        .is_none_or(|a| !ed.atlas.animations.contains_key(a))
+    {
+        ed.selected_anim = anim_names.first().cloned();
+        ed.anim_rename_buf = ed.selected_anim.clone().unwrap_or_default();
+        ed.anim_rename_active = false;
+    }
+
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), 24.0),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            let selected_label = ed.selected_anim.as_deref().unwrap_or("<no animation>");
+            egui::ComboBox::from_id_salt("atlas_anim_select")
+                .width(130.0)
+                .selected_text(selected_label)
+                .show_ui(ui, |ui| {
+                    for name in &anim_names {
+                        if ui
+                            .selectable_value(&mut ed.selected_anim, Some(name.clone()), name)
+                            .changed()
+                        {
+                            ed.anim_rename_buf = name.clone();
+                            ed.anim_rename_active = false;
+                            ed.anim_frame_idx = 0;
+                            ed.anim_elapsed = 0.0;
+                        }
+                    }
+                });
+
+            if icon_btn(ui, regular::PLUS, "New animation") {
+                let mut idx = ed.atlas.animations.len() + 1;
+                let mut name = format!("anim_{idx}");
+                while ed.atlas.animations.contains_key(&name) {
+                    idx += 1;
+                    name = format!("anim_{idx}");
+                }
                 let seed = ed
                     .selected_frame
                     .clone()
@@ -173,77 +197,55 @@ pub(super) fn show_animations_section(ui: &mut egui::Ui, ed: &mut AtlasEditorSta
                 );
                 ed.selected_anim = Some(name.clone());
                 ed.anim_rename_buf = name;
-                ed.anim_new_name.clear();
+                ed.anim_rename_active = false;
                 ed.anim_frame_idx = 0;
                 ed.anim_elapsed = 0.0;
                 ed.dirty = true;
             }
-        }
-    });
 
-    let anim_names: Vec<String> = ed.atlas.animations.keys().cloned().collect();
-    if anim_names.is_empty() {
+            if let Some(active_name) = ed.selected_anim.clone() {
+                if icon_btn(ui, regular::COPY, "Duplicate animation") {
+                    ed.duplicate_animation(&active_name);
+                }
+                if icon_btn(ui, regular::TRASH, "Delete animation") {
+                    ed.atlas.animations.remove(&active_name);
+                    ed.selected_anim = ed.atlas.animations.keys().next().cloned();
+                    ed.anim_rename_buf = ed.selected_anim.clone().unwrap_or_default();
+                    ed.anim_rename_active = false;
+                    ed.anim_frame_idx = 0;
+                    ed.anim_elapsed = 0.0;
+                    ed.dirty = true;
+                }
+                if ed.anim_rename_active {
+                    let resp = ui.add(
+                        egui::TextEdit::singleline(&mut ed.anim_rename_buf).desired_width(90.0),
+                    );
+                    if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        let target = ed.anim_rename_buf.clone();
+                        if !ed.rename_animation(&active_name, &target) {
+                            ed.anim_rename_buf = active_name.clone();
+                        }
+                        ed.anim_rename_active = false;
+                    } else if resp.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        ed.anim_rename_buf = active_name.clone();
+                        ed.anim_rename_active = false;
+                    }
+                } else if icon_btn(ui, regular::PENCIL_SIMPLE, "Rename animation") {
+                    ed.anim_rename_buf = active_name;
+                    ed.anim_rename_active = true;
+                }
+            }
+        },
+    );
+
+    if ed.atlas.animations.is_empty() {
         ui.label(
-            egui::RichText::new("No animations yet. Add one above.")
+            egui::RichText::new("No animations yet. Click + above to create one.")
                 .size(11.0)
                 .color(crate::theme::FAINT),
         );
         return;
     }
-
-    if ed
-        .selected_anim
-        .as_ref()
-        .is_none_or(|a| !ed.atlas.animations.contains_key(a))
-    {
-        ed.selected_anim = anim_names.first().cloned();
-        ed.anim_rename_buf = ed.selected_anim.clone().unwrap_or_default();
-    }
-
-    let Some(active_name) = ed.selected_anim.clone() else {
-        return;
-    };
-
-    ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("atlas_anim_select")
-            .width(140.0)
-            .selected_text(&active_name)
-            .show_ui(ui, |ui| {
-                for name in &anim_names {
-                    if ui
-                        .selectable_value(&mut ed.selected_anim, Some(name.clone()), name)
-                        .changed()
-                    {
-                        ed.anim_rename_buf = name.clone();
-                        ed.anim_frame_idx = 0;
-                        ed.anim_elapsed = 0.0;
-                    }
-                }
-            });
-        if ui.small_button("Del").clicked() {
-            ed.atlas.animations.remove(&active_name);
-            ed.selected_anim = ed.atlas.animations.keys().next().cloned();
-            ed.anim_rename_buf = ed.selected_anim.clone().unwrap_or_default();
-            ed.dirty = true;
-        }
-    });
-
-    let Some(active_name) = ed.selected_anim.clone() else {
-        return;
-    };
-
-    // Rename animation
-    ui.horizontal(|ui| {
-        ui.label("Rename:");
-        let resp = ui.add(egui::TextEdit::singleline(&mut ed.anim_rename_buf).desired_width(110.0));
-        let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if (resp.lost_focus() || enter) && ed.anim_rename_buf.trim() != active_name {
-            let target = ed.anim_rename_buf.clone();
-            if !ed.rename_animation(&active_name, &target) {
-                ed.anim_rename_buf = active_name.clone();
-            }
-        }
-    });
 
     let Some(active_name) = ed.selected_anim.clone() else {
         return;
@@ -341,10 +343,15 @@ pub(super) fn show_animations_section(ui: &mut egui::Ui, ed: &mut AtlasEditorSta
                 } else {
                     regular::PLAY
                 };
-                if ui.small_button(play_icon).clicked() {
+                if icon_btn(ui, play_icon, "Play / Pause preview") {
                     ed.anim_playing = !ed.anim_playing;
                 }
-                if ui.small_button("<").clicked() && total_steps > 0 {
+                if icon_btn(ui, regular::STOP, "Stop & reset to frame 1") {
+                    ed.anim_playing = false;
+                    ed.anim_frame_idx = 0;
+                    ed.anim_elapsed = 0.0;
+                }
+                if icon_btn(ui, regular::CARET_LEFT, "Previous frame") && total_steps > 0 {
                     ed.anim_playing = false;
                     ed.anim_frame_idx = if ed.anim_frame_idx == 0 {
                         total_steps - 1
@@ -352,7 +359,7 @@ pub(super) fn show_animations_section(ui: &mut egui::Ui, ed: &mut AtlasEditorSta
                         ed.anim_frame_idx - 1
                     };
                 }
-                if ui.small_button(">").clicked() && total_steps > 0 {
+                if icon_btn(ui, regular::CARET_RIGHT, "Next frame") && total_steps > 0 {
                     ed.anim_playing = false;
                     ed.anim_frame_idx = (ed.anim_frame_idx + 1) % total_steps;
                 }
@@ -426,20 +433,16 @@ pub(super) fn show_animations_section(ui: &mut egui::Ui, ed: &mut AtlasEditorSta
                             egui::vec2(ui.available_width(), 24.0),
                             egui::Layout::right_to_left(egui::Align::Center),
                             |ui| {
-                                if ui.small_button("✕").clicked() {
+                                if icon_btn(ui, regular::TRASH, "Remove step") {
                                     rm_idx = Some(idx);
                                 }
-                                if ui
-                                    .small_button("+")
-                                    .on_hover_text("Duplicate step")
-                                    .clicked()
-                                {
+                                if icon_btn(ui, regular::COPY, "Duplicate step") {
                                     dup_idx = Some(idx);
                                 }
-                                if idx + 1 < len && ui.small_button("↓").clicked() {
+                                if idx + 1 < len && icon_btn(ui, regular::ARROW_DOWN, "Move down") {
                                     swap = Some((idx, idx + 1));
                                 }
-                                if idx > 0 && ui.small_button("↑").clicked() {
+                                if idx > 0 && icon_btn(ui, regular::ARROW_UP, "Move up") {
                                     swap = Some((idx, idx - 1));
                                 }
                             },
@@ -478,11 +481,7 @@ pub(super) fn show_stacks_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) 
 
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new("Stacks").strong());
-        if ui
-            .button("+ Stack")
-            .on_hover_text("Create a new SpriteStack2D slice stack")
-            .clicked()
-        {
+        if icon_btn(ui, regular::PLUS, "Create a new SpriteStack2D slice stack") {
             let mut idx = 1usize;
             let name = loop {
                 let cand = format!("stack_{idx}");

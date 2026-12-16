@@ -89,20 +89,11 @@ impl EditorApp {
                     .inner_margin(egui::Margin {
                         left: 6,
                         right: 6,
-                        top: 4,
+                        top: 6,
                         bottom: 4,
                     })
                     .show(ui, |ui| {
-                        if self.atlas_editor.is_some() {
-                            self.show_atlas_editor(ui);
-                        } else {
-                            ui.horizontal(|ui| {
-                                ui.label("Double-click a .ptatlas in Assets, or");
-                                if ui.button("Open Atlas…").clicked() {
-                                    self.open_atlas_picker();
-                                }
-                            });
-                        }
+                        self.show_atlas_editor(ui);
                     });
             }
             DockTab::Animation => {
