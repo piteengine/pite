@@ -16,6 +16,7 @@ pub(crate) struct SpriteBatch {
     pub(crate) blend_mode: BlendMode,
     pub(crate) layer: RenderLayer,
     pub(crate) shader: Option<String>,
+    pub(crate) normal_texture_id: Option<u32>,
     pub(crate) instance_range: std::ops::Range<u32>,
 }
 
@@ -38,6 +39,7 @@ pub(crate) struct QueuedSprite {
     pub(crate) y_sort: bool,
     pub(crate) alpha_cutoff: f32,
     pub(crate) shader: Option<String>,
+    pub(crate) normal_texture_id: Option<u32>,
 }
 
 impl QueuedSprite {
@@ -59,6 +61,7 @@ impl QueuedSprite {
             y_sort: false,
             alpha_cutoff: 0.01,
             shader: None,
+            normal_texture_id: None,
         }
     }
 }
@@ -170,6 +173,7 @@ pub(crate) fn build_groups(
                 && last.blend_mode == sprite.blend_mode
                 && last.layer == sprite.layer
                 && last.shader == sprite.shader
+                && last.normal_texture_id == sprite.normal_texture_id
             {
                 instances.push(instance);
                 last.instance_range.end += 1;
@@ -184,6 +188,7 @@ pub(crate) fn build_groups(
             blend_mode: sprite.blend_mode,
             layer: sprite.layer,
             shader: sprite.shader.clone(),
+            normal_texture_id: sprite.normal_texture_id,
             instance_range: start..start + 1,
         });
     }
@@ -299,6 +304,67 @@ pub(crate) fn encode_pass(
             }
             active_key = Some(key);
         }
+        pass.set_scissor_rect(
+            batch.clip_rect[0],
+            batch.clip_rect[1],
+            batch.clip_rect[2],
+            batch.clip_rect[3],
+        );
+        pass.set_bind_group(0, &tex.bind_group, &[]);
+        pass.draw_indexed(0..6, 0, batch.instance_range.clone());
+    }
+}
+
+/// Encode the tangent-space normal G-buffer pass for sprites with `normal_texture`.
+pub(crate) fn encode_normal_pass(
+    encoder: &mut wgpu::CommandEncoder,
+    shared: &SharedQueue,
+    batches: &[&SpriteBatch],
+    normal_view: &wgpu::TextureView,
+    depth_view: &wgpu::TextureView,
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("pite normal pass"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: normal_view,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: 0.5,
+                    g: 0.5,
+                    b: 1.0,
+                    a: 1.0,
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+            depth_slice: None,
+        })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: depth_view,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Load,
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.set_pipeline(&shared.pipelines.normal_map);
+    pass.set_vertex_buffer(0, shared.quad_vbuf.slice(..));
+    pass.set_index_buffer(shared.quad_ibuf.slice(..), wgpu::IndexFormat::Uint16);
+    pass.set_vertex_buffer(1, shared.instance_buf.slice(..));
+    for batch in batches {
+        let Some(nid) = batch.normal_texture_id else {
+            continue;
+        };
+        if batch.instance_range.is_empty() {
+            continue;
+        }
+        let Some(Some(tex)) = shared.textures.get(nid as usize) else {
+            continue;
+        };
         pass.set_scissor_rect(
             batch.clip_rect[0],
             batch.clip_rect[1],

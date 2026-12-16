@@ -48,6 +48,7 @@ fn queued(atlas: &Atlas, frame: AtlasFrame, world: (f64, f64)) -> QueuedSprite {
         y_sort: false,
         alpha_cutoff: 0.01,
         shader: None,
+        normal_texture_id: None,
     }
 }
 

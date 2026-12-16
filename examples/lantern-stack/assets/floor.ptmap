@@ -1,0 +1,17 @@
+atlas = "res://assets/stone_floor.ptatlas"
+tile_size = [32, 32]
+
+[[layer]]
+name = "Floor"
+visible = true
+collision_enabled = false
+tiles = [
+    [0, 0, "stone"], [1, 0, "stone"], [2, 0, "stone"], [3, 0, "stone"], [4, 0, "stone"], [5, 0, "stone"], [6, 0, "stone"], [7, 0, "stone"], [8, 0, "stone"], [9, 0, "stone"], [10, 0, "stone"], [11, 0, "stone"],
+    [0, 1, "stone"], [1, 1, "stone"], [2, 1, "stone"], [3, 1, "stone"], [4, 1, "stone"], [5, 1, "stone"], [6, 1, "stone"], [7, 1, "stone"], [8, 1, "stone"], [9, 1, "stone"], [10, 1, "stone"], [11, 1, "stone"],
+    [0, 2, "stone"], [1, 2, "stone"], [2, 2, "stone"], [3, 2, "stone"], [4, 2, "stone"], [5, 2, "stone"], [6, 2, "stone"], [7, 2, "stone"], [8, 2, "stone"], [9, 2, "stone"], [10, 2, "stone"], [11, 2, "stone"],
+    [0, 3, "stone"], [1, 3, "stone"], [2, 3, "stone"], [3, 3, "stone"], [4, 3, "stone"], [5, 3, "stone"], [6, 3, "stone"], [7, 3, "stone"], [8, 3, "stone"], [9, 3, "stone"], [10, 3, "stone"], [11, 3, "stone"],
+    [0, 4, "stone"], [1, 4, "stone"], [2, 4, "stone"], [3, 4, "stone"], [4, 4, "stone"], [5, 4, "stone"], [6, 4, "stone"], [7, 4, "stone"], [8, 4, "stone"], [9, 4, "stone"], [10, 4, "stone"], [11, 4, "stone"],
+    [0, 5, "stone"], [1, 5, "stone"], [2, 5, "stone"], [3, 5, "stone"], [4, 5, "stone"], [5, 5, "stone"], [6, 5, "stone"], [7, 5, "stone"], [8, 5, "stone"], [9, 5, "stone"], [10, 5, "stone"], [11, 5, "stone"],
+    [0, 6, "stone"], [1, 6, "stone"], [2, 6, "stone"], [3, 6, "stone"], [4, 6, "stone"], [5, 6, "stone"], [6, 6, "stone"], [7, 6, "stone"], [8, 6, "stone"], [9, 6, "stone"], [10, 6, "stone"], [11, 6, "stone"],
+    [0, 7, "stone"], [1, 7, "stone"], [2, 7, "stone"], [3, 7, "stone"], [4, 7, "stone"], [5, 7, "stone"], [6, 7, "stone"], [7, 7, "stone"], [8, 7, "stone"], [9, 7, "stone"], [10, 7, "stone"], [11, 7, "stone"],
+]

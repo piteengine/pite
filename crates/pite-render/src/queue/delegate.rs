@@ -12,6 +12,18 @@ macro_rules! delegate_renderer2d_to_shared {
             self.shared.env = env.clone();
         }
 
+        fn submit_point_light(&mut self, light: crate::PointLightCmd) {
+            self.shared.point_lights.push(light);
+        }
+
+        fn submit_directional_light(&mut self, light: crate::DirectionalLightCmd) {
+            self.shared.dir_lights.push(light);
+        }
+
+        fn submit_light_occluder(&mut self, occluder: crate::LightOccluderCmd) {
+            self.shared.occluders.push(occluder);
+        }
+
         fn submit_sprite(&mut self, cmd: crate::DrawSpriteCmd<'_>) -> anyhow::Result<()> {
             self.shared.queue_sprite_cmd(cmd)
         }

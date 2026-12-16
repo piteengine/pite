@@ -29,6 +29,7 @@ crate::pite_props! {
         size: Vec2,
         radius: Num,
         height: Num,
+        points: Str,
         disabled: Bool,
     }
 }

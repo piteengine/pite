@@ -283,7 +283,18 @@ mod tests {
     fn test_type_props() {
         let props = type_props("Sprite2D");
         let keys: Vec<&str> = props.iter().map(|p| p.key).collect();
-        assert_eq!(keys, vec!["texture", "atlas", "frame", "modulate"]);
+        assert_eq!(
+            keys,
+            vec![
+                "texture",
+                "atlas",
+                "frame",
+                "modulate",
+                "blend_mode",
+                "shader",
+                "use_texture_normal"
+            ]
+        );
 
         let anim_props = type_props("AnimatedSprite2D");
         let keys: Vec<&str> = anim_props.iter().map(|p| p.key).collect();
@@ -296,7 +307,8 @@ mod tests {
                 "speed_scale",
                 "playing",
                 "autoplay",
-                "modulate"
+                "modulate",
+                "use_texture_normal"
             ]
         );
 
@@ -335,6 +347,7 @@ mod tests {
                 "modulate",
                 "blend_mode",
                 "shader",
+                "use_texture_normal",
                 "position",
                 "rotation",
                 "z_index",
@@ -357,6 +370,7 @@ mod tests {
                 "playing",
                 "autoplay",
                 "modulate",
+                "use_texture_normal",
                 "position",
                 "rotation",
                 "z_index",

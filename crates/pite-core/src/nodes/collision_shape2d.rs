@@ -16,9 +16,9 @@ pub static PROPS: &[PropSchema] = &[
     PropSchema {
         key: "shape",
         label: "Shape",
-        doc: "Geometry kind: `box`, `circle`, or `capsule`.",
+        doc: "Geometry kind: `box`, `circle`, `capsule`, or `polygon`.",
         default_value: DefaultPropValue::Str("box"),
-        hint: PropHint::Enum(&["box", "circle", "capsule"]),
+        hint: PropHint::Enum(&["box", "circle", "capsule", "polygon"]),
         read_only: false,
     },
     PropSchema {
@@ -51,6 +51,14 @@ pub static PROPS: &[PropSchema] = &[
             min: 0.1,
             max: 10000.0,
         },
+        read_only: false,
+    },
+    PropSchema {
+        key: "points",
+        label: "Points",
+        doc: "Space-separated `x,y` local vertices when `shape = \"polygon\"`.",
+        default_value: DefaultPropValue::Str("-16,-16 16,-16 16,16 -16,16"),
+        hint: PropHint::Text,
         read_only: false,
     },
     PropSchema {

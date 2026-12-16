@@ -19,6 +19,8 @@ pub(crate) struct PostUniforms {
     pub(crate) crt: f32,
     pub(crate) stretch_mode: u32,
     pub(crate) pixel_snap: u32,
+    pub(crate) has_lightmap: u32,
+    pub(crate) _pad: [u32; 3],
 }
 
 const POST_SHADER: &str = r#"
@@ -34,11 +36,16 @@ struct PostUniforms {
     crt: f32,
     stretch_mode: u32,
     pixel_snap: u32,
+    has_lightmap: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
 };
 
 @group(0) @binding(0) var scene_tex: texture_2d<f32>;
 @group(0) @binding(1) var scene_smp: sampler;
 @group(0) @binding(2) var<uniform> u: PostUniforms;
+@group(0) @binding(3) var light_tex: texture_2d<f32>;
 
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
@@ -127,7 +134,12 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
         color = vec4<f32>(color.rgb + glow * 0.25 * u.bloom_intensity, color.a);
     }
 
-    color = vec4<f32>(color.rgb * u.ambient_linear.rgb, color.a);
+    if u.has_lightmap != 0u {
+        let light = textureSample(light_tex, scene_smp, uv).rgb * 2.0;
+        color = vec4<f32>(color.rgb * light, color.a);
+    } else {
+        color = vec4<f32>(color.rgb * u.ambient_linear.rgb, color.a);
+    }
 
     if u.crt > 0.0 {
         let scan = 0.5 + 0.5 * sin(uv.y * u.scene_size.y * 3.14159265 * 2.0);
@@ -173,6 +185,8 @@ pub(crate) struct PostProcessPass {
     bind_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     pipeline: wgpu::RenderPipeline,
+    _fallback_light_tex: wgpu::Texture,
+    has_bound_light: bool,
 }
 
 impl PostProcessPass {
@@ -211,6 +225,16 @@ impl PostProcessPass {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
                     },
                     count: None,
                 },
@@ -267,14 +291,24 @@ impl PostProcessPass {
             crt: 0.0,
             stretch_mode: 1,
             pixel_snap: 0,
+            has_lightmap: 0,
+            _pad: [0; 3],
         };
         let uniform_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("pite post uniforms"),
             contents: bytemuck::bytes_of(&init_u),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let bind_group =
-            create_post_bind_group(device, &bind_layout, &scene_view, &sampler, &uniform_buf);
+        let (fallback_light_tex, fallback_light_view) =
+            create_scene_tex(device, wgpu::TextureFormat::Rgba8Unorm, (1, 1));
+        let bind_group = create_post_bind_group(
+            device,
+            &bind_layout,
+            &scene_view,
+            &sampler,
+            &uniform_buf,
+            &fallback_light_view,
+        );
         Self {
             format,
             scene_tex,
@@ -287,6 +321,18 @@ impl PostProcessPass {
             bind_layout,
             sampler,
             pipeline,
+            _fallback_light_tex: fallback_light_tex,
+            has_bound_light: false,
+        }
+    }
+
+    pub(crate) fn desired_scene_size(
+        target_size: (u32, u32),
+        env: &RenderEnvironment,
+    ) -> (u32, u32) {
+        match env.stretch_mode {
+            StretchMode::Viewport => (env.virtual_size.0.max(1), env.virtual_size.1.max(1)),
+            _ => (target_size.0.max(1), target_size.1.max(1)),
         }
     }
 
@@ -295,12 +341,12 @@ impl PostProcessPass {
         device: &wgpu::Device,
         target_size: (u32, u32),
         env: &RenderEnvironment,
+        light_view: &wgpu::TextureView,
+        light_resized: bool,
     ) -> (u32, u32) {
-        let desired = match env.stretch_mode {
-            StretchMode::Viewport => (env.virtual_size.0.max(1), env.virtual_size.1.max(1)),
-            _ => (target_size.0.max(1), target_size.1.max(1)),
-        };
-        if self.scene_size != desired {
+        let desired = Self::desired_scene_size(target_size, env);
+        let scene_changed = self.scene_size != desired;
+        if scene_changed {
             self.scene_size = desired;
             let (tex, view) = create_scene_tex(device, self.format, desired);
             let (dtex, dview) = create_depth_tex(device, desired);
@@ -308,13 +354,17 @@ impl PostProcessPass {
             self.scene_view = view;
             self.depth_tex = dtex;
             self.depth_view = dview;
+        }
+        if scene_changed || light_resized || !self.has_bound_light {
             self.bind_group = create_post_bind_group(
                 device,
                 &self.bind_layout,
                 &self.scene_view,
                 &self.sampler,
                 &self.uniform_buf,
+                light_view,
             );
+            self.has_bound_light = true;
         }
         desired
     }
@@ -332,6 +382,7 @@ impl PostProcessPass {
         queue: &wgpu::Queue,
         target_size: (u32, u32),
         env: &RenderEnvironment,
+        has_lightmap: bool,
     ) {
         let uniforms = PostUniforms {
             scene_size: [self.scene_size.0 as f32, self.scene_size.1 as f32],
@@ -358,6 +409,8 @@ impl PostProcessPass {
                 StretchMode::Viewport => 2,
             },
             pixel_snap: u32::from(env.pixel_snap),
+            has_lightmap: u32::from(has_lightmap),
+            _pad: [0; 3],
         };
         queue.write_buffer(&self.uniform_buf, 0, bytemuck::bytes_of(&uniforms));
     }
@@ -443,6 +496,7 @@ fn create_post_bind_group(
     scene_view: &wgpu::TextureView,
     sampler: &wgpu::Sampler,
     uniform_buf: &wgpu::Buffer,
+    light_view: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("pite post bind group"),
@@ -459,6 +513,10 @@ fn create_post_bind_group(
             wgpu::BindGroupEntry {
                 binding: 2,
                 resource: uniform_buf.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(light_view),
             },
         ],
     })
