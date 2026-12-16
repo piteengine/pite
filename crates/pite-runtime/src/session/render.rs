@@ -2,10 +2,9 @@
 //! Submits visible scene nodes to `Renderer2D` in tree order.
 
 use anyhow::Result;
-use pite_core::{global_position, Node, NodeSchemaRegistry, NodeTree, PropValue};
+use pite_core::{global_position, global_transform, Node, NodeSchemaRegistry, NodeTree, PropValue};
 use pite_render::Renderer2D;
 
-use super::physics::prop_num_in;
 use super::GameSession;
 
 /// Which draw call a node type produces. `draw_into` walks the tree once
@@ -120,7 +119,8 @@ pub(crate) fn extract_draw(
     tree: &NodeTree,
 ) -> Option<NodeDraw> {
     let role = render_role_in(schemas, &node.type_name)?;
-    let pos = global_position(tree, &node.id);
+    let (pos, rotation_f64) = global_transform(tree, &node.id);
+    let rotation = rotation_f64 as f32;
     let z_index = node.props.get_i64("z_index").unwrap_or(0) as i32;
     let non_empty_str = |key: &str| {
         node.props
@@ -155,7 +155,7 @@ pub(crate) fn extract_draw(
             atlas: non_empty_str("atlas"),
             frame: non_empty_str("frame"),
             pos,
-            rotation: prop_num_in(schemas, node, "rotation"),
+            rotation,
             modulate: color_or("modulate", [255, 255, 255, 255]),
             blend_mode: parse_blend(node.props.get_str("blend_mode")),
             layer: pite_render::RenderLayer::World,
@@ -171,7 +171,7 @@ pub(crate) fn extract_draw(
             atlas: non_empty_str("atlas").unwrap_or_default(),
             stack: non_empty_str("stack").unwrap_or_default(),
             pos,
-            rotation: prop_num_in(schemas, node, "rotation"),
+            rotation,
             layer_spacing: node.props.get_f64("layer_spacing").unwrap_or(1.0),
             ao_strength: node
                 .props
@@ -195,7 +195,7 @@ pub(crate) fn extract_draw(
             animation: non_empty_str("animation").unwrap_or_default(),
             frame: node.props.get_i64("frame").unwrap_or(0),
             pos,
-            rotation: prop_num_in(schemas, node, "rotation"),
+            rotation,
             modulate: color_or("modulate", [255, 255, 255, 255]),
             size: size_prop,
             size_mode,
@@ -920,8 +920,8 @@ fn submit_lights_and_occluders(r: &mut dyn Renderer2D, tree: &pite_core::NodeTre
                 });
             }
             "LightOccluder2D" => {
-                let pos = global_position(tree, &node.id);
-                let rotation = node.props.get_f64("rotation").unwrap_or(0.0) as f32;
+                let (pos, rot) = global_transform(tree, &node.id);
+                let rotation = rot as f32;
                 let shape = match node.props.get_str("shape").unwrap_or("box") {
                     "circle" => pite_render::OccluderShape::Circle(
                         node.props.get_f64("radius").unwrap_or(16.0) as f32,
