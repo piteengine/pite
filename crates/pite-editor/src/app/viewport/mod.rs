@@ -5,6 +5,7 @@ mod gizmo;
 mod gizmo_math;
 mod overlays;
 mod playtest;
+mod tilemap_pill;
 
 use eframe::egui;
 use pite_core::{PropValue, Vec2};
@@ -149,7 +150,8 @@ impl EditorApp {
             let (errors, actions) = self.editor_plugins.draw_viewport_overlays(ui, snapshot);
             self.apply_plugin_feedback(errors, actions);
             self.draw_viewport_hud(ui, outer.rect);
-            self.draw_viewport_toolbar(ui, outer.rect, outer.hovered());
+            let toolbar_rect = self.draw_viewport_toolbar(ui, outer.rect, outer.hovered());
+            self.draw_tilemap_pill(ui, outer.rect, toolbar_rect.right() + 8.0);
             self.draw_viewport_pick_menu(ui);
         } else {
             self.gizmo_drag = None;
@@ -376,7 +378,12 @@ impl EditorApp {
     }
 
     /// Show the Godot-style edit mode toolbar (Select / Move / Rotate / Resize) and snap toggle.
-    fn draw_viewport_toolbar(&mut self, ui: &mut egui::Ui, outer_rect: egui::Rect, hovered: bool) {
+    fn draw_viewport_toolbar(
+        &mut self,
+        ui: &mut egui::Ui,
+        outer_rect: egui::Rect,
+        hovered: bool,
+    ) -> egui::Rect {
         if hovered && !ui.ctx().egui_wants_keyboard_input() {
             ui.input(|i| {
                 if !i.modifiers.any() {
@@ -397,11 +404,11 @@ impl EditorApp {
             egui::pos2(outer_rect.left() + 8.0, outer_rect.top() + 8.0),
             egui::vec2(220.0, 24.0),
         );
-        ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
+        let resp = ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
             egui::Frame::NONE
                 .fill(crate::theme::PANEL)
                 .stroke(egui::Stroke::new(1.0, crate::theme::PANEL_STROKE))
-                .corner_radius(4.0)
+                .corner_radius(crate::theme::CORNER_RADIUS)
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
@@ -465,8 +472,11 @@ impl EditorApp {
                             self.gizmo_snap_enabled = !self.gizmo_snap_enabled;
                         }
                     });
-                });
+                })
+                .response
+                .rect
         });
+        resp.inner
     }
 
     /// Show the RMB node-picker menu in Select mode when multiple nodes overlap under cursor.

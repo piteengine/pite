@@ -8,6 +8,7 @@ mod node_types;
 pub(super) use node_types::{build_node_hierarchy_from, default_expanded_node_types};
 pub(super) use node_types::{
     AddNodeModal, DropZone, InstanceSceneModal, NodeDndPayload, RenameNodeModal,
+    TilemapLayerDeleteModal, TilemapLayerRenameModal, TilemapSetupModal,
 };
 
 use pite_core::NodeId;

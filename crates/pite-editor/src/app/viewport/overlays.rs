@@ -25,7 +25,7 @@ impl EditorApp {
             .session
             .host()
             .with_tree(|t| t.get(&node_id).is_some_and(|n| n.type_name == "TileMap2D"));
-        if !is_tilemap {
+        if !is_tilemap || (!self.tilemap_pen && !self.tilemap_eraser) {
             return;
         }
 

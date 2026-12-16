@@ -117,10 +117,6 @@ impl EditorApp {
         let handled_keys = self.show_inherited_props(ui, id, &node_id, &node);
         self.show_custom_props(ui, id, &node_id, &node, &handled_keys);
 
-        if node.type_name == "TileMap2D" {
-            self.show_tilemap_inspector(ui, &node_id);
-        }
-
         let snapshot = self.editor_snapshot();
         let (errors, actions) = self.editor_plugins.draw_inspector_sections(
             ui,

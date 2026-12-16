@@ -244,37 +244,45 @@ impl EditorApp {
         if zone == DropZone::Under || (is_asset_target && is_valid_asset_target) {
             p.rect_filled(
                 rect,
-                2.0,
+                crate::theme::CORNER_RADIUS,
                 egui::Color32::from_rgba_unmultiplied(11, 147, 135, 45),
             );
             p.rect_stroke(
                 rect,
-                2.0,
+                crate::theme::CORNER_RADIUS,
                 egui::Stroke::new(1.5, egui::Color32::from_rgb(11, 147, 135)),
                 egui::StrokeKind::Middle,
             );
         } else if is_invalid_node_target || is_invalid_asset_target {
             p.rect_filled(
                 rect,
-                2.0,
+                crate::theme::CORNER_RADIUS,
                 egui::Color32::from_rgba_unmultiplied(220, 80, 80, 30),
             );
             p.rect_stroke(
                 rect,
-                2.0,
+                crate::theme::CORNER_RADIUS,
                 egui::Stroke::new(1.5, egui::Color32::from_rgb(220, 80, 80)),
                 egui::StrokeKind::Middle,
             );
         } else if is_source && has_node_dnd {
             p.rect_filled(
                 rect,
-                2.0,
+                crate::theme::CORNER_RADIUS,
                 egui::Color32::from_rgba_unmultiplied(255, 255, 255, 12),
             );
         } else if selected {
-            p.rect_filled(rect, 2.0, ui.visuals().selection.bg_fill);
+            p.rect_filled(
+                rect,
+                crate::theme::CORNER_RADIUS,
+                crate::theme::SELECTED_ROW,
+            );
         } else if row_resp.hovered() && !has_node_dnd && !has_asset_dnd {
-            p.rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+            p.rect_filled(
+                rect,
+                crate::theme::CORNER_RADIUS,
+                ui.visuals().widgets.hovered.bg_fill,
+            );
         }
 
         // Insertion line indicators for Before and After

@@ -69,7 +69,7 @@ impl eframe::App for EditorApp {
                 self.redo();
             }
         }
-        if self.tab != Tab::Code {
+        if self.tab != Tab::Code && !ctx.egui_wants_keyboard_input() && !ctx.text_edit_focused() {
             if cmd(egui::Key::A) {
                 let parent = self.selected.clone().map(NodeId::from);
                 self.open_add_node_modal(parent);
