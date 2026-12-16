@@ -14,6 +14,7 @@ impl EditorApp {
         &mut self,
         ui: &mut egui::Ui,
         painter: &egui::Painter,
+        outer_rect: egui::Rect,
         view_rect: egui::Rect,
         view_size: (u32, u32),
     ) {
@@ -44,7 +45,7 @@ impl EditorApp {
         let Some(cursor_pos) = ui.input(|i| i.pointer.hover_pos()) else {
             return;
         };
-        if !view_rect.contains(cursor_pos) {
+        if !outer_rect.contains(cursor_pos) {
             return;
         }
 
@@ -146,12 +147,13 @@ impl EditorApp {
         }
     }
 
-    /// Interactive viewport handles for `CollisionShape2D`, `LightOccluder2D`, and `PointLight2D`.
+    /// Interactive viewport handles for `CollisionShape2D`, `LightOccluder2D`, `PointLight2D`, and `DirectionalLight2D`.
     /// Returns `true` while actively dragging a handle so the transform gizmo yields priority.
     pub(super) fn handle_shape_and_light_gizmo(
         &mut self,
         ui: &mut egui::Ui,
         painter: &egui::Painter,
+        outer_rect: egui::Rect,
         view_rect: egui::Rect,
         view_size: (u32, u32),
     ) -> bool {
@@ -163,7 +165,7 @@ impl EditorApp {
             let n = tree.get(&node_id)?;
             if !matches!(
                 n.type_name.as_str(),
-                "CollisionShape2D" | "LightOccluder2D" | "PointLight2D"
+                "CollisionShape2D" | "LightOccluder2D" | "PointLight2D" | "DirectionalLight2D"
             ) {
                 return None;
             }
@@ -173,10 +175,11 @@ impl EditorApp {
                 n.props.get_str("shape").unwrap_or("box").to_string(),
                 n.props.get_vec2("size").unwrap_or((32.0, 32.0)),
                 n.props.get_f64("radius").unwrap_or(16.0),
+                n.props.get_vec2("direction").unwrap_or((0.5, 0.866)),
                 n.props.get_str("points").unwrap_or("").to_string(),
             ))
         });
-        let Some((type_name, center, shape, size, radius, points_raw)) = info else {
+        let Some((type_name, center, shape, size, radius, direction, points_raw)) = info else {
             return false;
         };
 
@@ -195,6 +198,14 @@ impl EditorApp {
         let mut handles_world: Vec<(f64, f64)> = Vec::new();
         if type_name == "PointLight2D" {
             handles_world.push((center.0 + radius, center.1));
+        } else if type_name == "DirectionalLight2D" {
+            let len = (direction.0 * direction.0 + direction.1 * direction.1)
+                .sqrt()
+                .max(1e-4);
+            handles_world.push((
+                center.0 + (direction.0 / len) * 28.0,
+                center.1 + (direction.1 / len) * 28.0,
+            ));
         } else {
             match shape.as_str() {
                 "circle" | "capsule" => handles_world.push((center.0 + radius, center.1)),
@@ -225,7 +236,7 @@ impl EditorApp {
         if !primary_down {
             active_idx = None;
         } else if primary_pressed {
-            if let Some(hp) = hover_pos.filter(|p| view_rect.contains(*p)) {
+            if let Some(hp) = hover_pos.filter(|p| outer_rect.contains(*p)) {
                 active_idx = handles_world
                     .iter()
                     .enumerate()
@@ -262,7 +273,20 @@ impl EditorApp {
                 let wy = w.1 as f64;
                 let ck = format!("shape_gizmo:{selected_id}:{idx}");
                 self.undo_history.begin_coalesce(ck.clone());
-                if type_name == "PointLight2D" || shape == "circle" || shape == "capsule" {
+                if type_name == "DirectionalLight2D" {
+                    let dx = wx - center.0;
+                    let dy = wy - center.1;
+                    let len = (dx * dx + dy * dy).sqrt().max(1e-4);
+                    let _ = self.set_prop_recorded(
+                        &node_id,
+                        "direction",
+                        PropValue::Vec2(
+                            (dx / len * 1000.0).round() / 1000.0,
+                            (dy / len * 1000.0).round() / 1000.0,
+                        ),
+                        Some(ck),
+                    );
+                } else if type_name == "PointLight2D" || shape == "circle" || shape == "capsule" {
                     let r = ((wx - center.0).hypot(wy - center.1)).max(1.0).round();
                     let _ = self.set_prop_recorded(&node_id, "radius", PropValue::Num(r), Some(ck));
                 } else if shape == "polygon" {
@@ -460,6 +484,11 @@ pub(super) fn draw_collision_overlays(
             ));
             painter.circle_filled(center_pos, 4.0, stroke_col);
             painter.line_segment([center_pos, tip], stroke);
+            let dir_vp = (tip - center_pos).normalized();
+            let perp = egui::vec2(-dir_vp.y, dir_vp.x);
+            let head = 7.0;
+            painter.line_segment([tip, tip - dir_vp * head + perp * (head * 0.55)], stroke);
+            painter.line_segment([tip, tip - dir_vp * head - perp * (head * 0.55)], stroke);
             continue;
         }
 
