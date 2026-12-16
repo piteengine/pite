@@ -58,8 +58,8 @@ pub struct AtlasEditorState {
     pub slice_skip_transparent: bool,
     pub slice_replace: bool,
     pub selected_anim: Option<String>,
-    pub anim_new_name: String,
     pub anim_rename_buf: String,
+    pub anim_rename_active: bool,
     pub anim_playing: bool,
     pub anim_elapsed: f64,
     pub anim_frame_idx: usize,
@@ -109,8 +109,8 @@ impl AtlasEditorState {
             slice_skip_transparent: true,
             slice_replace: true,
             anim_rename_buf: first_anim.clone().unwrap_or_default(),
+            anim_rename_active: false,
             selected_anim: first_anim,
-            anim_new_name: String::new(),
             anim_playing: true,
             anim_elapsed: 0.0,
             anim_frame_idx: 0,
@@ -378,6 +378,30 @@ impl AtlasEditorState {
         }
         self.dirty = true;
         true
+    }
+
+    pub fn duplicate_animation(&mut self, name: &str) -> Option<String> {
+        let anim = self.atlas.animations.get(name).cloned()?;
+        let mut idx = 1usize;
+        let new_name = loop {
+            let cand = if idx == 1 {
+                format!("{name}_copy")
+            } else {
+                format!("{name}_copy{idx}")
+            };
+            if !self.atlas.animations.contains_key(&cand) {
+                break cand;
+            }
+            idx += 1;
+        };
+        self.atlas.animations.insert(new_name.clone(), anim);
+        self.selected_anim = Some(new_name.clone());
+        self.anim_rename_buf = new_name.clone();
+        self.anim_rename_active = false;
+        self.anim_frame_idx = 0;
+        self.anim_elapsed = 0.0;
+        self.dirty = true;
+        Some(new_name)
     }
 
     pub fn save(&mut self) -> anyhow::Result<()> {

@@ -39,33 +39,11 @@ pub(super) fn draw_checkerboard(painter: &egui::Painter, rect: egui::Rect) {
 pub(super) fn show_sheet_canvas(ui: &mut egui::Ui, ed: &mut AtlasEditorState) {
     let (sw, sh) = (ed.atlas.size.0.max(1) as f32, ed.atlas.size.1.max(1) as f32);
     let avail_w = ui.available_width().max(160.0);
-    let est_canvas_h = (ui.available_height() - 48.0).max(80.0);
+    let est_canvas_h = (ui.available_height() - 24.0).max(80.0);
     let fit_zoom = (avail_w / sw).min(est_canvas_h / sh);
     if ed.zoom <= 0.0 {
         ed.zoom = fit_zoom.clamp(0.25, 4.0);
     }
-
-    ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new(format!("Zoom: {:.0}%", ed.zoom * 100.0))
-                .size(11.0)
-                .color(crate::theme::FAINT),
-        );
-        if ui.button("-").clicked() {
-            ed.zoom = (ed.zoom * 0.8).clamp(0.25, 8.0);
-        }
-        if ui.button("+").clicked() {
-            ed.zoom = (ed.zoom * 1.25).clamp(0.25, 8.0);
-        }
-        if ui.button("Fit").clicked() {
-            ed.zoom = fit_zoom.clamp(0.25, 8.0);
-            ed.pan = egui::Vec2::ZERO;
-        }
-        if ui.button("1x").clicked() {
-            ed.zoom = 1.0;
-            ed.pan = egui::Vec2::ZERO;
-        }
-    });
 
     let canvas_h = (ui.available_height() - 20.0).max(80.0);
     let (canvas_rect, resp) =

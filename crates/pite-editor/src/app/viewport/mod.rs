@@ -412,7 +412,9 @@ impl EditorApp {
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
+                        ui.set_height(20.0);
                         ui.spacing_mut().item_spacing.x = 2.0;
+                        ui.spacing_mut().button_padding.y = 0.0;
                         let tools = [
                             (
                                 ViewportTool::Select,

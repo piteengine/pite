@@ -86,6 +86,8 @@ impl EditorApp {
                     .inner_margin(egui::Margin::symmetric(6, 2))
                     .show(ui, |ui| {
                         ui.horizontal_centered(|ui| {
+                            ui.set_height(20.0);
+                            ui.spacing_mut().button_padding.y = 0.0;
                             if ui
                                 .add(egui::Button::new("Setup .ptmap…").frame(false))
                                 .on_hover_text("Create or assign a .ptmap file for this TileMap2D")
@@ -122,7 +124,9 @@ impl EditorApp {
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
+                        ui.set_height(20.0);
                         ui.spacing_mut().item_spacing.x = 3.0;
+                        ui.spacing_mut().button_padding.y = 0.0;
 
                         // Pen & Eraser toggles (clicking active toggle deselects it -> hides grid)
                         let pen_col = if self.tilemap_pen {

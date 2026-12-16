@@ -15,6 +15,9 @@ impl EditorApp {
     pub(super) fn show_tab_header_actions(&mut self, ui: &mut egui::Ui, tab: &DockTab) {
         match tab {
             DockTab::Scene => {
+                if icons::icon_button(ui, Icon::Save, "Save Scene (Ctrl+S)").clicked() {
+                    self.save_all();
+                }
                 if icons::icon_button(ui, Icon::Scene, "Instantiate Child Scene… (Ctrl+Shift+A)")
                     .clicked()
                 {
@@ -39,26 +42,16 @@ impl EditorApp {
                     self.clear_console();
                 }
             }
-            DockTab::Viewport | DockTab::Code => {
+            DockTab::Code => {
                 if icons::icon_button(ui, Icon::Save, "Save (Ctrl+S)").clicked() {
                     self.save_all();
                 }
             }
-            DockTab::AtlasEditor => {
-                if self.atlas_editor.is_some()
-                    && icons::icon_button(ui, Icon::Save, "Save atlas").clicked()
-                {
-                    self.save_atlas_editor();
-                }
-            }
-            DockTab::Animation => {
-                if self.anim_editor.library.is_some()
-                    && icons::icon_button(ui, Icon::Save, "Save animation library").clicked()
-                {
-                    self.save_anim_library();
-                }
-            }
-            DockTab::Inspector | DockTab::PluginBottom(_) => {}
+            DockTab::Viewport => {}
+            DockTab::AtlasEditor
+            | DockTab::Animation
+            | DockTab::Inspector
+            | DockTab::PluginBottom(_) => {}
         }
     }
 
@@ -85,20 +78,11 @@ impl EditorApp {
                     .inner_margin(egui::Margin {
                         left: 6,
                         right: 6,
-                        top: 4,
+                        top: 6,
                         bottom: 4,
                     })
                     .show(ui, |ui| {
-                        if self.atlas_editor.is_some() {
-                            self.show_atlas_editor(ui);
-                        } else {
-                            ui.horizontal(|ui| {
-                                ui.label("Double-click a .ptatlas in Assets, or");
-                                if ui.button("Open Atlas…").clicked() {
-                                    self.open_atlas_picker();
-                                }
-                            });
-                        }
+                        self.show_atlas_editor(ui);
                     });
             }
             DockTab::Animation => {
@@ -126,13 +110,6 @@ impl EditorApp {
                     });
             }
             DockTab::Viewport => {
-                ui.horizontal(|ui| {
-                    ui.label(self.scene_path.to_string_lossy().as_ref());
-                    if icons::icon_button(ui, Icon::Save, "Save (Ctrl+S)").clicked() {
-                        self.save_all();
-                    }
-                });
-                ui.separator();
                 self.show_viewport(ui);
             }
             DockTab::Code => {
@@ -165,6 +142,35 @@ impl EditorApp {
     }
 
     fn show_scene_panel_body(&mut self, ui: &mut egui::Ui, slot: DockSlot) {
+        let scene_name = self
+            .scene_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("scene.ptscn");
+        let full_path = self.scene_path.to_string_lossy();
+        ui.horizontal(|ui| {
+            ui.add_space(4.0);
+            icons::draw_icon(
+                ui.painter(),
+                egui::Rect::from_min_size(
+                    egui::pos2(ui.cursor().left(), ui.cursor().top() + 2.0),
+                    egui::vec2(14.0, 14.0),
+                ),
+                Icon::Scene,
+                crate::theme::FAINT,
+            );
+            ui.add_space(16.0);
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(scene_name)
+                        .size(12.0)
+                        .color(crate::theme::FAINT),
+                )
+                .truncate(),
+            )
+            .on_hover_text(full_path.as_ref());
+        });
+        ui.separator();
         egui::ScrollArea::vertical()
             .id_salt(("tree_scroll", slot))
             .auto_shrink([false, false])

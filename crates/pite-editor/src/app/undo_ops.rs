@@ -48,6 +48,31 @@ impl EditorApp {
                     None => ops::remove_prop(t, id, key),
                 })?;
             }
+            undo::UndoCommand::SetProps { id, changes, .. } => {
+                self.session.host().with_tree_mut(|t| {
+                    let iter: Box<
+                        dyn Iterator<
+                            Item = &(
+                                String,
+                                Option<pite_core::PropValue>,
+                                Option<pite_core::PropValue>,
+                            ),
+                        >,
+                    > = if is_undo {
+                        Box::new(changes.iter().rev())
+                    } else {
+                        Box::new(changes.iter())
+                    };
+                    for (key, old, new) in iter {
+                        let target = if is_undo { old } else { new };
+                        match target {
+                            Some(v) => ops::set_prop(t, id, key, v.clone())?,
+                            None => ops::remove_prop(t, id, key)?,
+                        }
+                    }
+                    Ok::<_, anyhow::Error>(())
+                })?;
+            }
             undo::UndoCommand::RenameNode {
                 id,
                 old_name,
@@ -186,6 +211,40 @@ impl EditorApp {
             coalesce_key,
         });
         self.viewport_dirty = true;
+        Ok(())
+    }
+
+    /// Atomically set multiple properties on a node as a single coalescable undo command.
+    pub(super) fn set_props_recorded(
+        &mut self,
+        id: &NodeId,
+        label: &str,
+        updates: &[(&str, pite_core::PropValue)],
+        coalesce_key: Option<String>,
+    ) -> Result<()> {
+        let mut changes = Vec::new();
+        for (key, value) in updates {
+            let old = self
+                .session
+                .host()
+                .with_tree(|t| t.get(id).and_then(|n| n.props.get(key).cloned()));
+            if old.as_ref() == Some(value) {
+                continue;
+            }
+            self.session
+                .host()
+                .with_tree_mut(|t| ops::set_prop(t, id, key, value.clone()))?;
+            changes.push(((*key).to_string(), old, Some(value.clone())));
+        }
+        if !changes.is_empty() {
+            self.undo_history.push(undo::UndoCommand::SetProps {
+                id: id.clone(),
+                label: label.to_string(),
+                changes,
+                coalesce_key,
+            });
+            self.viewport_dirty = true;
+        }
         Ok(())
     }
 
