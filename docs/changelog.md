@@ -4,8 +4,22 @@ All notable user-facing changes to the Pite game engine are documented here.
 
 ## [Unreleased](https://github.com/piteengine/pite/compare/v0.6.0...HEAD)
 
+### Rendering
+
+- **Added:** Hardware depth buffer sorting, ordered Bayer (`bayer4`/`bayer8`) dithering, `[render]` manifest configuration (`stretch_mode`, `pixel_snap`, `bloom_intensity`, `vignette`, `crt`, `ambient_color`), and per-node blend modes (`normal`, `add`, `multiply`).
+- **Added:** `SpriteStack2D` for 2.5D stacked sprite slices from `.ptatlas` `[stacks.*]` entries with slice spacing, camera-aligned rotation, and ambient occlusion.
+- **Added:** 2D dynamic lighting and shadows via `PointLight2D`, `DirectionalLight2D`, `LightOccluder2D`, `WorldEnvironment2D`, and automatic `<stem>.normal.<ext>` normal-map pairing (`use_texture_normal`, default `true`) for sprites, animated sprites, sprite stacks, and tilemaps.
+- **Added:** Custom per-node `.wgsl` fragment shaders (`shader` property + uniforms), `CPUParticles2D`, `CanvasLayer`, and `Parallax2D`.
+- **Added:** `size` and `size_mode` (`auto`, `stretch`, `tile`) properties on `Sprite2D` and `AnimatedSprite2D` with interactive viewport bounding boxes.
+
 ### Editor
 
+- **Added:** `examples/lantern-stack` mini-game showcasing `SpriteStack2D`, 2D lighting/shadows, normal-mapped `TileMap2D`, `CPUParticles2D`, and ordered dithering.
+- **Added:** Interactive `DirectionalLight2D` arrow gizmo, `LightOccluder2D` shape gizmos, WGSL syntax highlighting, and a `SpriteStack2D` live 2.5D stack editor tab in **Atlas Editor**.
+- **Added:** Borderless TileMap2D viewport pill with `.ptmap` setup modal, layer solo/rename/delete modals, and disabled node selection while painting/erasing.
+- **Changed:** Overhauled viewport gizmos and bounding boxes (center pointer crosshairs, real bounds for `TileMap2D` and `CollisionObject2D`, Move gizmos visible in Select mode, gizmos active outside the game frame when panned).
+- **Changed:** Polished Atlas Editor to mirror Animation Editor's 24px icon toolbar and controls, added a bottom-dock expand/restore toggle, collapsed the bottom dock on Atlas/Animation close, and aligned Scene panel header/margins.
+- **Fixed:** Preserved DFS tree and sibling node order across `.ptscn` saves, coalesced top/left resize position+size undo actions into single steps, and matched off-state bool pill backgrounds.
 - **Fixed:** Clamped LSP completion prefix offsets and inspector script-path truncation to valid UTF-8 character boundaries so non-ASCII text does not panic.
 - **Fixed:** Passed the plugin schema registry into `[[instance]]` save planning so schema defaults on plugin nodes are not recorded as overrides.
 - **Fixed:** Preserved untouched non-scalar unknown TOML properties (tables and multi-element arrays) across scene load and save round-trips.

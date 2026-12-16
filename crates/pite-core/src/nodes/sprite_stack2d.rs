@@ -6,7 +6,7 @@ use crate::schema::{DefaultPropValue, NodeTypeSchema, PropHint, PropSchema};
 pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     type_name: "SpriteStack2D",
     description:
-        "Renders a pseudo-3D stacked sprite from a .ptatlas [stacks] entry using the depth buffer.",
+        "Renders a pseudo-3D stacked sprite from a .ptatlas `[stacks]` entry using the depth buffer.",
     inherits: Some("Node2D"),
     abstract_class: false,
     props: PROPS,
@@ -17,7 +17,7 @@ pub static PROPS: &[PropSchema] = &[
     PropSchema {
         key: "atlas",
         label: "Atlas",
-        doc: "res:// path to the .ptatlas sidecar declaring frames and [stacks].",
+        doc: "res:// path to the .ptatlas sidecar declaring frames and `[stacks]`.",
         default_value: DefaultPropValue::Str(""),
         hint: PropHint::Asset {
             filter: &["ptatlas"],
@@ -28,7 +28,7 @@ pub static PROPS: &[PropSchema] = &[
         key: "stack",
         label: "Stack",
         doc:
-            "Name of the [stacks.<name>] entry in the .ptatlas file (defaults to the first stack).",
+            "Name of the `[stacks.<name>]` entry in the .ptatlas file (defaults to the first stack).",
         default_value: DefaultPropValue::Str(""),
         hint: PropHint::Text,
         read_only: false,

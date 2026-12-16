@@ -233,12 +233,22 @@ description = "Pure-Rust wgpu 2D renderer, sprites, tilemaps, fonts, shaders, an
     notes = "No retained vector Line2D (trails, ropes, lasers) or textured Polygon2D nodes."
 
     [[subsystems.groups.features]]
-    name = "CanvasLayer & Parallax2D"
-    status = "missing"
+    name = "SpriteStack2D"
+    status = "complete"
     weight = "M"
     importance = "high"
     crates = ["pite-core", "pite-render"]
-    notes = "No dedicated screen-space HUD layer node or parallax scrolling background layers."
+    files = ["crates/pite-core/src/nodes/sprite_stack2d.rs", "crates/pite-render/src/wgpu_renderer.rs"]
+    notes = "2.5D stacked sprite slices from [stacks.*] in .ptatlas with camera-aligned rotation, slice spacing, ambient occlusion, and normal maps."
+
+    [[subsystems.groups.features]]
+    name = "CanvasLayer & Parallax2D"
+    status = "complete"
+    weight = "M"
+    importance = "high"
+    crates = ["pite-core", "pite-render", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/canvas_layer.rs", "crates/pite-core/src/nodes/parallax2d.rs"]
+    notes = "Screen-space CanvasLayer with layer ordering and Parallax2D scrolling layers."
 
   [[subsystems.groups]]
   id = "vfx_shaders"
@@ -246,43 +256,48 @@ description = "Pure-Rust wgpu 2D renderer, sprites, tilemaps, fonts, shaders, an
 
     [[subsystems.groups.features]]
     name = "Custom 2D Shaders & Materials"
-    status = "missing"
+    status = "complete"
     weight = "XL"
     importance = "high"
-    crates = ["pite-render", "pite-core"]
-    notes = "Uses a single built-in SPRITE_SHADER WGSL pipeline; no user-authored fragment/vertex shaders or per-node ShaderMaterial."
+    crates = ["pite-render", "pite-core", "pite-editor"]
+    files = ["crates/pite-render/src/wgpu_renderer.rs", "crates/pite-core/src/nodes/node2d.rs"]
+    notes = "User-authored WGSL fragment shaders (.wgsl) with per-node uniforms, built-in WGSL editor syntax highlighting, and shader_uniform_* bindings."
 
     [[subsystems.groups.features]]
     name = "2D Particle System"
-    status = "missing"
+    status = "basic"
     weight = "L"
     importance = "high"
-    crates = ["pite-render", "pite-core"]
-    notes = "No CPUParticles2D or GPUParticles2D emitter node for explosions, trails, smoke, or weather."
+    crates = ["pite-render", "pite-core", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/cpu_particles2d.rs"]
+    notes = "CPUParticles2D emitter with emission rate, velocity, gravity, spread, scale/color curves, and one-shot bursts; no GPU compute particles yet."
 
     [[subsystems.groups.features]]
     name = "2D Lighting & Shadows"
-    status = "missing"
+    status = "complete"
     weight = "L"
     importance = "medium"
-    crates = ["pite-render", "pite-core"]
-    notes = "No PointLight2D, DirectionalLight2D, normal maps, or LightOccluder2D shadow casting."
+    crates = ["pite-render", "pite-core", "pite-runtime"]
+    files = ["crates/pite-core/src/nodes/point_light2d.rs", "crates/pite-core/src/nodes/directional_light2d.rs", "crates/pite-core/src/nodes/light_occluder2d.rs", "crates/pite-core/src/nodes/world_environment2d.rs"]
+    notes = "PointLight2D, DirectionalLight2D, LightOccluder2D polygon/preset shadow casting, WorldEnvironment2D ambient tint, and .normal.<ext> / atlas normal maps."
 
     [[subsystems.groups.features]]
     name = "Post-Processing & Blend Modes"
-    status = "missing"
+    status = "complete"
     weight = "M"
     importance = "medium"
-    crates = ["pite-render"]
-    notes = "No additive/multiply blend modes or screen-space post-processing passes (bloom, vignette, CRT)."
+    crates = ["pite-render", "pite-project"]
+    files = ["crates/pite-render/src/wgpu_renderer.rs", "crates/pite-project/src/lib.rs"]
+    notes = "Per-node blend modes (normal, add, multiply), ordered Bayer 4x4/8x8 dithering, bloom, vignette, CRT post-processing, and hardware depth buffer."
 
     [[subsystems.groups.features]]
     name = "Pixel-Art & Viewport Stretch Modes"
-    status = "basic"
+    status = "complete"
     weight = "S"
     importance = "high"
-    crates = ["pite-render", "pite-runtime"]
-    notes = "Basic window scaling; lacks integer pixel-snap mode and configurable aspect/stretch policies."
+    crates = ["pite-render", "pite-runtime", "pite-project"]
+    files = ["crates/pite-render/src/wgpu_renderer.rs", "crates/pite-project/src/lib.rs"]
+    notes = "Configurable [render].stretch_mode (disabled, canvas_items, viewport) and integer pixel_snap."
 
 # ==============================================================================
 # 3. UI & CONTROLS

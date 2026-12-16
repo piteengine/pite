@@ -494,7 +494,7 @@ mod tests {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&pipeline);
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &bg, &[]);
             pass.set_vertex_buffer(0, quad_vbuf.slice(..));
             pass.set_vertex_buffer(1, inst_buf.slice(..));
