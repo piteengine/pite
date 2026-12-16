@@ -290,7 +290,6 @@ impl EditorApp {
                         }
                     });
                     ui.data_mut(|d| d.insert_temp(tab_id, active_tab));
-                    ui.separator();
                     egui::ScrollArea::vertical()
                         .id_salt("atlas_side_scroll")
                         .auto_shrink([false, false])

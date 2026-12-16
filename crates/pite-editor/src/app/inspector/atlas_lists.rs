@@ -567,24 +567,31 @@ pub(super) fn show_stacks_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) 
 
     let mut delete_stack = false;
     let mut rename_to: Option<String> = None;
-    ui.horizontal(|ui| {
-        let mut draft = cur_name.clone();
-        let resp = ui.add(
-            egui::TextEdit::singleline(&mut draft)
-                .desired_width(120.0)
-                .hint_text("Stack name"),
-        );
-        if resp.lost_focus() && !draft.trim().is_empty() && draft != cur_name {
-            rename_to = Some(draft.trim().to_string());
-        }
-        if ui
-            .small_button("Delete")
-            .on_hover_text("Delete this stack")
-            .clicked()
-        {
-            delete_stack = true;
-        }
-    });
+    let mut draft = cur_name.clone();
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), 24.0),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            if icon_btn(ui, regular::TRASH, "Delete this stack") {
+                delete_stack = true;
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add_sized([44.0, 22.0], egui::Label::new("Name:"));
+                let w = ui.available_width().max(40.0);
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut draft)
+                        .desired_width(w)
+                        .min_size(egui::vec2(w, 22.0))
+                        .align(egui::Align2::LEFT_CENTER)
+                        .hint_text("Stack name"),
+                );
+                let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if (resp.lost_focus() || enter) && !draft.trim().is_empty() && draft != cur_name {
+                    rename_to = Some(draft.trim().to_string());
+                }
+            });
+        },
+    );
 
     if delete_stack {
         ed.atlas.stacks.remove(&cur_name);
@@ -617,7 +624,7 @@ pub(super) fn show_stacks_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) 
                     .color(crate::theme::FAINT),
             );
             if let Some(f) = add_frame_choice {
-                if ui.small_button(format!("+ {f}")).clicked() {
+                if icon_btn(ui, regular::PLUS, &format!("Append slice '{f}'")) {
                     st.frames.push(f);
                     ed.dirty = true;
                 }
@@ -631,13 +638,13 @@ pub(super) fn show_stacks_section(ui: &mut egui::Ui, ed: &mut AtlasEditorState) 
                     egui::vec2(ui.available_width(), 20.0),
                     egui::Layout::right_to_left(egui::Align::Center),
                     |ui| {
-                        if ui.small_button("✕").clicked() {
+                        if icon_btn(ui, regular::TRASH, "Remove slice") {
                             rm_idx = Some(idx);
                         }
-                        if idx + 1 < len && ui.small_button("↓").clicked() {
+                        if idx + 1 < len && icon_btn(ui, regular::ARROW_DOWN, "Move down") {
                             swap = Some((idx, idx + 1));
                         }
-                        if idx > 0 && ui.small_button("↑").clicked() {
+                        if idx > 0 && icon_btn(ui, regular::ARROW_UP, "Move up") {
                             swap = Some((idx, idx - 1));
                         }
                     },
