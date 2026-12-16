@@ -6,8 +6,9 @@ use egui_phosphor::regular;
 use pite_core::NodeId;
 use pite_render::atlas::{sheet_for_sidecar, Atlas};
 
-use super::super::tree::TilemapSetupModal;
+use super::super::tree::{TilemapLayerDeleteModal, TilemapLayerRenameModal, TilemapSetupModal};
 use super::super::EditorApp;
+use crate::icons::Icon;
 
 impl EditorApp {
     pub(super) fn select_tilemap_frame(&mut self, frame: String) {
@@ -51,7 +52,12 @@ impl EditorApp {
         Some(tex)
     }
 
-    pub(super) fn draw_tilemap_pill(&mut self, ui: &mut egui::Ui, outer_rect: egui::Rect) {
+    pub(super) fn draw_tilemap_pill(
+        &mut self,
+        ui: &mut egui::Ui,
+        outer_rect: egui::Rect,
+        left_x: f32,
+    ) {
         let Some(selected_id) = self.selected.clone() else {
             return;
         };
@@ -65,7 +71,7 @@ impl EditorApp {
         }
 
         let doc_opt = self.session.host().get_tilemap_doc(&selected_id);
-        let pill_origin = egui::pos2(outer_rect.left() + 236.0, outer_rect.top() + 8.0);
+        let pill_origin = egui::pos2(left_x, outer_rect.top() + 8.0);
         let max_w = (outer_rect.right() - pill_origin.x - 8.0).max(120.0);
         let hud_rect = egui::Rect::from_min_size(pill_origin, egui::vec2(max_w, 24.0));
 
@@ -76,7 +82,7 @@ impl EditorApp {
                 egui::Frame::NONE
                     .fill(crate::theme::PANEL)
                     .stroke(egui::Stroke::new(1.0, crate::theme::PANEL_STROKE))
-                    .corner_radius(4.0)
+                    .corner_radius(crate::theme::CORNER_RADIUS)
                     .inner_margin(egui::Margin::symmetric(6, 2))
                     .show(ui, |ui| {
                         ui.horizontal_centered(|ui| {
@@ -105,8 +111,6 @@ impl EditorApp {
         }
 
         let mut changed = false;
-        let rename_state_id = ui.make_persistent_id("tilemap_pill_rename_layer");
-        let mut rename_draft: Option<(usize, String)> = ui.data(|d| d.get_temp(rename_state_id));
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
             ui.visuals_mut().button_frame = false;
@@ -114,7 +118,7 @@ impl EditorApp {
             egui::Frame::NONE
                 .fill(crate::theme::PANEL)
                 .stroke(egui::Stroke::new(1.0, crate::theme::PANEL_STROKE))
-                .corner_radius(4.0)
+                .corner_radius(crate::theme::CORNER_RADIUS)
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
@@ -169,133 +173,7 @@ impl EditorApp {
 
                         ui.separator();
 
-                        // Active layer dropdown (dimmed index + name, eye + shield per row)
-                        if !doc.layers.is_empty() && self.tilemap_active_layer >= doc.layers.len() {
-                            self.tilemap_active_layer = 0;
-                        }
-                        if let Some((r_idx, mut draft)) = rename_draft.clone() {
-                            let resp = ui.add(
-                                egui::TextEdit::singleline(&mut draft)
-                                    .desired_width(90.0)
-                                    .hint_text("Layer name"),
-                            );
-                            let enter =
-                                resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                            if enter || resp.lost_focus() {
-                                let trimmed = draft.trim();
-                                if !trimmed.is_empty() {
-                                    if let Some(l) = doc.layers.get_mut(r_idx) {
-                                        if l.name != trimmed {
-                                            l.name = trimmed.to_string();
-                                            changed = true;
-                                        }
-                                    }
-                                }
-                                rename_draft = None;
-                            } else {
-                                rename_draft = Some((r_idx, draft));
-                            }
-                        } else if !doc.layers.is_empty() {
-                            let active_idx = self.tilemap_active_layer;
-                            let active_name = doc.layers[active_idx].name.clone();
-                            let mut btn_job = egui::text::LayoutJob::default();
-                            btn_job.append(
-                                &format!("{active_idx} "),
-                                0.0,
-                                egui::TextFormat {
-                                    font_id: egui::FontId::proportional(11.0),
-                                    color: crate::theme::FAINT,
-                                    ..Default::default()
-                                },
-                            );
-                            btn_job.append(
-                                &active_name,
-                                0.0,
-                                egui::TextFormat {
-                                    font_id: egui::FontId::proportional(12.0),
-                                    color: crate::theme::TEXT,
-                                    ..Default::default()
-                                },
-                            );
-                            ui.menu_button(btn_job, |ui| {
-                                for idx in 0..doc.layers.len() {
-                                    ui.horizontal(|ui| {
-                                        let is_act = idx == self.tilemap_active_layer;
-                                        let mut job = egui::text::LayoutJob::default();
-                                        job.append(
-                                            &format!("{idx} "),
-                                            0.0,
-                                            egui::TextFormat {
-                                                font_id: egui::FontId::proportional(11.0),
-                                                color: crate::theme::FAINT,
-                                                ..Default::default()
-                                            },
-                                        );
-                                        job.append(
-                                            &doc.layers[idx].name,
-                                            0.0,
-                                            egui::TextFormat {
-                                                font_id: egui::FontId::proportional(12.0),
-                                                color: if is_act {
-                                                    crate::theme::ACCENT
-                                                } else {
-                                                    crate::theme::TEXT
-                                                },
-                                                ..Default::default()
-                                            },
-                                        );
-                                        if ui.selectable_label(is_act, job).clicked() {
-                                            self.tilemap_active_layer = idx;
-                                            if self.tilemap_current_layer_only {
-                                                for (li, l) in doc.layers.iter_mut().enumerate() {
-                                                    l.visible = li == idx;
-                                                }
-                                                changed = true;
-                                                self.viewport_dirty = true;
-                                            }
-                                        }
-                                        let vis = doc.layers[idx].visible;
-                                        let eye_icon = if vis {
-                                            regular::EYE
-                                        } else {
-                                            regular::EYE_SLASH
-                                        };
-                                        if ui
-                                            .small_button(eye_icon)
-                                            .on_hover_text("Toggle layer visibility")
-                                            .clicked()
-                                        {
-                                            doc.layers[idx].visible = !vis;
-                                            changed = true;
-                                            self.viewport_dirty = true;
-                                        }
-                                        let col = doc.layers[idx].collision_enabled;
-                                        let shield_col = if col {
-                                            crate::theme::ACCENT
-                                        } else {
-                                            crate::theme::FAINT
-                                        };
-                                        if ui
-                                            .small_button(
-                                                egui::RichText::new(regular::SHIELD)
-                                                    .color(shield_col),
-                                            )
-                                            .on_hover_text("Toggle layer physics collisions")
-                                            .clicked()
-                                        {
-                                            doc.layers[idx].collision_enabled = !col;
-                                            changed = true;
-                                            self.session.rebuild_physics();
-                                            self.viewport_dirty = true;
-                                        }
-                                    });
-                                }
-                            })
-                            .response
-                            .on_hover_text("Active tilemap layer");
-                        }
-
-                        // Current-layer-only toggle, Rename layer (pen), Add layer (+)
+                        // Current-layer-only toggle BEFORE layer name dropdown
                         let solo_col = if self.tilemap_current_layer_only {
                             crate::theme::ACCENT
                         } else {
@@ -327,23 +205,121 @@ impl EditorApp {
                             self.viewport_dirty = true;
                         }
 
-                        if !doc.layers.is_empty()
-                            && ui
-                                .add(
-                                    egui::Button::new(
-                                        egui::RichText::new(regular::NOTE_PENCIL)
-                                            .size(13.0)
-                                            .color(crate::theme::TEXT),
-                                    )
-                                    .frame(false),
+                        // Active layer dropdown (fixed width, monospace dimmed index, CloseOnClickOutside)
+                        if !doc.layers.is_empty() && self.tilemap_active_layer >= doc.layers.len() {
+                            self.tilemap_active_layer = 0;
+                        }
+                        if !doc.layers.is_empty() {
+                            let active_idx = self.tilemap_active_layer;
+                            let active_name = doc.layers[active_idx].name.clone();
+                            let btn_job = layer_label_job(active_idx, &active_name);
+                            let layer_btn = ui
+                                .add_sized(
+                                    egui::vec2(120.0, 18.0),
+                                    egui::Button::new(btn_job).frame(false).truncate(),
                                 )
-                                .on_hover_text("Rename active layer")
-                                .clicked()
-                        {
-                            let idx = self.tilemap_active_layer;
-                            rename_draft = Some((idx, doc.layers[idx].name.clone()));
+                                .on_hover_text("Active tilemap layer");
+                            egui::Popup::menu(&layer_btn)
+                                .id(ui.make_persistent_id("tilemap_layer_popup"))
+                                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                                .show(|ui| {
+                                    ui.visuals_mut().button_frame = false;
+                                    for idx in 0..doc.layers.len() {
+                                        let is_act = idx == self.tilemap_active_layer;
+                                        ui.horizontal(|ui| {
+                                            let row_w = 160.0;
+                                            let row_h = 22.0;
+                                            let (row_rect, row_resp) = ui.allocate_exact_size(
+                                                egui::vec2(row_w, row_h),
+                                                egui::Sense::click(),
+                                            );
+                                            if is_act {
+                                                ui.painter().rect_filled(
+                                                    row_rect,
+                                                    crate::theme::CORNER_RADIUS,
+                                                    crate::theme::SELECTED_ROW,
+                                                );
+                                            } else if row_resp.hovered() {
+                                                ui.painter().rect_filled(
+                                                    row_rect,
+                                                    crate::theme::CORNER_RADIUS,
+                                                    ui.visuals().widgets.hovered.bg_fill,
+                                                );
+                                            }
+                                            let job = layer_label_job(idx, &doc.layers[idx].name);
+                                            let galley = ui.painter().layout_no_wrap(
+                                                job.text.clone(),
+                                                egui::FontId::proportional(12.0),
+                                                crate::theme::TEXT,
+                                            );
+                                            let _ = galley;
+                                            let job_galley = ui.painter().layout_job(job);
+                                            ui.painter().galley(
+                                                egui::pos2(
+                                                    row_rect.left() + 6.0,
+                                                    row_rect.center().y - job_galley.size().y * 0.5,
+                                                ),
+                                                job_galley,
+                                                crate::theme::TEXT,
+                                            );
+                                            if row_resp.clicked() {
+                                                self.tilemap_active_layer = idx;
+                                                if self.tilemap_current_layer_only {
+                                                    for (li, l) in doc.layers.iter_mut().enumerate()
+                                                    {
+                                                        l.visible = li == idx;
+                                                    }
+                                                    changed = true;
+                                                    self.viewport_dirty = true;
+                                                }
+                                                ui.close();
+                                            }
+
+                                            let vis = doc.layers[idx].visible;
+                                            let eye_icon = if vis {
+                                                regular::EYE
+                                            } else {
+                                                regular::EYE_SLASH
+                                            };
+                                            if ui
+                                                .add(egui::Button::new(eye_icon).frame(false))
+                                                .on_hover_text("Toggle layer visibility")
+                                                .clicked()
+                                            {
+                                                doc.layers[idx].visible = !vis;
+                                                changed = true;
+                                                self.viewport_dirty = true;
+                                            }
+                                            let col = doc.layers[idx].collision_enabled;
+                                            let shield_col = if col {
+                                                crate::theme::ACCENT
+                                            } else {
+                                                crate::theme::FAINT
+                                            };
+                                            if ui
+                                                .add(
+                                                    egui::Button::new(
+                                                        egui::RichText::new(regular::SHIELD)
+                                                            .color(shield_col),
+                                                    )
+                                                    .frame(false),
+                                                )
+                                                .on_hover_text("Toggle layer physics collisions")
+                                                .clicked()
+                                            {
+                                                doc.layers[idx].collision_enabled = !col;
+                                                changed = true;
+                                                self.session.rebuild_physics();
+                                                self.viewport_dirty = true;
+                                            }
+                                        });
+                                    }
+                                });
                         }
 
+                        ui.separator();
+
+                        // Add (+), Remove (Trash), Rename (Pen) grouped together with modals
                         if ui
                             .add(
                                 egui::Button::new(
@@ -361,6 +337,53 @@ impl EditorApp {
                                 .push(pite_scene::TileMapLayer::new(format!("Layer {idx}")));
                             self.tilemap_active_layer = idx;
                             changed = true;
+                        }
+
+                        if !doc.layers.is_empty()
+                            && ui
+                                .add_enabled(
+                                    doc.layers.len() > 1,
+                                    egui::Button::new(
+                                        egui::RichText::new(regular::TRASH).size(13.0).color(
+                                            if doc.layers.len() > 1 {
+                                                crate::theme::TEXT
+                                            } else {
+                                                crate::theme::FAINT
+                                            },
+                                        ),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_text("Delete active layer")
+                                .clicked()
+                        {
+                            let idx = self.tilemap_active_layer;
+                            self.tilemap_layer_delete_modal = Some(TilemapLayerDeleteModal {
+                                node_id: node_id.clone(),
+                                layer_idx: idx,
+                                layer_name: doc.layers[idx].name.clone(),
+                            });
+                        }
+
+                        if !doc.layers.is_empty()
+                            && ui
+                                .add(
+                                    egui::Button::new(
+                                        egui::RichText::new(regular::NOTE_PENCIL)
+                                            .size(13.0)
+                                            .color(crate::theme::TEXT),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_text("Rename active layer")
+                                .clicked()
+                        {
+                            let idx = self.tilemap_active_layer;
+                            self.tilemap_layer_rename_modal = Some(TilemapLayerRenameModal {
+                                node_id: node_id.clone(),
+                                layer_idx: idx,
+                                name: doc.layers[idx].name.clone(),
+                            });
                         }
 
                         ui.separator();
@@ -419,8 +442,9 @@ impl EditorApp {
                                                             18.0,
                                                             selected,
                                                         );
-                                                        let lbl_resp =
-                                                            ui.selectable_label(selected, fname);
+                                                        let lbl_resp = draw_tile_row_label(
+                                                            ui, fname, selected,
+                                                        );
                                                         if thumb_resp.clicked()
                                                             || lbl_resp.clicked()
                                                         {
@@ -441,12 +465,12 @@ impl EditorApp {
                         .response
                         .on_hover_text("Browse all tiles");
 
-                        // Open Atlas Editor icon button
+                        // Open Atlas Editor icon button (same icon as Atlas Editor dock tab)
                         if self.resolve_res(&doc.atlas).is_some()
                             && ui
                                 .add(
                                     egui::Button::new(
-                                        egui::RichText::new(regular::SQUARES_FOUR)
+                                        egui::RichText::new(Icon::Image.as_str())
                                             .size(13.0)
                                             .color(crate::theme::TEXT),
                                     )
@@ -463,29 +487,77 @@ impl EditorApp {
                 });
         });
 
-        ui.data_mut(|d| {
-            if let Some(r) = rename_draft {
-                d.insert_temp(rename_state_id, r);
-            } else {
-                d.remove_temp::<(usize, String)>(rename_state_id);
-            }
-        });
-
         if changed {
-            let map_ref = self.session.host().with_tree(|t| {
-                t.get(&node_id).and_then(|n| match n.props.get("tilemap") {
-                    Some(pite_core::PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
-                    _ => None,
-                })
-            });
-            if let Some(map_ref) = map_ref {
-                if let Some(fs_path) = self.resolve_res(&map_ref) {
-                    let _ = pite_scene::save_tilemap(&fs_path, &doc);
-                }
-            }
-            self.session.host().set_tilemap_doc(node_id.as_str(), doc);
+            self.persist_tilemap_doc(&node_id, doc);
         }
     }
+
+    pub(in crate::app) fn persist_tilemap_doc(
+        &mut self,
+        node_id: &NodeId,
+        doc: pite_scene::TileMapDoc,
+    ) {
+        let map_ref = self.session.host().with_tree(|t| {
+            t.get(node_id).and_then(|n| match n.props.get("tilemap") {
+                Some(pite_core::PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
+                _ => None,
+            })
+        });
+        if let Some(map_ref) = map_ref {
+            if let Some(fs_path) = self.resolve_res(&map_ref) {
+                let _ = pite_scene::save_tilemap(&fs_path, &doc);
+            }
+        }
+        self.session.host().set_tilemap_doc(node_id.as_str(), doc);
+    }
+}
+
+fn layer_label_job(idx: usize, name: &str) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        &format!("{idx} "),
+        0.0,
+        egui::TextFormat {
+            font_id: egui::FontId::monospace(11.0),
+            color: crate::theme::FAINT,
+            ..Default::default()
+        },
+    );
+    job.append(
+        name,
+        0.0,
+        egui::TextFormat {
+            font_id: egui::FontId::proportional(12.0),
+            color: crate::theme::TEXT,
+            ..Default::default()
+        },
+    );
+    job
+}
+
+fn draw_tile_row_label(ui: &mut egui::Ui, name: &str, selected: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(84.0, 20.0), egui::Sense::click());
+    if selected {
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::CORNER_RADIUS,
+            crate::theme::SELECTED_ROW,
+        );
+    } else if resp.hovered() {
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::CORNER_RADIUS,
+            ui.visuals().widgets.hovered.bg_fill,
+        );
+    }
+    ui.painter().text(
+        egui::pos2(rect.left() + 4.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        name,
+        egui::FontId::proportional(12.0),
+        crate::theme::TEXT,
+    );
+    resp
 }
 
 fn draw_tile_thumb(
@@ -507,13 +579,12 @@ fn draw_tile_thumb(
                 egui::Button::image(
                     egui::Image::new((tex.id(), egui::vec2(size_px, size_px))).uv(uv),
                 )
-                .frame(false)
-                .selected(selected),
+                .frame(false),
             );
             if selected {
                 ui.painter().rect_stroke(
                     resp.rect,
-                    2.0,
+                    crate::theme::CORNER_RADIUS,
                     egui::Stroke::new(1.5, crate::theme::ACCENT),
                     egui::StrokeKind::Inside,
                 );
@@ -521,5 +592,5 @@ fn draw_tile_thumb(
             return resp;
         }
     }
-    ui.selectable_label(selected, frame_name)
+    draw_tile_row_label(ui, frame_name, selected)
 }

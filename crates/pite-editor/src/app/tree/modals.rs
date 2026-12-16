@@ -21,6 +21,8 @@ impl EditorApp {
         self.show_rename_node_modal(ctx);
         self.show_instance_scene_modal(ctx);
         self.show_tilemap_setup_modal(ctx);
+        self.show_tilemap_layer_rename_modal(ctx);
+        self.show_tilemap_layer_delete_modal(ctx);
     }
 
     fn show_add_node_modal(&mut self, ctx: &egui::Context) {
@@ -518,6 +520,105 @@ impl EditorApp {
         } else {
             self.tilemap_setup_modal = Some(modal);
         }
+    }
+
+    fn show_tilemap_layer_rename_modal(&mut self, ctx: &egui::Context) {
+        let Some(mut modal) = self.tilemap_layer_rename_modal.clone() else {
+            return;
+        };
+        let mut close = false;
+        let mut submit = false;
+        let res = egui::Window::new("Rename Layer")
+            .id(egui::Id::unique("tilemap_layer_rename_modal"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_min_width(240.0);
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut modal.name)
+                        .desired_width(220.0)
+                        .hint_text("Layer name"),
+                );
+                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    submit = true;
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(!modal.name.trim().is_empty(), egui::Button::new("Rename"))
+                        .clicked()
+                    {
+                        submit = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        if submit && !modal.name.trim().is_empty() {
+            if let Some(mut doc) = self.session.host().get_tilemap_doc(modal.node_id.as_str()) {
+                if let Some(l) = doc.layers.get_mut(modal.layer_idx) {
+                    l.name = modal.name.trim().to_string();
+                    self.persist_tilemap_doc(&modal.node_id, doc);
+                }
+            }
+            close = true;
+        }
+        if res.is_none() || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            close = true;
+        }
+        if close {
+            self.tilemap_layer_rename_modal = None;
+        } else {
+            self.tilemap_layer_rename_modal = Some(modal);
+        }
+    }
+
+    fn show_tilemap_layer_delete_modal(&mut self, ctx: &egui::Context) {
+        let Some(modal) = self.tilemap_layer_delete_modal.clone() else {
+            return;
+        };
+        let mut close = false;
+        let mut confirm = false;
+        let res = egui::Window::new("Delete Layer")
+            .id(egui::Id::unique("tilemap_layer_delete_modal"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.label(format!(
+                    "Delete layer '{}' (index {})?",
+                    modal.layer_name, modal.layer_idx
+                ));
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Delete").clicked() {
+                        confirm = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        if confirm {
+            if let Some(mut doc) = self.session.host().get_tilemap_doc(modal.node_id.as_str()) {
+                if doc.layers.len() > 1 && modal.layer_idx < doc.layers.len() {
+                    doc.layers.remove(modal.layer_idx);
+                    if self.tilemap_active_layer >= doc.layers.len() {
+                        self.tilemap_active_layer = doc.layers.len().saturating_sub(1);
+                    }
+                    self.persist_tilemap_doc(&modal.node_id, doc);
+                    self.session.rebuild_physics();
+                    self.viewport_dirty = true;
+                }
+            }
+            close = true;
+        }
+        if res.is_none() || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            close = true;
+        }
+        self.tilemap_layer_delete_modal = if close { None } else { Some(modal) };
     }
 }
 

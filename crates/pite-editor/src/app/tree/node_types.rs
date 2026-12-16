@@ -62,6 +62,20 @@ impl TilemapSetupModal {
 }
 
 #[derive(Debug, Clone)]
+pub struct TilemapLayerRenameModal {
+    pub node_id: NodeId,
+    pub layer_idx: usize,
+    pub name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct TilemapLayerDeleteModal {
+    pub node_id: NodeId,
+    pub layer_idx: usize,
+    pub layer_name: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct InstanceSceneModal {
     pub parent: Option<NodeId>,
 }

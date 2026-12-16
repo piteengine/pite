@@ -383,25 +383,32 @@ pub(super) fn paint_asset_row_bg(
                 egui::Color32::from_rgb(220, 80, 80),
             )
         };
-        ui.painter().rect_filled(rect, 2.0, fill);
+        ui.painter()
+            .rect_filled(rect, crate::theme::CORNER_RADIUS, fill);
         ui.painter().rect_stroke(
             rect,
-            2.0,
+            crate::theme::CORNER_RADIUS,
             egui::Stroke::new(1.5, stroke),
             egui::StrokeKind::Middle,
         );
     } else if is_source && has_dnd {
         ui.painter().rect_filled(
             rect,
-            2.0,
+            crate::theme::CORNER_RADIUS,
             egui::Color32::from_rgba_unmultiplied(255, 255, 255, 12),
         );
     } else if selected {
-        ui.painter()
-            .rect_filled(rect, 2.0, ui.visuals().selection.bg_fill);
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::CORNER_RADIUS,
+            crate::theme::SELECTED_ROW,
+        );
     } else if row_resp.hovered() && !has_dnd {
-        ui.painter()
-            .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::CORNER_RADIUS,
+            ui.visuals().widgets.hovered.bg_fill,
+        );
     }
 
     let fg = if selected {
