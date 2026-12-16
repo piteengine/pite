@@ -1,0 +1,8 @@
+texture = "stone_floor.png"
+size = [32, 32]
+
+[frames.stone]
+x = 0
+y = 0
+w = 32
+h = 32

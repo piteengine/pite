@@ -10,10 +10,11 @@ use super::input_signals::{
 };
 use super::nodes::{
     PyAnimatedSprite2D, PyAnimationPlayer, PyArea2D, PyButton, PyCPUParticles2D, PyCamera2D,
-    PyCanvasLayer, PyCenterContainer, PyCharacterBody2D, PyCollisionShape2D, PyGridContainer,
-    PyHBoxContainer, PyHFlowContainer, PyLabel, PyMarginContainer, PyNode, PyNode2D, PyParallax2D,
-    PyRigidBody2D, PyScrollContainer, PySprite2D, PySpriteStack2D, PyStaticBody2D, PyTileMap2D,
-    PyTimer, PyVBoxContainer, PyVFlowContainer, PyWorldEnvironment2D,
+    PyCanvasLayer, PyCenterContainer, PyCharacterBody2D, PyCollisionShape2D, PyDirectionalLight2D,
+    PyGridContainer, PyHBoxContainer, PyHFlowContainer, PyLabel, PyLightOccluder2D,
+    PyMarginContainer, PyNode, PyNode2D, PyParallax2D, PyPointLight2D, PyRigidBody2D,
+    PyScrollContainer, PySprite2D, PySpriteStack2D, PyStaticBody2D, PyTileMap2D, PyTimer,
+    PyVBoxContainer, PyVFlowContainer, PyWorldEnvironment2D,
 };
 #[pyfunction]
 #[pyo3(signature = (from, to, mask = 0xFFFFFFFF))]
@@ -308,6 +309,9 @@ pub(super) fn pite(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyCPUParticles2D>()?;
     m.add_class::<PyTimer>()?;
     m.add_class::<PyWorldEnvironment2D>()?;
+    m.add_class::<PyPointLight2D>()?;
+    m.add_class::<PyDirectionalLight2D>()?;
+    m.add_class::<PyLightOccluder2D>()?;
     m.add_class::<PyLabel>()?;
     m.add_class::<PyButton>()?;
     m.add_class::<PyHBoxContainer>()?;

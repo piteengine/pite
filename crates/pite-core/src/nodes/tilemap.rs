@@ -12,11 +12,21 @@ pub static SCHEMA: NodeTypeSchema = NodeTypeSchema {
     signals: &[],
 };
 
-pub static PROPS: &[PropSchema] = &[PropSchema {
-    key: "tilemap",
-    label: "TileMap",
-    doc: "Path to a tilemap sidecar (`.ptmap`).",
-    default_value: DefaultPropValue::Str(""),
-    hint: PropHint::Asset { filter: &["ptmap"] },
-    read_only: false,
-}];
+pub static PROPS: &[PropSchema] = &[
+    PropSchema {
+        key: "tilemap",
+        label: "TileMap",
+        doc: "Path to a tilemap sidecar (`.ptmap`).",
+        default_value: DefaultPropValue::Str(""),
+        hint: PropHint::Asset { filter: &["ptmap"] },
+        read_only: false,
+    },
+    PropSchema {
+        key: "use_texture_normal",
+        label: "Use Texture Normal",
+        doc: "When true, automatically uses a sibling `<stem>.normal.<ext>` normal map beside the atlas sheet.",
+        default_value: DefaultPropValue::Bool(true),
+        hint: PropHint::Bool,
+        read_only: false,
+    },
+];

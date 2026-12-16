@@ -100,7 +100,17 @@ pub(super) fn collect_referenced(
                             }
                         })?;
                         if let Some(sheet) = atlas_sheet(&asset) {
+                            if let Some(normal) =
+                                pite_core::normal_map_candidate(&sheet).filter(|n| n.is_file())
+                            {
+                                files.insert(normal);
+                            }
                             files.insert(sheet);
+                        }
+                        if let Some(normal) =
+                            pite_core::normal_map_candidate(&asset).filter(|n| n.is_file())
+                        {
+                            files.insert(normal);
                         }
                         files.insert(asset);
                     }

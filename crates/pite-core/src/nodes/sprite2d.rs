@@ -63,4 +63,12 @@ pub static PROPS: &[PropSchema] = &[
         hint: PropHint::Asset { filter: &["wgsl"] },
         read_only: false,
     },
+    PropSchema {
+        key: "use_texture_normal",
+        label: "Use Texture Normal",
+        doc: "When true, automatically uses a sibling `<stem>.normal.<ext>` normal map if present.",
+        default_value: DefaultPropValue::Bool(true),
+        hint: PropHint::Bool,
+        read_only: false,
+    },
 ];

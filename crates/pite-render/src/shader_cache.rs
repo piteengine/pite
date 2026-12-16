@@ -15,8 +15,8 @@ use crate::BlendMode;
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct PiteShaderUniforms {
     pub time: f32,
-    pub resolution: [f32; 2],
     pub _pad: f32,
+    pub resolution: [f32; 2],
     pub custom: [f32; 4],
 }
 
@@ -57,8 +57,8 @@ impl ShaderCache {
         });
         let init = PiteShaderUniforms {
             time: 0.0,
-            resolution: [1280.0, 720.0],
             _pad: 0.0,
+            resolution: [1280.0, 720.0],
             custom: [0.0; 4],
         };
         let uniform_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -86,8 +86,8 @@ impl ShaderCache {
     pub(crate) fn write_uniforms(&self, queue: &wgpu::Queue, time: f32, resolution: (u32, u32)) {
         let u = PiteShaderUniforms {
             time,
-            resolution: [resolution.0.max(1) as f32, resolution.1.max(1) as f32],
             _pad: 0.0,
+            resolution: [resolution.0.max(1) as f32, resolution.1.max(1) as f32],
             custom: [0.0; 4],
         };
         queue.write_buffer(&self.uniform_buf, 0, bytemuck::bytes_of(&u));

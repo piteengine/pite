@@ -50,6 +50,7 @@ pub(crate) enum NodeDraw {
         blend_mode: pite_render::BlendMode,
         layer: pite_render::RenderLayer,
         shader: Option<String>,
+        use_texture_normal: bool,
         z_index: i32,
         y_sort: bool,
     },
@@ -64,6 +65,7 @@ pub(crate) enum NodeDraw {
         alpha_cutoff: f32,
         modulate: [u8; 4],
         blend_mode: pite_render::BlendMode,
+        use_texture_normal: bool,
         z_index: i32,
         y_sort: bool,
     },
@@ -75,6 +77,7 @@ pub(crate) enum NodeDraw {
         pos: (f64, f64),
         rotation: f32,
         modulate: [u8; 4],
+        use_texture_normal: bool,
         z_index: i32,
         y_sort: bool,
     },
@@ -101,6 +104,7 @@ pub(crate) enum NodeDraw {
     TileMap {
         id: String,
         pos: (f64, f64),
+        use_texture_normal: bool,
         z_index: i32,
         y_sort: bool,
     },
@@ -127,6 +131,7 @@ pub(crate) fn extract_draw(
             .unwrap_or(default)
     };
     let y_sort = node.props.get_bool("y_sort").unwrap_or(false);
+    let use_texture_normal = node.props.get_bool("use_texture_normal").unwrap_or(true);
     let parse_blend = |s: Option<&str>| match s {
         Some("additive") => pite_render::BlendMode::Additive,
         Some("multiply") => pite_render::BlendMode::Multiply,
@@ -145,6 +150,7 @@ pub(crate) fn extract_draw(
             blend_mode: parse_blend(node.props.get_str("blend_mode")),
             layer: pite_render::RenderLayer::World,
             shader: non_empty_str("shader"),
+            use_texture_normal,
             z_index,
             y_sort,
         }),
@@ -167,6 +173,7 @@ pub(crate) fn extract_draw(
                 .clamp(0.0, 1.0) as f32,
             modulate: color_or("modulate", [255, 255, 255, 255]),
             blend_mode: parse_blend(node.props.get_str("blend_mode")),
+            use_texture_normal,
             z_index,
             y_sort,
         }),
@@ -178,6 +185,7 @@ pub(crate) fn extract_draw(
             pos,
             rotation: prop_num_in(schemas, node, "rotation"),
             modulate: color_or("modulate", [255, 255, 255, 255]),
+            use_texture_normal,
             z_index,
             y_sort,
         }),
@@ -205,6 +213,7 @@ pub(crate) fn extract_draw(
         RenderRole::TileMap => Some(NodeDraw::TileMap {
             id: node.id.to_string(),
             pos,
+            use_texture_normal,
             z_index,
             y_sort,
         }),
@@ -361,7 +370,9 @@ impl GameSession {
         let resolve_tex = |raw: &str| self.resolve_path(raw).to_string_lossy().into_owned();
         self.host.with_tree(|tree| {
             self.particle_manager
-                .draw(r, tree, &resolve_tex, pite_render::RenderLayer::World)
+                .draw(r, tree, &resolve_tex, pite_render::RenderLayer::World)?;
+            submit_lights_and_occluders(r, tree);
+            Ok::<_, anyhow::Error>(())
         })?;
         self.draw_custom_scripts(r, &schemas)
     }
@@ -455,6 +466,7 @@ impl GameSession {
                 blend_mode,
                 layer,
                 shader,
+                use_texture_normal,
                 z_index,
                 y_sort,
             } => {
@@ -471,6 +483,7 @@ impl GameSession {
                     (Some(atlas), Some(frame)) => {
                         let sidecar = self.resolve_path(&atlas);
                         let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
+                        let resolved_normal = resolve_normal_for_path(&sheet, use_texture_normal);
                         let sheet_str = sheet.to_string_lossy();
                         let mut cmd = pite_render::DrawSpriteCmd::new(&sheet_str, pos);
                         cmd.frame = Some(&frame);
@@ -481,12 +494,15 @@ impl GameSession {
                         cmd.blend_mode = blend_mode;
                         cmd.layer = layer;
                         cmd.shader = resolved_shader.as_deref();
+                        cmd.normal_texture = resolved_normal.as_deref();
                         r.submit_sprite(cmd)?;
                     }
                     (Some(_), None) => anyhow::bail!("node {id}: tlas requires a rame"),
                     (None, Some(_)) => anyhow::bail!("node {id}: rame requires an tlas"),
                     (None, None) if has_texture => {
                         let resolved = self.resolve_path(&texture);
+                        let resolved_normal =
+                            resolve_normal_for_path(&resolved, use_texture_normal);
                         let tex_str = resolved.to_string_lossy();
                         let mut cmd = pite_render::DrawSpriteCmd::new(&tex_str, pos);
                         cmd.rotation = rotation as f64;
@@ -496,6 +512,7 @@ impl GameSession {
                         cmd.blend_mode = blend_mode;
                         cmd.layer = layer;
                         cmd.shader = resolved_shader.as_deref();
+                        cmd.normal_texture = resolved_normal.as_deref();
                         r.submit_sprite(cmd)?;
                     }
                     (None, None) => {}
@@ -512,6 +529,7 @@ impl GameSession {
                 alpha_cutoff,
                 modulate,
                 blend_mode,
+                use_texture_normal,
                 z_index,
                 y_sort,
             } => {
@@ -531,6 +549,7 @@ impl GameSession {
                     let count = st.frames.len();
                     if count > 0 {
                         let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
+                        let resolved_normal = resolve_normal_for_path(&sheet, use_texture_normal);
                         let sheet_str = sheet.to_string_lossy().into_owned();
                         for (i, frame_name) in st.frames.iter().enumerate() {
                             let frac = if count > 1 {
@@ -555,6 +574,7 @@ impl GameSession {
                             cmd.alpha_cutoff = alpha_cutoff;
                             cmd.color = slice_color;
                             cmd.blend_mode = blend_mode;
+                            cmd.normal_texture = resolved_normal.as_deref();
                             r.submit_sprite(cmd)?;
                         }
                     }
@@ -568,6 +588,7 @@ impl GameSession {
                 pos,
                 rotation,
                 modulate,
+                use_texture_normal,
                 z_index,
                 y_sort,
             } => {
@@ -588,6 +609,7 @@ impl GameSession {
                         let idx = (frame.max(0) as usize) % anim.frames.len();
                         let frame_name = &anim.frames[idx];
                         let sheet = pite_render::atlas::sheet_for_sidecar(&sidecar);
+                        let resolved_normal = resolve_normal_for_path(&sheet, use_texture_normal);
                         let sheet_str = sheet.to_string_lossy();
                         let mut cmd = pite_render::DrawSpriteCmd::new(&sheet_str, pos);
                         cmd.frame = Some(frame_name);
@@ -595,6 +617,7 @@ impl GameSession {
                         cmd.z_index = z_index;
                         cmd.y_sort = y_sort;
                         cmd.color = modulate;
+                        cmd.normal_texture = resolved_normal.as_deref();
                         r.submit_sprite(cmd)?;
                     }
                 }
@@ -644,10 +667,11 @@ impl GameSession {
             NodeDraw::TileMap {
                 id,
                 pos,
+                use_texture_normal,
                 z_index,
                 y_sort,
             } => {
-                self.draw_tilemap(r, &id, pos, z_index, y_sort, cam)?;
+                self.draw_tilemap(r, &id, pos, use_texture_normal, z_index, y_sort, cam)?;
             }
         }
         Ok(())
@@ -734,5 +758,88 @@ impl GameSession {
             }
         }
         Ok(())
+    }
+}
+
+pub(super) fn resolve_normal_for_path(path: &std::path::Path, use_normal: bool) -> Option<String> {
+    if !use_normal {
+        return None;
+    }
+    let cand = pite_core::normal_map_candidate(path)?;
+    pite_core::vfs::is_file(&cand).then(|| cand.to_string_lossy().into_owned())
+}
+
+fn submit_lights_and_occluders(r: &mut dyn Renderer2D, tree: &pite_core::NodeTree) {
+    for node in tree.iter() {
+        if !node.props.get_bool("enabled").unwrap_or(true) {
+            continue;
+        }
+        match node.type_name.as_str() {
+            "PointLight2D" => {
+                let pos = global_position(tree, &node.id);
+                let color = node
+                    .props
+                    .get_color("color")
+                    .map(pite_core::Color::to_array)
+                    .unwrap_or([255, 255, 255, 255]);
+                r.submit_point_light(pite_render::PointLightCmd {
+                    pos,
+                    color,
+                    energy: node.props.get_f64("energy").unwrap_or(1.0) as f32,
+                    radius: node.props.get_f64("radius").unwrap_or(128.0) as f32,
+                    shadow_enabled: node.props.get_bool("shadow_enabled").unwrap_or(false),
+                    shadow_softness: node.props.get_f64("shadow_softness").unwrap_or(2.0) as f32,
+                    light_mask: node.props.get_i64("light_mask").unwrap_or(1).max(0) as u32,
+                });
+            }
+            "DirectionalLight2D" => {
+                let color = node
+                    .props
+                    .get_color("color")
+                    .map(pite_core::Color::to_array)
+                    .unwrap_or([255, 255, 255, 255]);
+                let dir = node.props.get_vec2("direction").unwrap_or((0.5, 0.866));
+                r.submit_directional_light(pite_render::DirectionalLightCmd {
+                    direction: (dir.0 as f32, dir.1 as f32),
+                    color,
+                    energy: node.props.get_f64("energy").unwrap_or(1.0) as f32,
+                    light_mask: node.props.get_i64("light_mask").unwrap_or(1).max(0) as u32,
+                });
+            }
+            "LightOccluder2D" => {
+                let pos = global_position(tree, &node.id);
+                let rotation = node.props.get_f64("rotation").unwrap_or(0.0) as f32;
+                let shape = match node.props.get_str("shape").unwrap_or("box") {
+                    "circle" => pite_render::OccluderShape::Circle(
+                        node.props.get_f64("radius").unwrap_or(16.0) as f32,
+                    ),
+                    "capsule" => pite_render::OccluderShape::Capsule {
+                        radius: node.props.get_f64("radius").unwrap_or(16.0) as f32,
+                        height: node.props.get_f64("height").unwrap_or(32.0) as f32,
+                    },
+                    "polygon" => {
+                        let pts = pite_core::nodes::light_occluder2d::parse_polygon_points(
+                            node.props.get_str("points").unwrap_or(""),
+                        )
+                        .into_iter()
+                        .map(|(x, y)| (x as f32, y as f32))
+                        .collect();
+                        pite_render::OccluderShape::Polygon(pts)
+                    }
+                    _ => {
+                        let sz = node.props.get_vec2("size").unwrap_or((32.0, 32.0));
+                        pite_render::OccluderShape::Box(sz.0 as f32, sz.1 as f32)
+                    }
+                };
+                r.submit_light_occluder(pite_render::LightOccluderCmd {
+                    pos,
+                    rotation,
+                    shape,
+                    self_lit: node.props.get_bool("occluder_self_lit").unwrap_or(true),
+                    light_mask: node.props.get_i64("light_mask").unwrap_or(1).max(0) as u32,
+                });
+            }
+            _ => {}
+        }
     }
 }

@@ -11,10 +11,13 @@ mod character_body2d;
 mod collision_shape2d;
 mod containers;
 mod cpu_particles2d;
+mod directional_light2d;
 mod label;
+mod light_occluder2d;
 mod node;
 mod node2d;
 mod parallax2d;
+mod point_light2d;
 mod rigid_body2d;
 mod sprite2d;
 mod sprite_stack2d;
@@ -36,10 +39,13 @@ pub(crate) use containers::{
     PyScrollContainer, PyVBoxContainer, PyVFlowContainer,
 };
 pub(crate) use cpu_particles2d::PyCPUParticles2D;
+pub(crate) use directional_light2d::PyDirectionalLight2D;
 pub(crate) use label::PyLabel;
+pub(crate) use light_occluder2d::PyLightOccluder2D;
 pub(crate) use node::PyNode;
 pub(crate) use node2d::PyNode2D;
 pub(crate) use parallax2d::PyParallax2D;
+pub(crate) use point_light2d::PyPointLight2D;
 pub(crate) use rigid_body2d::PyRigidBody2D;
 pub(crate) use sprite2d::PySprite2D;
 pub(crate) use sprite_stack2d::PySpriteStack2D;
