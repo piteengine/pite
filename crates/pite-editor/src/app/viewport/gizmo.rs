@@ -159,9 +159,7 @@ impl EditorApp {
         let schemas = self.session.schemas().clone();
         let info = self.session.host().with_tree(|t| {
             let n = t.get(id)?;
-            if n.type_name == "TileMap2D"
-                && (self.tilemap_selected_frame.is_some() || self.tilemap_eraser)
-            {
+            if n.type_name == "TileMap2D" && (self.tilemap_pen || self.tilemap_eraser) {
                 return None;
             }
             let local_pos = match n.props.get("position") {

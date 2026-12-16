@@ -35,6 +35,47 @@ pub struct RenameNodeModal {
 }
 
 #[derive(Debug, Clone)]
+pub struct TilemapSetupModal {
+    pub node_id: NodeId,
+    pub ptmap_res: String,
+    pub ptmap_fs: Option<std::path::PathBuf>,
+    pub is_new: bool,
+    pub atlas_res: String,
+    pub tile_w: u32,
+    pub tile_h: u32,
+    pub error: Option<String>,
+}
+
+impl TilemapSetupModal {
+    pub fn new(node_id: NodeId) -> Self {
+        Self {
+            node_id,
+            ptmap_res: String::new(),
+            ptmap_fs: None,
+            is_new: false,
+            atlas_res: String::new(),
+            tile_w: 32,
+            tile_h: 32,
+            error: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct TilemapLayerRenameModal {
+    pub node_id: NodeId,
+    pub layer_idx: usize,
+    pub name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct TilemapLayerDeleteModal {
+    pub node_id: NodeId,
+    pub layer_idx: usize,
+    pub layer_name: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct InstanceSceneModal {
     pub parent: Option<NodeId>,
 }

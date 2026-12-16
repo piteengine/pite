@@ -58,7 +58,7 @@ pub(super) fn draw_section_header(
 }
 
 impl EditorApp {
-    pub(super) fn pick_asset_dialog(&self, filter: &[&str]) -> Option<String> {
+    pub(in crate::app) fn pick_asset_dialog(&self, filter: &[&str]) -> Option<String> {
         let mut dialog = rfd::FileDialog::new().add_filter("Asset", filter);
         if let Some(dir) = self.project_dir.as_ref() {
             let assets_dir = dir.join("assets");

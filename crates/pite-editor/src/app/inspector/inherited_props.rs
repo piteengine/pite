@@ -240,7 +240,7 @@ impl EditorApp {
         handled_keys
     }
 
-    pub(super) fn resolve_loaded_atlas(
+    pub(in crate::app) fn resolve_loaded_atlas(
         &self,
         atlas_ref: &str,
     ) -> Option<pite_render::atlas::Atlas> {
