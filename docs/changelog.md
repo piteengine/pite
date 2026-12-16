@@ -11,6 +11,7 @@ All notable user-facing changes to the Pite game engine are documented here.
 - **Added:** 2D dynamic lighting and shadows via `PointLight2D`, `DirectionalLight2D`, `LightOccluder2D`, `WorldEnvironment2D`, and automatic `<stem>.normal.<ext>` normal-map pairing (`use_texture_normal`, default `true`) for sprites, animated sprites, sprite stacks, and tilemaps.
 - **Added:** Custom per-node `.wgsl` fragment shaders (`shader` property + uniforms), `CPUParticles2D`, `CanvasLayer`, and `Parallax2D`.
 - **Added:** `size` and `size_mode` (`auto`, `stretch`, `tile`) properties on `Sprite2D` and `AnimatedSprite2D` with interactive viewport bounding boxes.
+- **Added:** Parent-to-child `rotation` inheritance and orbital `position` propagation across the scene tree, physics, and viewport gizmos.
 
 ### Editor
 
@@ -19,7 +20,7 @@ All notable user-facing changes to the Pite game engine are documented here.
 - **Added:** Borderless TileMap2D viewport pill with `.ptmap` setup modal, layer solo/rename/delete modals, and disabled node selection while painting/erasing.
 - **Changed:** Overhauled viewport gizmos and bounding boxes (center pointer crosshairs, real bounds for `TileMap2D` and `CollisionObject2D`, Move gizmos visible in Select mode, gizmos active outside the game frame when panned).
 - **Changed:** Polished Atlas Editor to mirror Animation Editor's 24px icon toolbar and controls, added a bottom-dock expand/restore toggle, collapsed the bottom dock on Atlas/Animation close, and aligned Scene panel header/margins.
-- **Fixed:** Preserved DFS tree and sibling node order across `.ptscn` saves, coalesced top/left resize position+size undo actions into single steps, and matched off-state bool pill backgrounds.
+- **Fixed:** Preserved DFS tree and sibling node order across `.ptscn` saves, coalesced top/left resize position+size undo actions into single steps, matched off-state bool pill backgrounds, blocked viewport clicks under pills/popups, and rotated shape gizmos and handles with their node.
 - **Fixed:** Clamped LSP completion prefix offsets and inspector script-path truncation to valid UTF-8 character boundaries so non-ASCII text does not panic.
 - **Fixed:** Passed the plugin schema registry into `[[instance]]` save planning so schema defaults on plugin nodes are not recorded as overrides.
 - **Fixed:** Preserved untouched non-scalar unknown TOML properties (tables and multi-element arrays) across scene load and save round-trips.
