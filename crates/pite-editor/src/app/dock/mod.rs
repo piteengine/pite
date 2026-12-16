@@ -16,6 +16,7 @@ pub(crate) use layout::{DockLayout, DockSlot, DockTab};
 pub(super) enum DockAction {
     Select(DockSlot, usize),
     ToggleBottomCollapse,
+    ToggleBottomExpand,
     Move(DockTab, DockSlot, Option<usize>),
     Float(DockTab),
     DockFloating(DockTab, Option<DockSlot>),
@@ -39,6 +40,15 @@ impl EditorApp {
             self.dock_layout.slots[DockSlot::Bottom.index()].push(tab.clone());
         }
         self.dock_layout.activate_tab(&tab);
+    }
+
+    /// Collapse the bottom dock when closing an editor tab docked there.
+    pub(crate) fn collapse_dock_tab(&mut self, tab: &DockTab) {
+        if matches!(self.dock_layout.find_tab(tab), Some((DockSlot::Bottom, _))) {
+            self.dock_layout.bottom_collapsed = true;
+            self.dock_layout.bottom_expanded = false;
+            self.dock_layout.save();
+        }
     }
 
     pub(super) fn show_top_center_tabs(&mut self, ui: &mut egui::Ui) {
@@ -247,35 +257,47 @@ impl EditorApp {
                 });
         }
 
-        // Bottom container (collapsible to its tab bar)
-        if !self.dock_layout.slot_tabs(DockSlot::Bottom).is_empty() {
+        // Bottom container (collapsible to its tab bar, or expandable to full center height)
+        let has_bottom = !self.dock_layout.slot_tabs(DockSlot::Bottom).is_empty();
+        if has_bottom && self.dock_layout.bottom_expanded && !self.dock_layout.bottom_collapsed {
             let bottom_frame = egui::Frame::NONE
                 .fill(crate::theme::PANEL)
                 .inner_margin(egui::Margin::symmetric(8, 2));
-            if self.dock_layout.bottom_collapsed {
-                egui::Panel::bottom("dock_bottom_collapsed")
-                    .exact_size(30.0)
-                    .resizable(false)
-                    .frame(bottom_frame)
-                    .show(ui, |ui| {
-                        self.show_dock_slot(ui, DockSlot::Bottom, &plugin_titles, &mut actions);
-                    });
-            } else {
-                egui::Panel::bottom("dock_bottom")
-                    .default_size(220.0)
-                    .min_size(120.0)
-                    .max_size(460.0)
-                    .resizable(true)
-                    .frame(bottom_frame)
-                    .show(ui, |ui| {
-                        self.show_dock_slot(ui, DockSlot::Bottom, &plugin_titles, &mut actions);
-                    });
+            egui::CentralPanel::default()
+                .frame(bottom_frame)
+                .show(ui, |ui| {
+                    self.show_dock_slot(ui, DockSlot::Bottom, &plugin_titles, &mut actions);
+                });
+        } else {
+            if has_bottom {
+                let bottom_frame = egui::Frame::NONE
+                    .fill(crate::theme::PANEL)
+                    .inner_margin(egui::Margin::symmetric(8, 2));
+                if self.dock_layout.bottom_collapsed {
+                    egui::Panel::bottom("dock_bottom_collapsed")
+                        .exact_size(30.0)
+                        .resizable(false)
+                        .frame(bottom_frame)
+                        .show(ui, |ui| {
+                            self.show_dock_slot(ui, DockSlot::Bottom, &plugin_titles, &mut actions);
+                        });
+                } else {
+                    egui::Panel::bottom("dock_bottom")
+                        .default_size(220.0)
+                        .min_size(120.0)
+                        .max_size(460.0)
+                        .resizable(true)
+                        .frame(bottom_frame)
+                        .show(ui, |ui| {
+                            self.show_dock_slot(ui, DockSlot::Bottom, &plugin_titles, &mut actions);
+                        });
+                }
             }
-        }
 
-        egui::CentralPanel::default().show(ui, |ui| {
-            self.show_center_container(ui, &mut actions);
-        });
+            egui::CentralPanel::default().show(ui, |ui| {
+                self.show_center_container(ui, &mut actions);
+            });
+        }
 
         self.show_floating_panels(ui.ctx(), &plugin_titles, &mut actions);
         self.show_dock_tab_drag_preview(ui.ctx(), &plugin_titles);
@@ -296,6 +318,7 @@ impl EditorApp {
                         && self.dock_layout.active[slot.index()] == idx
                     {
                         self.dock_layout.bottom_collapsed = true;
+                        self.dock_layout.bottom_expanded = false;
                     } else {
                         self.dock_layout.active[slot.index()] = idx;
                     }
@@ -309,6 +332,15 @@ impl EditorApp {
                 }
                 DockAction::ToggleBottomCollapse => {
                     self.dock_layout.bottom_collapsed = !self.dock_layout.bottom_collapsed;
+                    if self.dock_layout.bottom_collapsed {
+                        self.dock_layout.bottom_expanded = false;
+                    }
+                }
+                DockAction::ToggleBottomExpand => {
+                    self.dock_layout.bottom_expanded = !self.dock_layout.bottom_expanded;
+                    if self.dock_layout.bottom_expanded {
+                        self.dock_layout.bottom_collapsed = false;
+                    }
                 }
                 DockAction::Move(tab, target, idx) => {
                     self.dock_layout.move_tab_to_index(&tab, target, idx);

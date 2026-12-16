@@ -11,6 +11,35 @@ use super::layout::{DockSlot, DockTab, DockTabDndPayload};
 use super::DockAction;
 
 impl EditorApp {
+    /// Draw a borderless underline tab button matching dock panel tab styling.
+    pub(crate) fn draw_underline_tab(ui: &mut egui::Ui, selected: bool, label: &str) -> bool {
+        let color = if selected {
+            crate::theme::TEXT
+        } else {
+            crate::theme::FAINT
+        };
+        let mut text = egui::RichText::new(label).size(13.0).color(color);
+        if selected {
+            text = text.strong();
+        }
+        let resp = ui.add(
+            egui::Button::new(text)
+                .frame(false)
+                .min_size(egui::vec2(0.0, 24.0)),
+        );
+        if selected {
+            let r = resp.rect;
+            ui.painter().line_segment(
+                [
+                    egui::Pos2::new(r.left(), r.bottom() - 1.0),
+                    egui::Pos2::new(r.right(), r.bottom() - 1.0),
+                ],
+                egui::Stroke::new(2.0, crate::theme::ACCENT),
+            );
+        }
+        resp.clicked()
+    }
+
     pub(super) fn show_dock_slot(
         &mut self,
         ui: &mut egui::Ui,
@@ -138,6 +167,23 @@ impl EditorApp {
                         .clicked()
                     {
                         actions.push(DockAction::ToggleBottomCollapse);
+                    }
+                    let (expand_icon, expand_tip) = if self.dock_layout.bottom_expanded {
+                        (regular::ARROWS_IN_SIMPLE, "Restore bottom panel")
+                    } else {
+                        (regular::ARROWS_OUT_SIMPLE, "Expand bottom panel")
+                    };
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                egui::RichText::new(expand_icon).color(crate::theme::FAINT),
+                            )
+                            .frame(false),
+                        )
+                        .on_hover_text(expand_tip)
+                        .clicked()
+                    {
+                        actions.push(DockAction::ToggleBottomExpand);
                     }
                 }
                 if !is_bottom_collapsed {

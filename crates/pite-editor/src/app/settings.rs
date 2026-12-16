@@ -208,8 +208,20 @@ impl EditorApp {
                     .frame(egui::Frame::NONE)
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.selectable_value(&mut draft.tab, SettingsTab::General, "General");
-                            ui.selectable_value(&mut draft.tab, SettingsTab::InputMap, "Input Map");
+                            if EditorApp::draw_underline_tab(
+                                ui,
+                                draft.tab == SettingsTab::General,
+                                "General",
+                            ) {
+                                draft.tab = SettingsTab::General;
+                            }
+                            if EditorApp::draw_underline_tab(
+                                ui,
+                                draft.tab == SettingsTab::InputMap,
+                                "Input Map",
+                            ) {
+                                draft.tab = SettingsTab::InputMap;
+                            }
                         });
                         ui.separator();
                         match draft.tab {

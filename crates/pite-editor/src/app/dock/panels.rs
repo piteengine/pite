@@ -48,21 +48,10 @@ impl EditorApp {
                 }
             }
             DockTab::Viewport => {}
-            DockTab::AtlasEditor => {
-                if self.atlas_editor.is_some()
-                    && icons::icon_button(ui, Icon::Save, "Save atlas").clicked()
-                {
-                    self.save_atlas_editor();
-                }
-            }
-            DockTab::Animation => {
-                if self.anim_editor.library.is_some()
-                    && icons::icon_button(ui, Icon::Save, "Save animation library").clicked()
-                {
-                    self.save_anim_library();
-                }
-            }
-            DockTab::Inspector | DockTab::PluginBottom(_) => {}
+            DockTab::AtlasEditor
+            | DockTab::Animation
+            | DockTab::Inspector
+            | DockTab::PluginBottom(_) => {}
         }
     }
 

@@ -279,10 +279,15 @@ impl EditorApp {
                     let tab_id = ui.make_persistent_id("atlas_editor_right_tab");
                     let mut active_tab = ui.data(|d| d.get_temp::<u8>(tab_id)).unwrap_or(0);
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut active_tab, 0, "Frames");
-                        ui.selectable_value(&mut active_tab, 1, "Animations");
-                        ui.selectable_value(&mut active_tab, 2, "Stacks");
-                        ui.selectable_value(&mut active_tab, 3, "Grid Slicer");
+                        for (idx, label) in ["Frames", "Animations", "Stacks", "Grid Slicer"]
+                            .into_iter()
+                            .enumerate()
+                        {
+                            let idx_u8 = idx as u8;
+                            if EditorApp::draw_underline_tab(ui, active_tab == idx_u8, label) {
+                                active_tab = idx_u8;
+                            }
+                        }
                     });
                     ui.data_mut(|d| d.insert_temp(tab_id, active_tab));
                     ui.separator();
@@ -328,14 +333,19 @@ impl EditorApp {
         }
         if close_requested {
             self.atlas_editor = None;
+            self.collapse_dock_tab(&crate::app::dock::DockTab::AtlasEditor);
         }
     }
 }
 
 fn show_grid_slicer(ui: &mut egui::Ui, ed: &mut AtlasEditorState) {
     ui.horizontal(|ui| {
-        ui.selectable_value(&mut ed.slice_by_cols, false, "Tile Size");
-        ui.selectable_value(&mut ed.slice_by_cols, true, "Cols × Rows");
+        if EditorApp::draw_underline_tab(ui, !ed.slice_by_cols, "Tile Size") {
+            ed.slice_by_cols = false;
+        }
+        if EditorApp::draw_underline_tab(ui, ed.slice_by_cols, "Cols × Rows") {
+            ed.slice_by_cols = true;
+        }
     });
     ui.add_space(4.0);
     egui::Grid::new("atlas_grid_slicer_fields")

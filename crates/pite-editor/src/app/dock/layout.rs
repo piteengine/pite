@@ -159,6 +159,7 @@ pub(crate) struct DockLayout {
     pub(crate) slots: [Vec<DockTab>; 6],
     pub(crate) active: [usize; 6],
     pub(crate) bottom_collapsed: bool,
+    pub(crate) bottom_expanded: bool,
     pub(crate) floating: Vec<FloatingPanel>,
 }
 
@@ -176,6 +177,7 @@ impl Default for DockLayout {
             slots,
             active: [0; 6],
             bottom_collapsed: false,
+            bottom_expanded: false,
             floating: Vec::new(),
         }
     }
