@@ -57,17 +57,15 @@ impl EditorApp {
         ui: &mut egui::Ui,
         outer_rect: egui::Rect,
         left_x: f32,
-    ) {
-        let Some(selected_id) = self.selected.clone() else {
-            return;
-        };
+    ) -> Option<egui::Rect> {
+        let selected_id = self.selected.clone()?;
         let node_id = NodeId::from(selected_id.clone());
         let is_tilemap = self
             .session
             .host()
             .with_tree(|t| t.get(&node_id).is_some_and(|n| n.type_name == "TileMap2D"));
         if !is_tilemap {
-            return;
+            return None;
         }
 
         let doc_opt = self.session.host().get_tilemap_doc(&selected_id);
@@ -76,7 +74,7 @@ impl EditorApp {
         let hud_rect = egui::Rect::from_min_size(pill_origin, egui::vec2(max_w, 24.0));
 
         let Some(mut doc) = doc_opt else {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
+            let resp = ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
                 ui.visuals_mut().button_frame = false;
                 ui.spacing_mut().interact_size.y = 18.0;
                 egui::Frame::NONE
@@ -96,9 +94,11 @@ impl EditorApp {
                                 self.tilemap_setup_modal = Some(TilemapSetupModal::new(node_id));
                             }
                         });
-                    });
+                    })
+                    .response
+                    .rect
             });
-            return;
+            return Some(resp.inner);
         };
 
         let loaded_atlas = self.resolve_loaded_atlas(&doc.atlas);
@@ -114,7 +114,7 @@ impl EditorApp {
 
         let mut changed = false;
 
-        ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
+        let resp = ui.scope_builder(egui::UiBuilder::new().max_rect(hud_rect), |ui| {
             ui.visuals_mut().button_frame = false;
             ui.spacing_mut().interact_size.y = 18.0;
             egui::Frame::NONE
@@ -488,12 +488,15 @@ impl EditorApp {
                             }
                         }
                     });
-                });
+                })
+                .response
+                .rect
         });
 
         if changed {
             self.persist_tilemap_doc(&node_id, doc);
         }
+        Some(resp.inner)
     }
 
     pub(in crate::app) fn persist_tilemap_doc(

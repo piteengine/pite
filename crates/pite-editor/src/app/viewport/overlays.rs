@@ -172,7 +172,7 @@ impl EditorApp {
             }
             Some((
                 n.type_name.clone(),
-                pite_core::global_position(tree, &node_id),
+                pite_core::global_transform(tree, &node_id),
                 n.props.get_str("shape").unwrap_or("box").to_string(),
                 n.props.get_vec2("size").unwrap_or((32.0, 32.0)),
                 n.props.get_f64("radius").unwrap_or(16.0),
@@ -180,7 +180,9 @@ impl EditorApp {
                 n.props.get_str("points").unwrap_or("").to_string(),
             ))
         });
-        let Some((type_name, center, shape, size, radius, direction, points_raw)) = info else {
+        let Some((type_name, (center, rotation), shape, size, radius, direction, points_raw)) =
+            info
+        else {
             return false;
         };
 
@@ -196,6 +198,13 @@ impl EditorApp {
             )
         };
 
+        let (sin_r, cos_r) = rotation.sin_cos();
+        let local_to_world = |lx: f64, ly: f64| -> (f64, f64) {
+            (
+                center.0 + lx * cos_r - ly * sin_r,
+                center.1 + lx * sin_r + ly * cos_r,
+            )
+        };
         let mut handles_world: Vec<(f64, f64)> = Vec::new();
         if type_name == "PointLight2D" {
             handles_world.push((center.0 + radius, center.1));
@@ -209,15 +218,15 @@ impl EditorApp {
             ));
         } else {
             match shape.as_str() {
-                "circle" | "capsule" => handles_world.push((center.0 + radius, center.1)),
+                "circle" | "capsule" => handles_world.push(local_to_world(radius, 0.0)),
                 "polygon" => {
                     for (px, py) in
                         pite_core::nodes::light_occluder2d::parse_polygon_points(&points_raw)
                     {
-                        handles_world.push((center.0 + px, center.1 + py));
+                        handles_world.push(local_to_world(px, py));
                     }
                 }
-                _ => handles_world.push((center.0 + size.0 * 0.5, center.1 + size.1 * 0.5)),
+                _ => handles_world.push(local_to_world(size.0 * 0.5, size.1 * 0.5)),
             }
         }
         if handles_world.is_empty() {
@@ -294,7 +303,11 @@ impl EditorApp {
                     let mut pts =
                         pite_core::nodes::light_occluder2d::parse_polygon_points(&points_raw);
                     if let Some(pt) = pts.get_mut(idx) {
-                        *pt = ((wx - center.0).round(), (wy - center.1).round());
+                        let dx = wx - center.0;
+                        let dy = wy - center.1;
+                        let lx = dx * cos_r + dy * sin_r;
+                        let ly = -dx * sin_r + dy * cos_r;
+                        *pt = (lx.round(), ly.round());
                         let formatted =
                             pite_core::nodes::light_occluder2d::format_polygon_points(&pts);
                         let _ = self.set_prop_recorded(
@@ -305,8 +318,12 @@ impl EditorApp {
                         );
                     }
                 } else {
-                    let nw = ((wx - center.0).abs() * 2.0).max(2.0).round();
-                    let nh = ((wy - center.1).abs() * 2.0).max(2.0).round();
+                    let dx = wx - center.0;
+                    let dy = wy - center.1;
+                    let lx = dx * cos_r + dy * sin_r;
+                    let ly = -dx * sin_r + dy * cos_r;
+                    let nw = (lx.abs() * 2.0).max(2.0).round();
+                    let nh = (ly.abs() * 2.0).max(2.0).round();
                     let _ =
                         self.set_prop_recorded(&node_id, "size", PropValue::Vec2(nw, nh), Some(ck));
                 }
@@ -508,14 +525,30 @@ pub(super) fn draw_collision_overlays(
                 painter.circle_stroke(center_pos, r, stroke);
             }
             "capsule" => {
-                let r = (gizmo.radius as f32 * scale).max(1.0);
-                let half_h = (gizmo.height as f32 * 0.5 * scale).max(0.0);
-                let rect = egui::Rect::from_center_size(
-                    center_pos,
-                    egui::vec2(r * 2.0, half_h * 2.0 + r * 2.0),
-                );
-                painter.rect_filled(rect, r, fill_col);
-                painter.rect_stroke(rect, r, stroke, egui::StrokeKind::Middle);
+                let r = gizmo.radius.max(1.0);
+                let half_h = (gizmo.height * 0.5).max(0.0);
+                let (sin_r, cos_r) = gizmo.rotation.sin_cos();
+                let mut pts = Vec::with_capacity(24);
+                let steps = 10usize;
+                for i in 0..=steps {
+                    let a = std::f64::consts::PI * (i as f64 / steps as f64);
+                    let lx = r * a.cos();
+                    let ly = -half_h - r * a.sin();
+                    pts.push(to_vp((
+                        gizmo.center.0 + lx * cos_r - ly * sin_r,
+                        gizmo.center.1 + lx * sin_r + ly * cos_r,
+                    )));
+                }
+                for i in 0..=steps {
+                    let a = std::f64::consts::PI * (i as f64 / steps as f64);
+                    let lx = -r * a.cos();
+                    let ly = half_h + r * a.sin();
+                    pts.push(to_vp((
+                        gizmo.center.0 + lx * cos_r - ly * sin_r,
+                        gizmo.center.1 + lx * sin_r + ly * cos_r,
+                    )));
+                }
+                painter.add(egui::Shape::convex_polygon(pts, fill_col, stroke));
             }
             "polygon" if gizmo.points.len() >= 2 => {
                 let (sin_r, cos_r) = gizmo.rotation.sin_cos();
@@ -532,11 +565,19 @@ pub(super) fn draw_collision_overlays(
                 painter.add(egui::Shape::closed_line(screen_pts, stroke));
             }
             _ => {
-                let w = (gizmo.size.0 as f32 * scale).max(2.0);
-                let h = (gizmo.size.1 as f32 * scale).max(2.0);
-                let rect = egui::Rect::from_center_size(center_pos, egui::vec2(w, h));
-                painter.rect_filled(rect, 0.0, fill_col);
-                painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Middle);
+                let hw = gizmo.size.0 * 0.5;
+                let hh = gizmo.size.1 * 0.5;
+                let (sin_r, cos_r) = gizmo.rotation.sin_cos();
+                let corners = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
+                    .into_iter()
+                    .map(|(lx, ly)| {
+                        to_vp((
+                            gizmo.center.0 + lx * cos_r - ly * sin_r,
+                            gizmo.center.1 + lx * sin_r + ly * cos_r,
+                        ))
+                    })
+                    .collect();
+                painter.add(egui::Shape::convex_polygon(corners, fill_col, stroke));
             }
         }
     }

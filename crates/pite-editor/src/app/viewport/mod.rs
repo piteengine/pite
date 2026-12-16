@@ -136,17 +136,31 @@ impl EditorApp {
             );
         }
         if !self.playing {
-            let consumed = self.handle_plugin_viewport_pointer(ui, view_rect, (view_w, view_h));
+            let pill_rects_id = ui.make_persistent_id("viewport_pill_rects");
+            let pill_rects: Vec<egui::Rect> =
+                ui.data(|d| d.get_temp(pill_rects_id)).unwrap_or_default();
+            let hover_pos = ui.input(|i| i.pointer.hover_pos());
+            let pointer_over_pill =
+                hover_pos.is_some_and(|p| pill_rects.iter().any(|r| r.contains(p)));
+            let pointer_blocked = !outer.hovered() || pointer_over_pill;
+
+            let consumed = !pointer_blocked
+                && self.handle_plugin_viewport_pointer(ui, view_rect, (view_w, view_h));
             overlays::draw_collision_overlays(&self.session, &painter, view_rect, (view_w, view_h));
             if !consumed {
-                let tilemap_paint_active = self.handle_tilemap_viewport(
-                    ui,
-                    &painter,
-                    outer.rect,
-                    view_rect,
-                    (view_w, view_h),
-                );
-                let shape_dragged = !tilemap_paint_active
+                let tilemap_paint_active = if !pointer_blocked {
+                    self.handle_tilemap_viewport(
+                        ui,
+                        &painter,
+                        outer.rect,
+                        view_rect,
+                        (view_w, view_h),
+                    )
+                } else {
+                    self.is_tilemap_paint_active()
+                };
+                let shape_dragged = !pointer_blocked
+                    && !tilemap_paint_active
                     && self.handle_shape_and_light_gizmo(
                         ui,
                         &painter,
@@ -161,16 +175,23 @@ impl EditorApp {
                         &painter,
                         view_rect,
                         (view_w, view_h),
-                        !tilemap_paint_active,
+                        !tilemap_paint_active && !pointer_blocked,
                     );
                 }
             }
             let snapshot = self.editor_snapshot();
             let (errors, actions) = self.editor_plugins.draw_viewport_overlays(ui, snapshot);
             self.apply_plugin_feedback(errors, actions);
-            self.draw_viewport_hud(ui, outer.rect);
+            let mut new_pill_rects = Vec::new();
+            if let Some(r) = self.draw_viewport_hud(ui, outer.rect) {
+                new_pill_rects.push(r);
+            }
             let toolbar_rect = self.draw_viewport_toolbar(ui, outer.rect, outer.hovered());
-            self.draw_tilemap_pill(ui, outer.rect, toolbar_rect.right() + 8.0);
+            new_pill_rects.push(toolbar_rect);
+            if let Some(r) = self.draw_tilemap_pill(ui, outer.rect, toolbar_rect.right() + 8.0) {
+                new_pill_rects.push(r);
+            }
+            ui.data_mut(|d| d.insert_temp(pill_rects_id, new_pill_rects));
             self.draw_viewport_pick_menu(ui);
         } else {
             self.gizmo_drag = None;
@@ -353,16 +374,33 @@ impl EditorApp {
         }
     }
 
+    fn is_tilemap_paint_active(&self) -> bool {
+        if !self.tilemap_pen && !self.tilemap_eraser {
+            return false;
+        }
+        let Some(selected_id) = self.selected.as_deref() else {
+            return false;
+        };
+        let node_id = pite_core::NodeId::from(selected_id.to_string());
+        self.session
+            .host()
+            .with_tree(|t| t.get(&node_id).is_some_and(|n| n.type_name == "TileMap2D"))
+    }
+
     /// Show a compact zoom indicator and reset button when the viewport is panned or zoomed.
-    fn draw_viewport_hud(&mut self, ui: &mut egui::Ui, outer_rect: egui::Rect) {
+    fn draw_viewport_hud(
+        &mut self,
+        ui: &mut egui::Ui,
+        outer_rect: egui::Rect,
+    ) -> Option<egui::Rect> {
         if (self.viewport_zoom - 1.0).abs() <= 0.001 && self.viewport_pan == egui::Vec2::ZERO {
-            return;
+            return None;
         }
         let hud_rect = egui::Rect::from_min_max(
             egui::pos2(outer_rect.right() - 200.0, outer_rect.top() + 8.0),
             egui::pos2(outer_rect.right() - 8.0, outer_rect.top() + 36.0),
         );
-        ui.scope_builder(
+        let resp = ui.scope_builder(
             egui::UiBuilder::new()
                 .max_rect(hud_rect)
                 .layout(egui::Layout::right_to_left(egui::Align::Min)),
@@ -391,9 +429,12 @@ impl EditorApp {
                                 self.viewport_zoom = 1.0;
                             }
                         });
-                    });
+                    })
+                    .response
+                    .rect
             },
         );
+        Some(resp.inner)
     }
 
     /// Show the Godot-style edit mode toolbar (Select / Move / Rotate / Resize) and snap toggle.
