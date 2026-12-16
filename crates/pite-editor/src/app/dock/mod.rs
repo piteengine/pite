@@ -150,6 +150,7 @@ impl EditorApp {
                             .default_size(top_h)
                             .min_size(120.0)
                             .resizable(true)
+                            .frame(egui::Frame::NONE)
                             .show(ui, |ui| {
                                 self.show_dock_slot(
                                     ui,
@@ -209,6 +210,7 @@ impl EditorApp {
                             .default_size(top_h)
                             .min_size(120.0)
                             .resizable(true)
+                            .frame(egui::Frame::NONE)
                             .show(ui, |ui| {
                                 self.show_dock_slot(
                                     ui,

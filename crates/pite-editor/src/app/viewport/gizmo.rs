@@ -33,6 +33,7 @@ impl EditorApp {
         painter: &egui::Painter,
         view_rect: egui::Rect,
         view_size: (u32, u32),
+        allow_interaction: bool,
     ) {
         let (hover_pos, primary_pressed, primary_down, secondary_clicked, space_down, modifiers) =
             ui.input(|i| {
@@ -83,7 +84,8 @@ impl EditorApp {
                 self.viewport_tool
             };
 
-        if effective_tool == ViewportTool::Select
+        if allow_interaction
+            && effective_tool == ViewportTool::Select
             && secondary_clicked
             && outer.hovered()
             && !space_down
@@ -102,11 +104,12 @@ impl EditorApp {
         let handle_positions =
             draw_selection_box(painter, selected_bounds, effective_tool, &world_to_vp);
 
-        let show_move_gizmos = (effective_tool == ViewportTool::Move
-            || effective_tool == ViewportTool::Select)
+        let show_move_gizmos = allow_interaction
+            && (effective_tool == ViewportTool::Move || effective_tool == ViewportTool::Select)
             && selected_bounds.is_some();
-        let show_resize_gizmos =
-            effective_tool == ViewportTool::Resize && selected_bounds.is_some_and(|b| b.has_size);
+        let show_resize_gizmos = allow_interaction
+            && effective_tool == ViewportTool::Resize
+            && selected_bounds.is_some_and(|b| b.has_size);
         let origin = selected_bounds.map(|b| world_to_vp(b.center));
 
         let hit_axis = if show_move_gizmos || show_resize_gizmos {
@@ -114,7 +117,7 @@ impl EditorApp {
         } else {
             None
         };
-        let hit_handle = if effective_tool == ViewportTool::Select {
+        let hit_handle = if allow_interaction && effective_tool == ViewportTool::Select {
             hover_pos.and_then(|p| {
                 handle_positions
                     .iter()
@@ -125,7 +128,7 @@ impl EditorApp {
             None
         };
 
-        if !space_down && primary_pressed && outer.hovered() {
+        if allow_interaction && !space_down && primary_pressed && outer.hovered() {
             if let (Some(cp), Some(cw)) = (hover_pos, cursor_world) {
                 if outer.rect.contains(cp) {
                     self.start_gizmo_drag(
@@ -140,7 +143,7 @@ impl EditorApp {
             }
         }
 
-        if !primary_down {
+        if !primary_down || !allow_interaction {
             if self.gizmo_drag.is_some() {
                 self.gizmo_drag = None;
                 self.undo_history.end_coalesce();

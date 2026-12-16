@@ -17,9 +17,9 @@ impl EditorApp {
         outer_rect: egui::Rect,
         view_rect: egui::Rect,
         view_size: (u32, u32),
-    ) {
+    ) -> bool {
         let Some(selected_id) = self.selected.clone() else {
-            return;
+            return false;
         };
         let node_id = NodeId::from(selected_id.clone());
         let is_tilemap = self
@@ -27,11 +27,11 @@ impl EditorApp {
             .host()
             .with_tree(|t| t.get(&node_id).is_some_and(|n| n.type_name == "TileMap2D"));
         if !is_tilemap || (!self.tilemap_pen && !self.tilemap_eraser) {
-            return;
+            return false;
         }
 
         let Some(mut doc) = self.session.host().get_tilemap_doc(&selected_id) else {
-            return;
+            return true;
         };
 
         let origin = self
@@ -43,14 +43,14 @@ impl EditorApp {
         let eff_zoom = self.session.effective_zoom();
 
         let Some(cursor_pos) = ui.input(|i| i.pointer.hover_pos()) else {
-            return;
+            return true;
         };
         if !outer_rect.contains(cursor_pos) {
-            return;
+            return true;
         }
 
         let Some(offscreen_coords) = viewport_cursor(view_rect, view_size, cursor_pos) else {
-            return;
+            return true;
         };
         let world = pite_render::screen_to_world(
             (offscreen_coords.0 as f32, offscreen_coords.1 as f32),
@@ -145,6 +145,7 @@ impl EditorApp {
             self.session.rebuild_physics();
             self.viewport_dirty = true;
         }
+        true
     }
 
     /// Interactive viewport handles for `CollisionShape2D`, `LightOccluder2D`, `PointLight2D`, and `DirectionalLight2D`.

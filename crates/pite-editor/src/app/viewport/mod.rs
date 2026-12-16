@@ -139,16 +139,30 @@ impl EditorApp {
             let consumed = self.handle_plugin_viewport_pointer(ui, view_rect, (view_w, view_h));
             overlays::draw_collision_overlays(&self.session, &painter, view_rect, (view_w, view_h));
             if !consumed {
-                self.handle_tilemap_viewport(ui, &painter, outer.rect, view_rect, (view_w, view_h));
-                let shape_dragged = self.handle_shape_and_light_gizmo(
+                let tilemap_paint_active = self.handle_tilemap_viewport(
                     ui,
                     &painter,
                     outer.rect,
                     view_rect,
                     (view_w, view_h),
                 );
+                let shape_dragged = !tilemap_paint_active
+                    && self.handle_shape_and_light_gizmo(
+                        ui,
+                        &painter,
+                        outer.rect,
+                        view_rect,
+                        (view_w, view_h),
+                    );
                 if !shape_dragged {
-                    self.handle_transform_gizmo(ui, &outer, &painter, view_rect, (view_w, view_h));
+                    self.handle_transform_gizmo(
+                        ui,
+                        &outer,
+                        &painter,
+                        view_rect,
+                        (view_w, view_h),
+                        !tilemap_paint_active,
+                    );
                 }
             }
             let snapshot = self.editor_snapshot();
