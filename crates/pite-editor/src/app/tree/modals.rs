@@ -20,6 +20,7 @@ impl EditorApp {
         self.show_add_node_modal(ctx);
         self.show_rename_node_modal(ctx);
         self.show_instance_scene_modal(ctx);
+        self.show_tilemap_setup_modal(ctx);
     }
 
     fn show_add_node_modal(&mut self, ctx: &egui::Context) {
@@ -169,6 +170,12 @@ impl EditorApp {
                     }
                     self.viewport_dirty = true;
                     self.log(format!("Added node {} ({})", new_id, modal.selected_type));
+                    if modal.selected_type == "TileMap2D" {
+                        self.tilemap_pen = true;
+                        self.tilemap_eraser = false;
+                        self.tilemap_setup_modal =
+                            Some(super::TilemapSetupModal::new(new_id.clone()));
+                    }
                     close = true;
                 }
                 Err(e) => self.log(format!("Failed to add node: {e:#}")),
@@ -341,6 +348,175 @@ impl EditorApp {
 
         if close {
             self.instance_modal = None;
+        }
+    }
+
+    fn show_tilemap_setup_modal(&mut self, ctx: &egui::Context) {
+        let Some(mut modal) = self.tilemap_setup_modal.clone() else {
+            return;
+        };
+        let mut close = false;
+        let root = self
+            .project_dir
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("."));
+
+        let to_res = |path: &std::path::Path| -> Option<String> {
+            path.strip_prefix(&root)
+                .ok()
+                .map(|rel| format!("res://{}", rel.to_string_lossy().replace('\\', "/")))
+        };
+
+        let res = egui::Window::new("Setup TileMap2D")
+            .id(egui::Id::unique("tilemap_setup_modal_window"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_min_width(320.0);
+                if !modal.is_new {
+                    ui.label("Choose an existing .ptmap or create a new one:");
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Create New .ptmap…").clicked() {
+                            if let Some(mut picked) = rfd::FileDialog::new()
+                                .add_filter("Pite TileMap", &["ptmap"])
+                                .set_directory(&root)
+                                .set_file_name("tilemap.ptmap")
+                                .save_file()
+                            {
+                                if picked.extension().is_none() {
+                                    picked.set_extension("ptmap");
+                                }
+                                if let Some(res_path) = to_res(&picked) {
+                                    if picked.is_file() {
+                                        let _ = self.set_prop_recorded(
+                                            &modal.node_id,
+                                            "tilemap",
+                                            pite_core::PropValue::Str(res_path),
+                                            None,
+                                        );
+                                        self.viewport_dirty = true;
+                                        close = true;
+                                    } else {
+                                        modal.ptmap_res = res_path;
+                                        modal.ptmap_fs = Some(picked);
+                                        modal.is_new = true;
+                                        modal.error = None;
+                                    }
+                                } else {
+                                    modal.error = Some(
+                                        "TileMap must be saved inside the project folder."
+                                            .to_string(),
+                                    );
+                                }
+                            }
+                        }
+                        if ui.button("Open Existing .ptmap…").clicked() {
+                            if let Some(res_path) = self.pick_asset_dialog(&["ptmap"]) {
+                                let _ = self.set_prop_recorded(
+                                    &modal.node_id,
+                                    "tilemap",
+                                    pite_core::PropValue::Str(res_path),
+                                    None,
+                                );
+                                self.viewport_dirty = true;
+                                close = true;
+                            }
+                        }
+                    });
+                } else {
+                    ui.label(format!("New TileMap: {}", modal.ptmap_res));
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label("Atlas:");
+                        if ui
+                            .button(if modal.atlas_res.is_empty() {
+                                "Select .ptatlas…"
+                            } else {
+                                &modal.atlas_res
+                            })
+                            .clicked()
+                        {
+                            if let Some(picked) = self.pick_asset_dialog(&["ptatlas"]) {
+                                if let Some(atlas) = self.resolve_loaded_atlas(&picked) {
+                                    if let Some(first) = atlas.names().into_iter().next() {
+                                        if let Ok(fr) = atlas.frame(first) {
+                                            modal.tile_w = fr.w.max(1);
+                                            modal.tile_h = fr.h.max(1);
+                                        }
+                                    }
+                                }
+                                modal.atlas_res = picked;
+                                modal.error = None;
+                            }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Tile Size:");
+                        ui.add(
+                            egui::DragValue::new(&mut modal.tile_w)
+                                .range(1..=2048)
+                                .prefix("W: "),
+                        );
+                        ui.add(
+                            egui::DragValue::new(&mut modal.tile_h)
+                                .range(1..=2048)
+                                .prefix("H: "),
+                        );
+                    });
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        let can_create = !modal.atlas_res.is_empty() && modal.ptmap_fs.is_some();
+                        if ui
+                            .add_enabled(can_create, egui::Button::new("Create & Assign"))
+                            .clicked()
+                        {
+                            if let Some(fs_path) = &modal.ptmap_fs {
+                                let mut doc = pite_scene::TileMapDoc::new(
+                                    modal.atlas_res.clone(),
+                                    modal.tile_w.max(1),
+                                    modal.tile_h.max(1),
+                                );
+                                doc.layers.push(pite_scene::TileMapLayer::new("Layer 0"));
+                                match pite_scene::save_tilemap(fs_path, &doc) {
+                                    Ok(()) => {
+                                        let _ = self.set_prop_recorded(
+                                            &modal.node_id,
+                                            "tilemap",
+                                            pite_core::PropValue::Str(modal.ptmap_res.clone()),
+                                            None,
+                                        );
+                                        self.viewport_dirty = true;
+                                        close = true;
+                                    }
+                                    Err(e) => modal.error = Some(format!("{e:#}")),
+                                }
+                            }
+                        }
+                        if ui.button("Back").clicked() {
+                            modal.is_new = false;
+                        }
+                    });
+                }
+
+                if let Some(err) = &modal.error {
+                    ui.add_space(4.0);
+                    ui.colored_label(egui::Color32::from_rgb(230, 80, 80), err);
+                }
+                ui.add_space(6.0);
+                if ui.button("Skip / Cancel").clicked() {
+                    close = true;
+                }
+            });
+
+        if res.is_none() || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            close = true;
+        }
+        if close {
+            self.tilemap_setup_modal = None;
+        } else {
+            self.tilemap_setup_modal = Some(modal);
         }
     }
 }

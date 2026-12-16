@@ -5,6 +5,7 @@ mod gizmo;
 mod gizmo_math;
 mod overlays;
 mod playtest;
+mod tilemap_pill;
 
 use eframe::egui;
 use pite_core::{PropValue, Vec2};
@@ -150,6 +151,7 @@ impl EditorApp {
             self.apply_plugin_feedback(errors, actions);
             self.draw_viewport_hud(ui, outer.rect);
             self.draw_viewport_toolbar(ui, outer.rect, outer.hovered());
+            self.draw_tilemap_pill(ui, outer.rect);
             self.draw_viewport_pick_menu(ui);
         } else {
             self.gizmo_drag = None;
