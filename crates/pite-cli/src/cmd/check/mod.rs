@@ -379,7 +379,11 @@ fn orphan_findings(
     let mut orphans: Vec<&str> = by_path
         .keys()
         .copied()
-        .filter(|path| !referenced.contains(*path))
+        .filter(|path| {
+            !referenced.contains(*path)
+                && pite_core::base_texture_for_normal(path)
+                    .is_none_or(|base| !referenced.contains(&base))
+        })
         .collect();
     orphans.sort_unstable();
     orphans.into_iter().map(Finding::orphan_asset).collect()

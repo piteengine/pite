@@ -102,5 +102,6 @@ crate::pite_props! {
         speed_scale: Num,
         playing: Bool,
         autoplay: Str,
+        use_texture_normal: Bool,
     }
 }

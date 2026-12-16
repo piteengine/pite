@@ -292,7 +292,7 @@ mod tests {
                 "modulate",
                 "blend_mode",
                 "shader",
-                "normal_texture"
+                "use_texture_normal"
             ]
         );
 
@@ -307,7 +307,8 @@ mod tests {
                 "speed_scale",
                 "playing",
                 "autoplay",
-                "modulate"
+                "modulate",
+                "use_texture_normal"
             ]
         );
 
@@ -346,7 +347,7 @@ mod tests {
                 "modulate",
                 "blend_mode",
                 "shader",
-                "normal_texture",
+                "use_texture_normal",
                 "position",
                 "rotation",
                 "z_index",
@@ -369,6 +370,7 @@ mod tests {
                 "playing",
                 "autoplay",
                 "modulate",
+                "use_texture_normal",
                 "position",
                 "rotation",
                 "z_index",

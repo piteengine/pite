@@ -30,6 +30,6 @@ crate::pite_props! {
         alpha_cutoff: Num,
         modulate: Color,
         blend_mode: Str,
-        normal_texture: Str,
+        use_texture_normal: Bool,
     }
 }

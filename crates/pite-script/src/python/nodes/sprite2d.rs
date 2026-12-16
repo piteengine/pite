@@ -28,6 +28,6 @@ crate::pite_props! {
         modulate: Color,
         blend_mode: Str,
         shader: Str,
-        normal_texture: Str,
+        use_texture_normal: Bool,
     }
 }

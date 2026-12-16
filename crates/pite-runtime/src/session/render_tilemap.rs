@@ -36,7 +36,7 @@ impl GameSession {
         r: &mut dyn Renderer2D,
         id: &str,
         pos: (f64, f64),
-        normal_texture: Option<&str>,
+        use_texture_normal: bool,
         z_index: i32,
         y_sort: bool,
         cam: (f64, f64),
@@ -57,6 +57,8 @@ impl GameSession {
         if baked.tile_size[0] == 0 || baked.tile_size[1] == 0 {
             return Ok(());
         }
+        let normal_texture =
+            super::render::resolve_normal_for_path(Path::new(&baked.sheet_str), use_texture_normal);
 
         let tile_w = baked.tile_size[0] as f64;
         let tile_h = baked.tile_size[1] as f64;
@@ -86,7 +88,7 @@ impl GameSession {
                             draw_chunk_tiles(
                                 r,
                                 &baked.sheet_str,
-                                normal_texture,
+                                normal_texture.as_deref(),
                                 chunk,
                                 (tile_w, tile_h),
                                 pos,
@@ -106,7 +108,7 @@ impl GameSession {
                         draw_chunk_tiles(
                             r,
                             &baked.sheet_str,
-                            normal_texture,
+                            normal_texture.as_deref(),
                             chunk,
                             (tile_w, tile_h),
                             pos,

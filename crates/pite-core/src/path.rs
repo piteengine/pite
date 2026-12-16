@@ -145,6 +145,24 @@ pub fn resolve_project_ref(
     }
 }
 
+/// Derive the convention normal-map path (`<stem>.normal.<ext>`) beside an image path.
+/// Returns `None` if `image_path` has no stem/extension or is already a `.normal.*` file.
+pub fn normal_map_candidate(image_path: &Path) -> Option<PathBuf> {
+    let stem = image_path.file_stem()?.to_str()?;
+    let ext = image_path.extension()?.to_str()?;
+    if stem.ends_with(".normal") {
+        return None;
+    }
+    Some(image_path.with_file_name(format!("{stem}.normal.{ext}")))
+}
+
+/// If `res_path` is a `<stem>.normal.<ext>` image path, return its base `<stem>.<ext>` path.
+pub fn base_texture_for_normal(res_path: &str) -> Option<String> {
+    let (prefix, ext) = res_path.rsplit_once('.')?;
+    let base = prefix.strip_suffix(".normal")?;
+    Some(format!("{base}.{ext}"))
+}
+
 fn reject_null_byte(path: &str) -> Result<(), PathError> {
     if path.contains('\0') {
         return Err(PathError::NullByte {

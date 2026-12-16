@@ -64,13 +64,11 @@ pub static PROPS: &[PropSchema] = &[
         read_only: false,
     },
     PropSchema {
-        key: "normal_texture",
-        label: "Normal Texture",
-        doc: "Optional res:// normal map image (tangent-space RGB) for dynamic 2D lighting.",
-        default_value: DefaultPropValue::Str(""),
-        hint: PropHint::Asset {
-            filter: &["png", "jpg", "jpeg", "webp"],
-        },
+        key: "use_texture_normal",
+        label: "Use Texture Normal",
+        doc: "When true, automatically uses a sibling `<stem>.normal.<ext>` normal map if present.",
+        default_value: DefaultPropValue::Bool(true),
+        hint: PropHint::Bool,
         read_only: false,
     },
 ];
