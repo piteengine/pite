@@ -179,11 +179,7 @@ impl EditorApp {
                 Some(PropValue::Vec2(x, y)) => (*x, *y),
                 _ => return None,
             };
-            let gp = pite_core::global_position(t, id);
-            let rot = match n.props.get("rotation") {
-                Some(PropValue::Num(r)) => *r,
-                _ => 0.0,
-            };
+            let (gp, rot) = pite_core::global_transform(t, id);
             let is_sprite = n.type_name == "Sprite2D" || n.type_name == "AnimatedSprite2D";
             let size_prop = if is_sprite {
                 let sz = n.props.get_vec2("size").unwrap_or((0.0, 0.0));
@@ -577,8 +573,21 @@ impl EditorApp {
                 } else {
                     axis
                 };
+                let parent_rot = self.session.host().with_tree(|t| {
+                    t.get(&drag.node_id)
+                        .and_then(|n| n.parent.as_ref())
+                        .map(|pid| pite_core::global_rotation(t, pid))
+                        .unwrap_or(0.0)
+                });
+                let (s, c) = (-parent_rot).sin_cos();
+                let dx = cur_w.0 - start_world.0;
+                let dy = cur_w.1 - start_world.1;
+                let local_cur = (
+                    start_world.0 + dx * c - dy * s,
+                    start_world.1 + dx * s + dy * c,
+                );
                 let (nx, ny) =
-                    apply_gizmo_drag(start_local_pos, start_world, cur_w, eff_axis, snap);
+                    apply_gizmo_drag(start_local_pos, start_world, local_cur, eff_axis, snap);
                 let ck = format!("gizmo:{}", drag.node_id);
                 self.undo_history.begin_coalesce(ck.clone());
                 let _ = self.set_prop_recorded(
