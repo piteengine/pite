@@ -159,7 +159,12 @@ impl EditorApp {
                                 );
                             });
                         egui::CentralPanel::default()
-                            .frame(egui::Frame::NONE)
+                            .frame(egui::Frame::NONE.inner_margin(egui::Margin {
+                                left: 0,
+                                right: 0,
+                                top: 6,
+                                bottom: 0,
+                            }))
                             .show(ui, |ui| {
                                 self.show_dock_slot(
                                     ui,
@@ -213,7 +218,12 @@ impl EditorApp {
                                 );
                             });
                         egui::CentralPanel::default()
-                            .frame(egui::Frame::NONE)
+                            .frame(egui::Frame::NONE.inner_margin(egui::Margin {
+                                left: 0,
+                                right: 0,
+                                top: 6,
+                                bottom: 0,
+                            }))
                             .show(ui, |ui| {
                                 self.show_dock_slot(
                                     ui,
