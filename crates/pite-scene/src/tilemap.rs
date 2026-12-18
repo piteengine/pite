@@ -212,8 +212,54 @@ pub fn load_tilemap(path: &Path) -> Result<TileMapDoc> {
     })
 }
 
+/// Format a [`TileMapDoc`] as deterministic TOML with row-major sorted tiles (one per line).
+pub fn serialize_tilemap(doc: &TileMapDoc) -> Result<String> {
+    use std::fmt::Write as _;
+
+    let mut out = String::new();
+    let atlas_val = toml::Value::String(doc.atlas.clone()).to_string();
+    let _ = writeln!(out, "atlas = {atlas_val}");
+    let _ = writeln!(
+        out,
+        "tile_size = [{}, {}]",
+        doc.tile_size[0], doc.tile_size[1]
+    );
+
+    for layer in &doc.layers {
+        let _ = writeln!(out);
+        let _ = writeln!(out, "[[layer]]");
+        let name_val = toml::Value::String(layer.name.clone()).to_string();
+        let _ = writeln!(out, "name = {name_val}");
+        let _ = writeln!(out, "visible = {}", layer.visible);
+        let _ = writeln!(out, "collision_enabled = {}", layer.collision_enabled);
+        let _ = writeln!(out, "collision_layer = {}", layer.collision_layer);
+        let _ = writeln!(out, "collision_mask = {}", layer.collision_mask);
+        if let Some(frames) = &layer.solid_frames {
+            let items: Vec<String> = frames
+                .iter()
+                .map(|f| toml::Value::String(f.clone()).to_string())
+                .collect();
+            let _ = writeln!(out, "solid_frames = [{}]", items.join(", "));
+        }
+        if layer.tiles.is_empty() {
+            let _ = writeln!(out, "tiles = []");
+        } else {
+            let mut sorted = layer.tiles.clone();
+            sorted.sort_by(|a, b| (a.1, a.0, &a.2).cmp(&(b.1, b.0, &b.2)));
+            let _ = writeln!(out, "tiles = [");
+            for cell in &sorted {
+                let frame_val = toml::Value::String(cell.2.clone()).to_string();
+                let _ = writeln!(out, "    [{}, {}, {frame_val}],", cell.0, cell.1);
+            }
+            let _ = writeln!(out, "]");
+        }
+    }
+
+    Ok(out)
+}
+
 pub fn save_tilemap(path: &Path, doc: &TileMapDoc) -> Result<()> {
-    let text = toml::to_string(doc)?;
+    let text = serialize_tilemap(doc)?;
     std::fs::write(path, text).map_err(|source| SceneError::TilemapIo {
         op: "write",
         path: path.to_path_buf(),
@@ -303,5 +349,24 @@ tiles = [
         assert!(doc.erase_cell(0, 0, 0));
         assert_eq!(doc.get_cell(0, 0, 0), None);
         assert!(!doc.erase_cell(0, 0, 0));
+    }
+
+    #[test]
+    fn save_sorts_row_major_one_tile_per_line() {
+        let mut doc = TileMapDoc::new("res://tiles.ptatlas", 32, 32);
+        doc.layers.push(TileMapLayer::new("floor"));
+        doc.set_cell(0, 2, 1, "stone");
+        doc.set_cell(0, 0, 1, "stone");
+        doc.set_cell(0, 1, 0, "stone");
+
+        let text = serialize_tilemap(&doc).unwrap();
+        assert!(
+            text.contains("tiles = [\n    [1, 0, \"stone\"],\n    [0, 1, \"stone\"],\n    [2, 1, \"stone\"],\n]"),
+            "unexpected serialized tilemap:\n{text}"
+        );
+        let reparsed = parse_tilemap_str(&text).unwrap();
+        assert_eq!(reparsed.get_cell(0, 1, 0), Some("stone"));
+        assert_eq!(reparsed.get_cell(0, 0, 1), Some("stone"));
+        assert_eq!(reparsed.get_cell(0, 2, 1), Some("stone"));
     }
 }
