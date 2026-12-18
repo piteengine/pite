@@ -98,7 +98,7 @@ impl EditorApp {
             }
         }
 
-        let selected_id = self.selected.clone().map(NodeId::from);
+        let selected_id = self.selected_node_id();
         let selected_bounds = selected_id.as_ref().and_then(|id| self.node_bounds(id));
 
         let handle_positions =

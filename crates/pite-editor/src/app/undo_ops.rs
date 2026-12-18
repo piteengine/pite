@@ -108,7 +108,7 @@ impl EditorApp {
                     self.session
                         .host()
                         .with_tree_mut(|t| ops::remove_node(t, &snapshot.root_id))?;
-                    if self.selected.as_deref() == Some(snapshot.root_id.as_str()) {
+                    if self.is_node_selected(&snapshot.root_id) {
                         self.selected = None;
                     }
                 } else {
@@ -128,7 +128,7 @@ impl EditorApp {
                     self.session
                         .host()
                         .with_tree_mut(|t| ops::remove_node(t, &snapshot.root_id))?;
-                    if self.selected.as_deref() == Some(snapshot.root_id.as_str()) {
+                    if self.is_node_selected(&snapshot.root_id) {
                         self.selected = None;
                     }
                 }
@@ -346,7 +346,7 @@ impl EditorApp {
             self.undo_history
                 .push(undo::UndoCommand::RemoveSubtree { snapshot });
         }
-        if self.selected.as_deref() == Some(id.as_str()) {
+        if self.is_node_selected(id) {
             self.selected = None;
         }
         self.viewport_dirty = true;

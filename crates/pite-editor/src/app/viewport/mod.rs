@@ -554,7 +554,7 @@ impl EditorApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_min_width(140.0);
                     for (id, label) in &items {
-                        let is_sel = self.selected.as_deref() == Some(id.as_str());
+                        let is_sel = self.is_node_selected(id);
                         if ui.selectable_label(is_sel, label).clicked() {
                             self.selected = Some(id.clone());
                             close = true;

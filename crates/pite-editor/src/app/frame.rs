@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use eframe::egui;
-use pite_core::NodeId;
 
 use crate::icons::{self, Icon};
 
@@ -71,17 +70,17 @@ impl eframe::App for EditorApp {
         }
         if self.tab != Tab::Code && !ctx.egui_wants_keyboard_input() && !ctx.text_edit_focused() {
             if cmd(egui::Key::A) {
-                let parent = self.selected.clone().map(NodeId::from);
+                let parent = self.selected_node_id();
                 self.open_add_node_modal(parent);
             }
             if cmd_shift(egui::Key::A) {
-                let parent = self.selected.clone().map(NodeId::from);
+                let parent = self.selected_node_id();
                 self.open_instance_modal(parent);
             }
             if ctx.input(|i| i.key_pressed(egui::Key::F2)) {
                 if let Some(sel) = self.selected_asset.clone() {
                     self.open_rename_modal(&sel);
-                } else if let Some(sel) = self.selected.clone().map(NodeId::from) {
+                } else if let Some(sel) = self.selected_node_id() {
                     self.open_rename_node_modal(sel);
                 }
             }
@@ -91,17 +90,17 @@ impl eframe::App for EditorApp {
                         .join(sel.replace('/', std::path::MAIN_SEPARATOR_STR))
                         .is_dir();
                     self.open_delete_modal(&sel, is_dir);
-                } else if let Some(sel) = self.selected.clone().map(NodeId::from) {
+                } else if let Some(sel) = self.selected_node_id() {
                     self.delete_node(&sel);
                 }
             }
             if cmd(egui::Key::ArrowUp) {
-                if let Some(sel) = self.selected.clone().map(NodeId::from) {
+                if let Some(sel) = self.selected_node_id() {
                     self.move_sibling(&sel, -1);
                 }
             }
             if cmd(egui::Key::ArrowDown) {
-                if let Some(sel) = self.selected.clone().map(NodeId::from) {
+                if let Some(sel) = self.selected_node_id() {
                     self.move_sibling(&sel, 1);
                 }
             }

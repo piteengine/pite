@@ -46,6 +46,12 @@ impl From<String> for NodeId {
     }
 }
 
+impl From<&String> for NodeId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
 impl AsRef<str> for NodeId {
     fn as_ref(&self) -> &str {
         &self.0

@@ -51,14 +51,9 @@ impl EditorApp {
     }
 
     pub(super) fn duplicate_selected_node(&mut self) {
-        let Some(sel) = self.selected.clone().map(NodeId::from) else {
+        let Some(sel) = self.selected_node_id() else {
             return;
         };
-        let is_root = self.session.host().with_tree(|t| t.root() == Some(&sel));
-        if is_root {
-            self.log("Cannot duplicate the root node.");
-            return;
-        }
         match self
             .session
             .host()

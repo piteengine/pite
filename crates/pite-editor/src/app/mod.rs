@@ -26,8 +26,7 @@ use std::time::Instant;
 
 use anyhow::Result;
 use eframe::egui;
-#[cfg(test)]
-use pite_core::NodeId;
+use pite_core::{Node, NodeId};
 use pite_render::OffscreenRenderer;
 use pite_runtime::{GameSession, SessionOptions};
 
@@ -385,8 +384,7 @@ impl EditorApp {
                     value,
                 } => {
                     let changed = self.session.host().with_tree_mut(|tree| {
-                        if let Some(node) = tree.get_mut(&pite_core::NodeId::from(node_id.clone()))
-                        {
+                        if let Some(node) = tree.get_mut(&NodeId::from(node_id.clone())) {
                             node.props.insert(key.clone(), value.clone());
                             true
                         } else {
@@ -405,7 +403,7 @@ impl EditorApp {
                     parent_id,
                 } => {
                     let parent = parent_id
-                        .map(pite_core::NodeId::from)
+                        .map(NodeId::from)
                         .or_else(|| self.session.host().with_tree(|t| t.root().cloned()));
                     let schemas = self.session.schemas().clone();
                     let res = self.session.host().with_tree_mut(|tree| {
@@ -509,13 +507,21 @@ impl EditorApp {
 
     pub(super) fn with_selected_node_mut<R>(
         &mut self,
-        f: impl FnOnce(&mut pite_core::Node) -> R,
+        f: impl FnOnce(&mut Node) -> R,
     ) -> Option<R> {
-        let sel = self.selected.clone()?;
+        let sel = self.selected_node_id()?;
 
         self.session
             .host()
-            .with_tree_mut(|tree| tree.get_mut(&pite_core::NodeId::new(&sel)).map(f))
+            .with_tree_mut(|tree| tree.get_mut(&sel).map(f))
+    }
+
+    pub(super) fn selected_node_id(&self) -> Option<NodeId> {
+        self.selected.as_ref().map(NodeId::from)
+    }
+
+    pub(super) fn is_node_selected(&self, node: &impl ToString) -> bool {
+        self.selected.as_deref() == Some(&node.to_string())
     }
 }
 

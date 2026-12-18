@@ -21,11 +21,11 @@ impl EditorApp {
                 if icons::icon_button(ui, Icon::Scene, "Instantiate Child Scene… (Ctrl+Shift+A)")
                     .clicked()
                 {
-                    let parent = self.selected.clone().map(NodeId::from);
+                    let parent = self.selected_node_id();
                     self.open_instance_modal(parent);
                 }
                 if icons::icon_button(ui, Icon::Add, "Add Child Node… (Ctrl+A)").clicked() {
-                    let parent = self.selected.clone().map(NodeId::from);
+                    let parent = self.selected_node_id();
                     self.open_add_node_modal(parent);
                 }
             }

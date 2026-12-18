@@ -42,7 +42,7 @@ impl EditorApp {
             })
         });
 
-        let selected = self.selected.as_ref() == Some(&id.to_string());
+        let selected = self.is_node_selected(id);
         let id_str = id.to_string();
         let target = id.clone();
         let is_root = self.session.host().with_tree(|t| t.root() == Some(id));

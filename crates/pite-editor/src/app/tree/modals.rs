@@ -5,7 +5,6 @@ use std::path::PathBuf;
 
 use eframe::egui;
 use egui_phosphor::regular;
-use pite_core::NodeId;
 
 use crate::icons::{self, Icon};
 use crate::ops;
@@ -151,7 +150,7 @@ impl EditorApp {
             let parent = modal
                 .parent
                 .clone()
-                .or_else(|| self.selected.clone().map(NodeId::from))
+                .or_else(|| self.selected_node_id())
                 .or_else(|| self.session.host().with_tree(|t| t.root().cloned()));
 
             let schemas = self.session.schemas().clone();
@@ -314,7 +313,7 @@ impl EditorApp {
                                     let parent = modal
                                         .parent
                                         .clone()
-                                        .or_else(|| self.selected.clone().map(NodeId::from))
+                                        .or_else(|| self.selected_node_id())
                                         .or_else(|| {
                                             self.session.host().with_tree(|t| t.root().cloned())
                                         });
