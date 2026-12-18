@@ -15,8 +15,8 @@ size = 792
 
 [[asset]]
 path = "res://assets/stars.png"
-hash = "e0bc21288b8c299e"
-size = 3212
+hash = "60f92e191170694c"
+size = 1755
 
 [[asset]]
 path = "res://assets/stone_floor.normal.png"
