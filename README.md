@@ -16,7 +16,7 @@ Rust core, Python 3.12 scripting, visual editor, and single-command desktop expo
 <p align="center">
   <img src="docs/images/editor.png" width="800" alt="Pite editor" />
   <br/>
-  <em>The Pite editor running the "Gem Collector" example</em>
+  <em>The Pite editor running the "Lantern Stack" example</em>
 </p>
 
 ## What It Looks Like
