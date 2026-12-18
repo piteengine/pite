@@ -4,9 +4,9 @@
 use std::path::PathBuf;
 
 use pite_anim::{AnimationClip, AnimationLibrary, LoopMode};
-use pite_core::{NodeId, PropValue};
+use pite_core::PropValue;
 
-use super::super::dock::{DockSlot, DockTab};
+use super::super::dock::DockTab;
 use super::super::EditorApp;
 
 impl EditorApp {
@@ -15,14 +15,7 @@ impl EditorApp {
         let Some(lib) = self.load_library_from_disk(&fs_path, &res_path) else {
             return;
         };
-        self.anim_editor.selected_clip = lib.clips.keys().next().cloned().unwrap_or_default();
-        self.anim_editor.library = Some(lib);
-        self.anim_editor.library_res_path = Some(res_path);
-        self.anim_editor.dirty = false;
-        self.anim_editor.playhead = 0.0;
-        self.anim_editor.preview_playing = false;
-        self.anim_editor.selected_track = None;
-        self.anim_editor.selected_keyframe = None;
+        self.anim_editor.change_library(lib, res_path);
         self.focus_animation_tab();
     }
 
@@ -31,31 +24,16 @@ impl EditorApp {
         fs_path: &std::path::Path,
         res_path: &str,
     ) -> Option<AnimationLibrary> {
-        let text = match std::fs::read_to_string(fs_path) {
-            Ok(t) => t,
-            Err(e) => {
-                self.log(format!("failed to read {res_path}: {e}"));
-                return None;
-            }
-        };
-        match pite_anim::load_library(&text) {
-            Ok(lib) => Some(lib),
-            Err(e) => {
-                self.log(format!("failed to parse {res_path}: {e}"));
-                None
-            }
-        }
+        let text = std::fs::read_to_string(fs_path)
+            .inspect_err(|e| self.log(format!("failed to read {res_path}: {e}")))
+            .ok()?;
+        pite_anim::load_library(&text)
+            .inspect_err(|e| self.log(format!("failed to parse {res_path}: {e}")))
+            .ok()
     }
 
     pub(super) fn focus_animation_tab(&mut self) {
-        let bottom_idx = DockSlot::Bottom.index();
-        if let Some(tab_pos) = self.dock_layout.slots[bottom_idx]
-            .iter()
-            .position(|t| *t == DockTab::Animation)
-        {
-            self.dock_layout.active[bottom_idx] = tab_pos;
-            self.dock_layout.bottom_collapsed = false;
-        }
+        self.dock_layout.activate_tab(&DockTab::Animation);
     }
 
     pub(crate) fn save_anim_library(&mut self) {
@@ -96,6 +74,13 @@ impl EditorApp {
         else {
             return;
         };
+        let Some(res_path) = pite_core::path_to_res_uri(&dir, &path) else {
+            self.log(format!(
+                "{} is not inside project directory",
+                path.display()
+            ));
+            return;
+        };
         let mut lib = AnimationLibrary::default();
         lib.clips.insert(
             "idle".to_string(),
@@ -108,14 +93,7 @@ impl EditorApp {
         );
         if let Ok(text) = pite_anim::save_library(&lib) {
             if std::fs::write(&path, text).is_ok() {
-                if let Ok(rel) = path.strip_prefix(&dir) {
-                    let res = format!("res://{}", rel.to_string_lossy().replace('\\', "/"));
-                    self.assign_library_to_selected_player(&res);
-                    self.anim_editor.library_res_path = Some(res);
-                }
-                self.anim_editor.library = Some(lib);
-                self.anim_editor.selected_clip = "idle".to_string();
-                self.anim_editor.dirty = false;
+                self.anim_editor.change_library(lib, res_path);
             }
         }
     }
@@ -131,31 +109,26 @@ impl EditorApp {
         else {
             return;
         };
+        let Some(res_path) = pite_core::path_to_res_uri(&dir, &path) else {
+            self.log(format!(
+                "{} is not inside project directory",
+                path.display()
+            ));
+            return;
+        };
         if let Ok(text) = std::fs::read_to_string(&path) {
             if let Ok(lib) = pite_anim::load_library(&text) {
-                if let Ok(rel) = path.strip_prefix(&dir) {
-                    let res = format!("res://{}", rel.to_string_lossy().replace('\\', "/"));
-                    self.assign_library_to_selected_player(&res);
-                    self.anim_editor.library_res_path = Some(res);
-                }
-                self.anim_editor.selected_clip =
-                    lib.clips.keys().next().cloned().unwrap_or_default();
-                self.anim_editor.library = Some(lib);
-                self.anim_editor.dirty = false;
+                self.assign_library_to_selected_player(&res_path);
+                self.anim_editor.change_library(lib, res_path);
             }
         }
     }
 
     fn assign_library_to_selected_player(&mut self, res: &str) {
-        let Some(sel) = self.selected.clone() else {
-            return;
-        };
-        self.session.host().with_tree_mut(|tree| {
-            if let Some(node) = tree.get_mut(&NodeId::new(&sel)) {
-                if node.type_name == "AnimationPlayer" {
-                    node.props
-                        .insert("library".to_string(), PropValue::Str(res.to_string()));
-                }
+        self.with_selected_node_mut(|node| {
+            if node.type_name == "AnimationPlayer" {
+                node.props
+                    .insert("library".to_string(), PropValue::Str(res.to_string()));
             }
         });
     }

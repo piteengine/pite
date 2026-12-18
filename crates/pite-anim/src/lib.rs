@@ -32,6 +32,12 @@ impl Default for AnimationLibrary {
     }
 }
 
+impl AnimationLibrary {
+    pub fn first_clip_name(&self) -> String {
+        self.clips.keys().next().cloned().unwrap_or_default()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnimationClip {
     pub duration: f64,

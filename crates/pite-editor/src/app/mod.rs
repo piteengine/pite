@@ -506,6 +506,17 @@ impl EditorApp {
         ctx.copy_text(lines.join("\n"));
         self.log("debug info copied to clipboard.".to_string());
     }
+
+    pub(super) fn with_selected_node_mut<R>(
+        &mut self,
+        f: impl FnOnce(&mut pite_core::Node) -> R,
+    ) -> Option<R> {
+        let sel = self.selected.clone()?;
+
+        self.session
+            .host()
+            .with_tree_mut(|tree| tree.get_mut(&pite_core::NodeId::new(&sel)).map(f))
+    }
 }
 
 pub(in crate::app) struct DragPreview {

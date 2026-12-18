@@ -82,3 +82,16 @@ impl Default for AnimEditorState {
         }
     }
 }
+
+impl AnimEditorState {
+    pub fn change_library(&mut self, lib: AnimationLibrary, path: String) {
+        self.selected_clip = lib.first_clip_name();
+        self.library = Some(lib);
+        self.library_res_path = Some(path);
+        self.dirty = false;
+        self.playhead = 0.0;
+        self.preview_playing = false;
+        self.selected_track = None;
+        self.selected_keyframe = None;
+    }
+}
