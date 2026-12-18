@@ -18,21 +18,22 @@ pub fn eval_bezier_track(keyframes: &[BezierKeyframe], time: f64) -> Option<f64>
         return Some(last.value);
     }
 
+    // INVARIANT: 0 < idx < keyframes.len()
+    // keyframes are sorted by time, and the check above already covered edge cases
     let idx = keyframes.partition_point(|k| k.time <= time);
-    let k0_idx = idx.checked_sub(1)?;
-    let k0 = &keyframes[k0_idx];
-    let k1 = keyframes.get(idx)?;
+    let last_key = &keyframes[idx - 1];
+    let next_key = &keyframes[idx];
 
-    if time == k0.time {
-        return Some(k0.value);
+    if time == last_key.time {
+        return Some(last_key.value);
     }
 
     let abs_handle =
         |base_t: f64, base_v: f64, offset: [f64; 2]| [base_t + offset[0], base_v + offset[1]];
-    let p0 = [k0.time, k0.value];
-    let c0 = abs_handle(k0.time, k0.value, k0.out_handle);
-    let c1 = abs_handle(k1.time, k1.value, k1.in_handle);
-    let p1 = [k1.time, k1.value];
+    let p0 = [last_key.time, last_key.value];
+    let c0 = abs_handle(last_key.time, last_key.value, last_key.out_handle);
+    let c1 = abs_handle(next_key.time, next_key.value, next_key.in_handle);
+    let p1 = [next_key.time, next_key.value];
     Some(solve_bezier_y_at_t(p0, c0, c1, p1, time))
 }
 
@@ -61,25 +62,28 @@ pub fn eval_property_track(
         return Some(last.value.clone());
     }
 
+    // INVARIANT: 0 < idx < keyframes.len()
+    // keyframes are sorted by time, and the check above already covered edge cases
     let idx = keyframes.partition_point(|k| k.time <= time);
-    let k1_idx = idx.checked_sub(1)?;
-    let k1 = &keyframes[k1_idx];
-    let k2 = keyframes.get(idx)?;
-    let dt = k2.time - k1.time;
+    let last_key = &keyframes[idx - 1];
+    let next_key = &keyframes[idx];
+    // INVARIANT: dt > 0
+    // partition_point() always keeps time between these keys, they can't match by time
+    let dt = next_key.time - last_key.time;
 
-    if dt <= 0.0 {
-        return Some(k1.value.clone());
-    }
-
-    let t = (time - k1.time) / dt;
+    let t = (time - last_key.time) / dt;
     match interpolation {
-        Interpolation::Nearest => Some(k1.value.clone()),
-        Interpolation::Linear => Some(blend_animated_values(&k1.value, &k2.value, t)),
+        Interpolation::Nearest => Some(last_key.value.clone()),
+        Interpolation::Linear => Some(blend_animated_values(&last_key.value, &next_key.value, t)),
         Interpolation::Cubic => {
-            let k0 = idx.checked_sub(2).map_or(k1, |i| &keyframes[i]);
-            let k3 = keyframes.get(idx + 1).unwrap_or(k2);
+            let k0 = idx.checked_sub(2).map_or(last_key, |i| &keyframes[i]);
+            let k3 = keyframes.get(idx + 1).unwrap_or(next_key);
             Some(catmull_rom_anim_values(
-                &k0.value, &k1.value, &k2.value, &k3.value, t,
+                &k0.value,
+                &last_key.value,
+                &next_key.value,
+                &k3.value,
+                t,
             ))
         }
     }
@@ -335,6 +339,37 @@ fn catmull_rom_scalar(prev: f64, from: f64, to: f64, next: f64, t: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::BezierHandleMode;
+    use std::assert_matches;
+
+    #[test]
+    fn bezier_matches_exact_keyframe() {
+        let keyframes = vec![
+            BezierKeyframe {
+                time: 0.0,
+                value: 0.0,
+                in_handle: [0.0, 0.0],
+                out_handle: [0.333_333, 0.333_333],
+                mode: BezierHandleMode::Free,
+            },
+            BezierKeyframe {
+                time: 1.0,
+                value: 1.0,
+                in_handle: [-0.333_333, -0.333_333],
+                out_handle: [0.0, 0.0],
+                mode: BezierHandleMode::Free,
+            },
+            BezierKeyframe {
+                time: 2.0,
+                value: 2.0,
+                in_handle: [0.0, 0.0],
+                out_handle: [0.0, 0.0],
+                mode: BezierHandleMode::Free,
+            },
+        ];
+
+        let val = eval_bezier_track(&keyframes, 1.0).expect("value at t = 1");
+        assert!(val == 1.0);
+    }
 
     #[test]
     fn bezier_linear_handles_match_midpoint() {
@@ -404,6 +439,47 @@ mod tests {
     }
 
     #[test]
+    fn property_returns_none_for_empty() {
+        let keyframes: Vec<PropertyKeyframe> = vec![];
+        assert_eq!(
+            eval_property_track(
+                &keyframes,
+                Interpolation::Cubic,
+                UpdateMode::Continuous,
+                0.0,
+                None
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn property_returns_first_value_before_start() {
+        let keyframes = vec![
+            PropertyKeyframe {
+                time: 1.0,
+                value: PropValue::Int(0),
+            },
+            PropertyKeyframe {
+                time: 2.0,
+                value: PropValue::Int(10),
+            },
+        ];
+
+        assert_eq!(
+            eval_property_track(
+                &keyframes,
+                Interpolation::Cubic,
+                UpdateMode::Continuous,
+                0.0,
+                None
+            )
+            .unwrap(),
+            PropValue::Int(0)
+        );
+    }
+
+    #[test]
     fn property_nearest_linear_cubic_and_discrete_modes() {
         let vec_keys = vec![
             PropertyKeyframe {
@@ -450,13 +526,11 @@ mod tests {
             None,
         )
         .expect("cubic value");
-        match cubic_val {
-            PropValue::Vec2(x, y) => {
-                assert!((x - 4.375).abs() < 1e-9, "expected x=4.375, got {x}");
-                assert!((y - 11.25).abs() < 1e-9, "expected y=11.25, got {y}");
-            }
-            other => panic!("expected Vec2, got {other:?}"),
-        }
+
+        assert_matches!(cubic_val, PropValue::Vec2(_, _));
+        let (x, y) = cubic_val.as_vec2().unwrap();
+        assert!((x - 4.375).abs() < 1e-9, "expected x=4.375, got {x}");
+        assert!((y - 11.25).abs() < 1e-9, "expected y=11.25, got {y}");
 
         let color_keys = vec![
             PropertyKeyframe {
