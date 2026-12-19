@@ -154,21 +154,33 @@ fn add_dir_recursive<W: Write + Seek>(
     Ok(())
 }
 
-/// Write a single-file packed executable at `out_exe` combining `stub_src`,
+/// Inputs required to assemble a single-file packed executable.
+pub struct PackParams<'a> {
+    pub root: &'a Path,
+    pub out_exe: &'a Path,
+    pub stub_src: &'a Path,
+    pub player_src: &'a Path,
+    pub player_bin_name: &'a str,
+    pub main_scene: &'a str,
+    pub files: &'a [PathBuf],
+    pub staged_python: Option<&'a StagedBundle>,
+    pub python_stage_root: Option<&'a Path>,
+}
+
+/// Write a single-file packed executable at `params.out_exe` combining `stub_src`,
 /// `player_src`, optional `staged_python`, and all `game/` files.
-#[allow(clippy::too_many_arguments)]
-pub fn write_packed_executable(
-    root: &Path,
-    out_exe: &Path,
-    stub_src: &Path,
-    player_src: &Path,
-    player_bin_name: &str,
-    main_scene: &str,
-    files: &[PathBuf],
-    staged_python: Option<&StagedBundle>,
-    python_stage_root: Option<&Path>,
-    progress: &mut dyn Progress,
-) -> Result<()> {
+pub fn write_packed_executable(params: PackParams<'_>, progress: &mut dyn Progress) -> Result<()> {
+    let PackParams {
+        root,
+        out_exe,
+        stub_src,
+        player_src,
+        player_bin_name,
+        main_scene,
+        files,
+        staged_python,
+        python_stage_root,
+    } = params;
     let stub_bytes = std::fs::read(stub_src)
         .map_err(|e| io_err(format!("cannot open {}", stub_src.display()), e))?;
     let zip_offset = stub_bytes.len() as u64;

@@ -68,12 +68,13 @@ impl EditorApp {
                                 self.show_track_splitter(ui, layout.avail_h, layout.max_track_w);
                                 let (ds_mutated, ds_committed) = self.show_dopesheet(
                                     ui,
-                                    &lib,
-                                    &mut edited_clip,
-                                    &node_groups,
-                                    &row_y_for_track,
-                                    layout.timeline_w,
-                                    layout.avail_h,
+                                    &mut super::dopesheet::DopesheetCtx {
+                                        lib: &lib,
+                                        clip: &mut edited_clip,
+                                        node_groups: &node_groups,
+                                        row_y_for_track: &row_y_for_track,
+                                        size: egui::vec2(layout.timeline_w, layout.avail_h),
+                                    },
                                 );
                                 mutated |= ds_mutated;
                                 committed_drag = ds_committed;

@@ -195,15 +195,7 @@ pub trait Renderer2D {
             if cmd.color == [255, 255, 255, 255] {
                 self.draw_sprite_uv(cmd.texture, uv, size_px, cmd.pos, cmd.rotation, cmd.z_index)
             } else {
-                self.draw_sprite_uv_tinted(
-                    cmd.texture,
-                    uv,
-                    size_px,
-                    cmd.pos,
-                    cmd.rotation,
-                    cmd.z_index,
-                    cmd.color,
-                )
+                self.draw_sprite_uv_tinted(cmd)
             }
         } else {
             self.draw_sprite_tinted(
@@ -270,32 +262,16 @@ pub trait Renderer2D {
         rotation: f64,
         z_index: i32,
     ) -> Result<()> {
-        self.draw_sprite_uv_tinted(
-            texture,
-            uv,
-            size_px,
-            pos,
-            rotation,
-            z_index,
-            [255, 255, 255, 255],
-        )
+        let mut cmd = DrawSpriteCmd::new(texture, pos);
+        cmd.uv = Some(uv);
+        cmd.size_px = Some(size_px);
+        cmd.rotation = rotation;
+        cmd.z_index = z_index;
+        self.draw_sprite_uv_tinted(cmd)
     }
-    /// Draw `texture` using pre-resolved normalized `uv` rect `[u_min, v_min, u_max, v_max]`
-    /// and pixel dimensions `size_px: (f32, f32)` modulated by `color` (RGBA).
-    // Intentional: Item is private and arguments are semantically separated.
-    #[allow(clippy::too_many_arguments)]
-    fn draw_sprite_uv_tinted(
-        &mut self,
-        texture: &str,
-        uv: [f32; 4],
-        size_px: (f32, f32),
-        pos: (f64, f64),
-        rotation: f64,
-        z_index: i32,
-        color: [u8; 4],
-    ) -> Result<()> {
-        let _ = (uv, size_px, color);
-        self.draw_sprite_layered(texture, None, pos, rotation, z_index)
+    /// Draw a sprite using pre-resolved UV coordinates and tint from `cmd`.
+    fn draw_sprite_uv_tinted(&mut self, cmd: DrawSpriteCmd<'_>) -> Result<()> {
+        self.draw_sprite_layered(cmd.texture, cmd.frame, cmd.pos, cmd.rotation, cmd.z_index)
     }
     fn draw_text(&mut self, text: &str, pos: (f64, f64), size: f32, color: [u8; 4]) -> Result<()>;
     fn draw_text_layered(

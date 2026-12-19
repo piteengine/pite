@@ -410,15 +410,17 @@ fn export_packed(
     files.sort();
     let out_exe = out.join(bin_name);
     pack::write_packed_executable(
-        root,
-        &out_exe,
-        &stub_src,
-        &binary_src,
-        bin_name,
-        &manifest.project.main_scene,
-        &files,
-        staged.as_ref(),
-        staged.as_ref().map(|_| stage_root.as_path()),
+        pack::PackParams {
+            root,
+            out_exe: &out_exe,
+            stub_src: &stub_src,
+            player_src: &binary_src,
+            player_bin_name: bin_name,
+            main_scene: &manifest.project.main_scene,
+            files: &files,
+            staged_python: staged.as_ref(),
+            python_stage_root: staged.as_ref().map(|_| stage_root.as_path()),
+        },
         progress,
     )?;
 

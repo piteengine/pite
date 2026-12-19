@@ -30,17 +30,19 @@ impl GameSession {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_tilemap(
         &mut self,
         r: &mut dyn Renderer2D,
-        id: &str,
-        pos: (f64, f64),
-        use_texture_normal: bool,
-        z_index: i32,
-        y_sort: bool,
-        cam: (f64, f64),
+        draw: TileMapDraw<'_>,
     ) -> Result<()> {
+        let TileMapDraw {
+            id,
+            pos,
+            use_texture_normal,
+            z_index,
+            y_sort,
+            cam,
+        } = draw;
         let current_version = self.host.get_tilemap_version(id);
         let needs_bake = self
             .tilemap_cache
@@ -81,20 +83,19 @@ impl GameSession {
                 continue;
             }
             let layer_z = z_index + layer_idx as i32;
+            let ctx = ChunkDrawCtx {
+                sheet_str: &baked.sheet_str,
+                normal_texture: normal_texture.as_deref(),
+                tile_size: (tile_w, tile_h),
+                pos,
+                layer_z,
+                y_sort,
+            };
             if view_chunk_count < layer.chunks.len() {
                 for chunk_row in min_chunk_row..=max_chunk_row {
                     for chunk_col in min_chunk_col..=max_chunk_col {
                         if let Some(chunk) = layer.chunks.get(&(chunk_col, chunk_row)) {
-                            draw_chunk_tiles(
-                                r,
-                                &baked.sheet_str,
-                                normal_texture.as_deref(),
-                                chunk,
-                                (tile_w, tile_h),
-                                pos,
-                                layer_z,
-                                y_sort,
-                            )?;
+                            draw_chunk_tiles(r, chunk, &ctx)?;
                         }
                     }
                 }
@@ -105,16 +106,7 @@ impl GameSession {
                         && chunk_row >= min_chunk_row
                         && chunk_row <= max_chunk_row
                     {
-                        draw_chunk_tiles(
-                            r,
-                            &baked.sheet_str,
-                            normal_texture.as_deref(),
-                            chunk,
-                            (tile_w, tile_h),
-                            pos,
-                            layer_z,
-                            y_sort,
-                        )?;
+                        draw_chunk_tiles(r, chunk, &ctx)?;
                     }
                 }
             }
@@ -154,27 +146,40 @@ impl GameSession {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn draw_chunk_tiles(
-    r: &mut dyn Renderer2D,
-    sheet_str: &str,
-    normal_texture: Option<&str>,
-    chunk: &BakedChunk,
-    (tile_w, tile_h): (f64, f64),
+pub(super) struct TileMapDraw<'a> {
+    pub(super) id: &'a str,
+    pub(super) pos: (f64, f64),
+    pub(super) use_texture_normal: bool,
+    pub(super) z_index: i32,
+    pub(super) y_sort: bool,
+    pub(super) cam: (f64, f64),
+}
+
+struct ChunkDrawCtx<'a> {
+    sheet_str: &'a str,
+    normal_texture: Option<&'a str>,
+    tile_size: (f64, f64),
     pos: (f64, f64),
     layer_z: i32,
     y_sort: bool,
+}
+
+fn draw_chunk_tiles(
+    r: &mut dyn Renderer2D,
+    chunk: &BakedChunk,
+    ctx: &ChunkDrawCtx<'_>,
 ) -> Result<()> {
+    let (tile_w, tile_h) = ctx.tile_size;
     for tile in &chunk.tiles {
         let mut cmd = pite_render::DrawSpriteCmd::new(
-            sheet_str,
-            (pos.0 + tile.local_x, pos.1 + tile.local_y),
+            ctx.sheet_str,
+            (ctx.pos.0 + tile.local_x, ctx.pos.1 + tile.local_y),
         );
         cmd.uv = Some(tile.uv);
         cmd.size_px = Some((tile_w as f32, tile_h as f32));
-        cmd.z_index = layer_z;
-        cmd.y_sort = y_sort;
-        cmd.normal_texture = normal_texture;
+        cmd.z_index = ctx.layer_z;
+        cmd.y_sort = ctx.y_sort;
+        cmd.normal_texture = ctx.normal_texture;
         r.submit_sprite(cmd)?;
     }
     Ok(())

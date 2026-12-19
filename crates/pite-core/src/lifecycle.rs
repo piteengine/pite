@@ -9,9 +9,3 @@ pub trait LifecycleSink {
 
     fn on_process(&mut self, _node: &NodeId, _delta: f32) {}
 }
-
-#[allow(dead_code)]
-#[derive(Debug, Default)]
-pub struct NoopSink;
-
-impl LifecycleSink for NoopSink {}

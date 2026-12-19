@@ -104,7 +104,6 @@ impl GameSession {
             match slot.backend.reload() {
                 Ok(()) => {
                     slot.errored = false;
-                    slot.has_ready = slot.backend.has_ready();
                     slot.has_process = slot.backend.has_process();
                     slot.has_physics_process = slot.backend.has_physics_process();
                     slot.has_draw = slot.backend.has_draw();

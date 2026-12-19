@@ -5,7 +5,6 @@
 use eframe::egui;
 use egui_phosphor::regular;
 
-#[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
     Play,
@@ -24,11 +23,6 @@ pub enum Icon {
     Audio,
     File,
     Trash,
-    Copy,
-    Scissors,
-    Pencil,
-    Search,
-    Revert,
     CaretRight,
     CaretDown,
     // Node types:
@@ -77,11 +71,6 @@ impl Icon {
             Self::Audio => regular::SPEAKER_HIGH,
             Self::File => regular::FILE,
             Self::Trash => regular::TRASH,
-            Self::Copy => regular::COPY,
-            Self::Scissors => regular::SCISSORS,
-            Self::Pencil => regular::PENCIL_SIMPLE,
-            Self::Search => regular::MAGNIFYING_GLASS,
-            Self::Revert => regular::ARROW_COUNTER_CLOCKWISE,
             Self::CaretRight => regular::CARET_RIGHT,
             Self::CaretDown => regular::CARET_DOWN,
             Self::Node => regular::CIRCLE,

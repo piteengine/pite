@@ -173,17 +173,11 @@ fn queue_rect_line_text_uv_and_cache_methods_work() {
         .queue_rect_layered((4.0, 4.0), (10.0, 10.0), [0, 255, 0, 128], 2);
     r.shared
         .queue_line_layered((0.0, 0.0), (20.0, 0.0), [0, 0, 255, 255], 2.0, 3);
-    r.shared
-        .queue_sprite_uv(
-            "__white__",
-            [0.0, 0.0, 1.0, 1.0],
-            (16.0, 16.0),
-            (8.0, 8.0),
-            0.0,
-            1,
-            [255, 255, 255, 255],
-        )
-        .unwrap();
+    let mut sprite_cmd = crate::DrawSpriteCmd::new("__white__", (8.0, 8.0));
+    sprite_cmd.uv = Some([0.0, 0.0, 1.0, 1.0]);
+    sprite_cmd.size_px = Some((16.0, 16.0));
+    sprite_cmd.z_index = 1;
+    r.shared.queue_sprite_uv(sprite_cmd).unwrap();
     r.shared
         .draw_text_queued_layered("hi", (12.0, 12.0), 14.0, [255, 255, 255, 255], 4);
     let batches = r.shared.build((64, 64));

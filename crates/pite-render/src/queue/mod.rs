@@ -330,30 +330,22 @@ impl SharedQueue {
         self.queue_sprite_cmd(cmd)
     }
 
-    // Intentional: Item is private and arguments are semantically separated.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn queue_sprite_uv(
-        &mut self,
-        texture: &str,
-        uv: [f32; 4],
-        size_px: (f32, f32),
-        world: (f64, f64),
-        rotation: f32,
-        z_index: i32,
-        color: [u8; 4],
-    ) -> Result<()> {
+    pub(crate) fn queue_sprite_uv(&mut self, cmd: DrawSpriteCmd<'_>) -> Result<()> {
+        let (Some(uv), Some(size_px)) = (cmd.uv, cmd.size_px) else {
+            return Ok(());
+        };
         let order = self.next_order();
-        let texture_id = self.texture_id_for(texture);
+        let texture_id = self.texture_id_for(cmd.texture);
         let clip_rect = self.current_clip();
         self.queue_list.push(QueuedSprite {
             texture_id,
-            world,
+            world: cmd.pos,
             size_world: None,
             size_px: Some((size_px.0.round() as u32, size_px.1.round() as u32)),
             uv,
-            rotation,
-            color,
-            z_index,
+            rotation: cmd.rotation as f32,
+            color: cmd.color,
+            z_index: cmd.z_index,
             order,
             clip_rect,
             blend_mode: crate::BlendMode::Normal,
@@ -419,13 +411,15 @@ impl SharedQueue {
             );
             self.lighting.write_uniforms(
                 &self.queue,
-                self.cam,
-                self.zoom,
-                scene_size,
-                &env,
-                &self.point_lights,
-                &self.dir_lights,
-                &self.occluders,
+                &crate::lighting::LightFrame {
+                    cam: self.cam,
+                    zoom: self.zoom,
+                    scene_size,
+                    env: &env,
+                    points: &self.point_lights,
+                    dirs: &self.dir_lights,
+                    occluders: &self.occluders,
+                },
             );
             self.lighting.encode(&mut encoder);
         }

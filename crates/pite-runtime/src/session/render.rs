@@ -713,7 +713,17 @@ impl GameSession {
                 z_index,
                 y_sort,
             } => {
-                self.draw_tilemap(r, &id, pos, use_texture_normal, z_index, y_sort, cam)?;
+                self.draw_tilemap(
+                    r,
+                    super::render_tilemap::TileMapDraw {
+                        id: &id,
+                        pos,
+                        use_texture_normal,
+                        z_index,
+                        y_sort,
+                        cam,
+                    },
+                )?;
             }
         }
         Ok(())

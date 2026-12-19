@@ -13,18 +13,26 @@ use super::super::EditorApp;
 use super::timeline::{sort_track_keyframes, track_keyframe_times, ROW_H, RULER_H};
 use crate::theme;
 
+pub(super) struct DopesheetCtx<'a> {
+    pub(super) lib: &'a AnimationLibrary,
+    pub(super) clip: &'a mut AnimationClip,
+    pub(super) node_groups: &'a [(String, Vec<usize>)],
+    pub(super) row_y_for_track: &'a [(usize, f32)],
+    pub(super) size: egui::Vec2,
+}
+
 impl EditorApp {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn show_dopesheet(
         &mut self,
         ui: &mut egui::Ui,
-        lib: &AnimationLibrary,
-        edited_clip: &mut AnimationClip,
-        node_groups: &[(String, Vec<usize>)],
-        row_y_for_track: &[(usize, f32)],
-        timeline_w: f32,
-        avail_h: f32,
+        ctx: &mut DopesheetCtx<'_>,
     ) -> (bool, bool) {
+        let lib = ctx.lib;
+        let edited_clip = &mut *ctx.clip;
+        let node_groups = ctx.node_groups;
+        let row_y_for_track = ctx.row_y_for_track;
+        let timeline_w = ctx.size.x;
+        let avail_h = ctx.size.y;
         let mut mutated = false;
         let mut committed_drag = false;
 
@@ -98,13 +106,15 @@ impl EditorApp {
                         let body_painter = ui.painter_at(rect.with_min_y(rect.top() + RULER_H));
                         draw_dopesheet_tracks(
                             &body_painter,
-                            rect,
                             edited_clip,
-                            row_y_for_track,
-                            self.anim_editor.pan_time,
-                            self.anim_editor.zoom_px_per_sec,
-                            self.anim_editor.selected_track,
-                            self.anim_editor.selected_keyframe,
+                            &TrackViewState {
+                                rect,
+                                row_y_for_track,
+                                pan_time: self.anim_editor.pan_time,
+                                zoom: self.anim_editor.zoom_px_per_sec,
+                                selected_track: self.anim_editor.selected_track,
+                                selected_keyframe: self.anim_editor.selected_keyframe,
+                            },
                         );
                     });
             },
@@ -357,17 +367,24 @@ fn draw_dopesheet_grid(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn draw_dopesheet_tracks(
-    painter: &egui::Painter,
+struct TrackViewState<'a> {
     rect: egui::Rect,
-    clip: &AnimationClip,
-    row_y_for_track: &[(usize, f32)],
+    row_y_for_track: &'a [(usize, f32)],
     pan_time: f64,
     zoom: f32,
     selected_track: Option<usize>,
     selected_keyframe: Option<usize>,
-) {
+}
+
+fn draw_dopesheet_tracks(painter: &egui::Painter, clip: &AnimationClip, view: &TrackViewState<'_>) {
+    let TrackViewState {
+        rect,
+        row_y_for_track,
+        pan_time,
+        zoom,
+        selected_track,
+        selected_keyframe,
+    } = *view;
     let span_color = egui::Color32::from_white_alpha(45);
     for (t_idx, rel_y) in row_y_for_track {
         let y = rect.top() + *rel_y;

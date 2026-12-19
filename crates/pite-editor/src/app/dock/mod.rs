@@ -89,11 +89,13 @@ impl EditorApp {
             );
             self.handle_tab_interactions(
                 ui,
-                &resp,
-                tab,
-                DockSlot::Center,
-                idx,
-                &plugin_titles,
+                tabs::TabItem {
+                    resp: &resp,
+                    tab,
+                    slot: DockSlot::Center,
+                    idx,
+                    plugin_titles: &plugin_titles,
+                },
                 &mut actions,
             );
             if resp.clicked() {

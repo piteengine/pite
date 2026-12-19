@@ -59,8 +59,6 @@ pub struct AssetDndPayload {
 pub struct DirEntry {
     pub name: String,
     pub rel_path: String,
-    #[allow(dead_code)]
-    pub is_dir: bool,
 }
 
 fn split_stem_ext(name: &str) -> (&str, String) {
@@ -109,13 +107,11 @@ pub fn list_asset_dir(root: &Path, rel_dir: &str) -> (Vec<DirEntry>, Vec<DirEntr
             folders.push(DirEntry {
                 name,
                 rel_path: child_rel,
-                is_dir: true,
             });
         } else {
             files.push(DirEntry {
                 name,
                 rel_path: child_rel,
-                is_dir: false,
             });
         }
     }

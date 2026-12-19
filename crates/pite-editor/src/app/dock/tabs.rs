@@ -10,6 +10,22 @@ use super::super::{apply_menu_text_style, EditorApp};
 use super::layout::{DockSlot, DockTab, DockTabDndPayload};
 use super::DockAction;
 
+pub(super) struct SlotTabBarCtx<'a> {
+    pub(super) slot: DockSlot,
+    pub(super) tabs: &'a [DockTab],
+    pub(super) active_idx: usize,
+    pub(super) is_bottom_collapsed: bool,
+    pub(super) plugin_titles: &'a HashMap<String, String>,
+}
+
+pub(super) struct TabItem<'a> {
+    pub(super) resp: &'a egui::Response,
+    pub(super) tab: &'a DockTab,
+    pub(super) slot: DockSlot,
+    pub(super) idx: usize,
+    pub(super) plugin_titles: &'a HashMap<String, String>,
+}
+
 impl EditorApp {
     /// Draw a borderless underline tab button matching dock panel tab styling.
     pub(crate) fn draw_underline_tab(ui: &mut egui::Ui, selected: bool, label: &str) -> bool {
@@ -63,11 +79,13 @@ impl EditorApp {
                 .show(ui, |ui| {
                     self.show_slot_tab_bar(
                         ui,
-                        slot,
-                        &tabs,
-                        active_idx,
-                        is_bottom_collapsed,
-                        plugin_titles,
+                        &SlotTabBarCtx {
+                            slot,
+                            tabs: &tabs,
+                            active_idx,
+                            is_bottom_collapsed,
+                            plugin_titles,
+                        },
                         actions,
                     );
                 });
@@ -81,11 +99,13 @@ impl EditorApp {
 
         self.show_slot_tab_bar(
             ui,
-            slot,
-            &tabs,
-            active_idx,
-            is_bottom_collapsed,
-            plugin_titles,
+            &SlotTabBarCtx {
+                slot,
+                tabs: &tabs,
+                active_idx,
+                is_bottom_collapsed,
+                plugin_titles,
+            },
             actions,
         );
         if !is_bottom_collapsed {
@@ -93,17 +113,19 @@ impl EditorApp {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn show_slot_tab_bar(
         &mut self,
         ui: &mut egui::Ui,
-        slot: DockSlot,
-        tabs: &[DockTab],
-        active_idx: usize,
-        is_bottom_collapsed: bool,
-        plugin_titles: &HashMap<String, String>,
+        ctx: &SlotTabBarCtx<'_>,
         actions: &mut Vec<DockAction>,
     ) {
+        let SlotTabBarCtx {
+            slot,
+            tabs,
+            active_idx,
+            is_bottom_collapsed,
+            plugin_titles,
+        } = *ctx;
         let active_tab = &tabs[active_idx];
         ui.horizontal(|ui| {
             for (idx, tab) in tabs.iter().enumerate() {
@@ -136,7 +158,17 @@ impl EditorApp {
                         egui::Stroke::new(2.0, crate::theme::ACCENT),
                     );
                 }
-                self.handle_tab_interactions(ui, &resp, tab, slot, idx, plugin_titles, actions);
+                self.handle_tab_interactions(
+                    ui,
+                    TabItem {
+                        resp: &resp,
+                        tab,
+                        slot,
+                        idx,
+                        plugin_titles,
+                    },
+                    actions,
+                );
                 if resp.clicked() {
                     actions.push(DockAction::Select(slot, idx));
                 }
@@ -193,17 +225,19 @@ impl EditorApp {
         });
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn handle_tab_interactions(
         &self,
         ui: &egui::Ui,
-        resp: &egui::Response,
-        tab: &DockTab,
-        slot: DockSlot,
-        idx: usize,
-        plugin_titles: &HashMap<String, String>,
+        item: TabItem<'_>,
         actions: &mut Vec<DockAction>,
     ) {
+        let TabItem {
+            resp,
+            tab,
+            slot,
+            idx,
+            plugin_titles,
+        } = item;
         if resp.drag_started() {
             egui::DragAndDrop::set_payload(ui.ctx(), DockTabDndPayload { tab: tab.clone() });
         }

@@ -232,6 +232,16 @@ pub(crate) struct LightingPass {
     pipeline: wgpu::RenderPipeline,
 }
 
+pub(crate) struct LightFrame<'a> {
+    pub(crate) cam: (f64, f64),
+    pub(crate) zoom: f64,
+    pub(crate) scene_size: (u32, u32),
+    pub(crate) env: &'a RenderEnvironment,
+    pub(crate) points: &'a [PointLightCmd],
+    pub(crate) dirs: &'a [DirectionalLightCmd],
+    pub(crate) occluders: &'a [LightOccluderCmd],
+}
+
 impl LightingPass {
     pub(crate) fn new(device: &wgpu::Device, initial_size: (u32, u32)) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -361,18 +371,16 @@ impl LightingPass {
         &self.light_view
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn write_uniforms(
-        &self,
-        queue: &wgpu::Queue,
-        cam: (f64, f64),
-        zoom: f64,
-        scene_size: (u32, u32),
-        env: &RenderEnvironment,
-        points: &[PointLightCmd],
-        dirs: &[DirectionalLightCmd],
-        occluders: &[LightOccluderCmd],
-    ) {
+    pub(crate) fn write_uniforms(&self, queue: &wgpu::Queue, frame: &LightFrame<'_>) {
+        let LightFrame {
+            cam,
+            zoom,
+            scene_size,
+            env,
+            points,
+            dirs,
+            occluders,
+        } = *frame;
         let mut u = LightUniforms {
             cam: [cam.0 as f32, cam.1 as f32],
             zoom: zoom as f32,

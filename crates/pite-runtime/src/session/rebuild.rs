@@ -9,8 +9,6 @@ pub struct InstanceSlot {
     pub file: Option<PathBuf>,
     pub backend: Box<dyn ScriptBackend>,
     pub errored: bool,
-    #[allow(dead_code)]
-    pub has_ready: bool,
     pub has_process: bool,
     pub has_physics_process: bool,
     pub has_draw: bool,
@@ -214,7 +212,6 @@ impl GameSession {
                             file: file_opt,
                             backend,
                             errored,
-                            has_ready,
                             has_process,
                             has_physics_process,
                             has_draw,

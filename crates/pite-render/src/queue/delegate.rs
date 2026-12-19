@@ -81,29 +81,16 @@ macro_rules! delegate_renderer2d_to_shared {
             rotation: f64,
             z_index: i32,
         ) -> anyhow::Result<()> {
-            self.draw_sprite_uv_tinted(
-                texture,
-                uv,
-                size_px,
-                pos,
-                rotation,
-                z_index,
-                [255, 255, 255, 255],
-            )
+            let mut cmd = crate::DrawSpriteCmd::new(texture, pos);
+            cmd.uv = Some(uv);
+            cmd.size_px = Some(size_px);
+            cmd.rotation = rotation;
+            cmd.z_index = z_index;
+            self.draw_sprite_uv_tinted(cmd)
         }
 
-        fn draw_sprite_uv_tinted(
-            &mut self,
-            texture: &str,
-            uv: [f32; 4],
-            size_px: (f32, f32),
-            pos: (f64, f64),
-            rotation: f64,
-            z_index: i32,
-            color: [u8; 4],
-        ) -> anyhow::Result<()> {
-            self.shared
-                .queue_sprite_uv(texture, uv, size_px, pos, rotation as f32, z_index, color)
+        fn draw_sprite_uv_tinted(&mut self, cmd: crate::DrawSpriteCmd<'_>) -> anyhow::Result<()> {
+            self.shared.queue_sprite_uv(cmd)
         }
 
         fn draw_rect(

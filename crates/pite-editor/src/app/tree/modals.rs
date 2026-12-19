@@ -67,14 +67,18 @@ impl EditorApp {
                     .show(ui, |ui| {
                         render_node_hierarchy(
                             ui,
-                            &schemas,
-                            &hierarchy,
-                            &search_lower,
-                            false,
-                            &mut modal.expanded,
-                            &mut modal.selected_type,
-                            &mut modal.name,
-                            &mut create,
+                            &HierarchyCtx {
+                                schemas: &schemas,
+                                items: &hierarchy,
+                                search: &search_lower,
+                                parent_matched: false,
+                            },
+                            &mut NodePickerState {
+                                expanded: &mut modal.expanded,
+                                selected_type: &mut modal.selected_type,
+                                name: &mut modal.name,
+                                create: &mut create,
+                            },
                         );
                     });
 
@@ -631,18 +635,35 @@ pub(in crate::app) fn is_same_scene_path(a: &std::path::Path, b: &std::path::Pat
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+struct HierarchyCtx<'a> {
+    schemas: &'a pite_core::NodeSchemaRegistry,
+    items: &'a [NodeTypeInfo],
+    search: &'a str,
+    parent_matched: bool,
+}
+
+struct NodePickerState<'a> {
+    expanded: &'a mut HashSet<String>,
+    selected_type: &'a mut String,
+    name: &'a mut String,
+    create: &'a mut bool,
+}
+
 fn render_node_hierarchy(
     ui: &mut egui::Ui,
-    schemas: &pite_core::NodeSchemaRegistry,
-    items: &[NodeTypeInfo],
-    search: &str,
-    parent_matched: bool,
-    expanded: &mut HashSet<String>,
-    selected_type: &mut String,
-    name: &mut String,
-    create: &mut bool,
+    ctx: &HierarchyCtx<'_>,
+    state: &mut NodePickerState<'_>,
 ) {
+    let HierarchyCtx {
+        schemas,
+        items,
+        search,
+        parent_matched,
+    } = *ctx;
+    let expanded = &mut *state.expanded;
+    let selected_type = &mut *state.selected_type;
+    let name = &mut *state.name;
+    let create = &mut *state.create;
     for item in items {
         let self_matches =
             search.is_empty() || parent_matched || node_type_self_matches(item, search);
@@ -740,14 +761,18 @@ fn render_node_hierarchy(
             ui.indent(&item.type_name, |ui| {
                 render_node_hierarchy(
                     ui,
-                    schemas,
-                    &item.children,
-                    search,
-                    self_matches,
-                    expanded,
-                    selected_type,
-                    name,
-                    create,
+                    &HierarchyCtx {
+                        schemas,
+                        items: &item.children,
+                        search,
+                        parent_matched: self_matches,
+                    },
+                    &mut NodePickerState {
+                        expanded,
+                        selected_type,
+                        name,
+                        create,
+                    },
                 );
             });
         }

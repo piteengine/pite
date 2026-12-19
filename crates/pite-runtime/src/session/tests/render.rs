@@ -114,32 +114,25 @@ impl Renderer2D for RecordingRenderer {
     ) -> Result<()> {
         self.uv_calls
             .push((texture.to_string(), uv, size_px, pos, z_index));
-        self.draw_sprite_uv_tinted(
-            texture,
-            uv,
-            size_px,
-            pos,
-            rotation,
-            z_index,
-            [255, 255, 255, 255],
-        )
+        let mut cmd = pite_render::DrawSpriteCmd::new(texture, pos);
+        cmd.uv = Some(uv);
+        cmd.size_px = Some(size_px);
+        cmd.rotation = rotation;
+        cmd.z_index = z_index;
+        self.draw_sprite_uv_tinted(cmd)
     }
 
-    fn draw_sprite_uv_tinted(
-        &mut self,
-        texture: &str,
-        _uv: [f32; 4],
-        _size_px: (f32, f32),
-        pos: (f64, f64),
-        _rotation: f64,
-        z_index: i32,
-        color: [u8; 4],
-    ) -> Result<()> {
-        self.calls.push((texture.to_string(), None, pos));
+    fn draw_sprite_uv_tinted(&mut self, cmd: pite_render::DrawSpriteCmd<'_>) -> Result<()> {
+        self.calls.push((cmd.texture.to_string(), None, cmd.pos));
         self.layered_calls
-            .push((texture.to_string(), None, pos, z_index));
-        self.tinted_calls
-            .push((texture.to_string(), None, pos, z_index, color));
+            .push((cmd.texture.to_string(), None, cmd.pos, cmd.z_index));
+        self.tinted_calls.push((
+            cmd.texture.to_string(),
+            None,
+            cmd.pos,
+            cmd.z_index,
+            cmd.color,
+        ));
         Ok(())
     }
 
