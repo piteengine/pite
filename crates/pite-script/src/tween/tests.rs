@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Unit tests for tween interpolation, easing curves, and Python API controls.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use pite_core::NodeTree;
+
+use super::curve::{eval_curve, EaseType, TransType, TweenValue};
+use super::step::TweenStep;
 use super::*;
 
 #[test]
@@ -37,7 +44,7 @@ fn tween_interpolates_vec2_color_and_cleans_up() {
     props.insert("position", pite_core::PropValue::Vec2(0.0, 0.0));
     props.insert("modulate", pite_core::PropValue::Color(0, 0, 0, 255));
     tree.insert(pite_core::NodeDesc {
-        id: pite_core::NodeId::from("box"),
+        id: NodeId::from("box"),
         name: "box".into(),
         type_name: "Sprite2D".into(),
         parent: None,
@@ -45,42 +52,31 @@ fn tween_interpolates_vec2_color_and_cleans_up() {
         script: None,
     })
     .unwrap();
-    let host = std::sync::Arc::new(ScriptHost::new(tree));
+    let host = Arc::new(ScriptHost::new(tree));
 
     let tw = create_tween();
     {
         let mut reg = lock_tweens();
-        let entry = reg.tweens.iter_mut().find(|t| t.id == tw.id).unwrap();
-        entry.push_step(TweenStep::Property {
-            node_id: "box".into(),
-            prop: "position".into(),
-            from: None,
-            resolved_from: None,
-            to: TweenValue::Vec2(100.0, 200.0),
-            duration: 1.0,
-            ease: EaseType::In,
-            trans: TransType::Linear,
-            delay: 0.0,
-            elapsed: 0.0,
-            done: false,
-        });
+        let entry = reg.entry_mut(tw.id).unwrap();
+        entry.push_step(TweenStep::property(
+            NodeId::from("box"),
+            "position".into(),
+            TweenValue::Vec2(100.0, 200.0),
+            1.0,
+        ));
         entry.next_parallel = true;
-        entry.push_step(TweenStep::Property {
-            node_id: "box".into(),
-            prop: "modulate".into(),
-            from: None,
-            resolved_from: None,
-            to: TweenValue::Color(200, 100, 50, 255),
-            duration: 1.0,
-            ease: EaseType::In,
-            trans: TransType::Linear,
-            delay: 0.0,
-            elapsed: 0.0,
-            done: false,
-        });
+        entry.push_step(TweenStep::property(
+            NodeId::from("box"),
+            "modulate".into(),
+            TweenValue::Color(200, 100, 50, 255),
+            1.0,
+        ));
     }
 
     assert!(tw.is_running());
+    // NaN and negative deltas are ignored without poisoning elapsed time.
+    assert!(tween_tick(&host, f64::NAN).is_empty());
+    assert!(tween_tick(&host, -1.0).is_empty());
     assert!(tween_tick(&host, 0.5).is_empty());
     assert_eq!(host.get_vec2("box", "position").x, 50.0);
     assert_eq!(host.get_vec2("box", "position").y, 100.0);
@@ -102,7 +98,7 @@ fn tween_python_api_covers_curves_loops_and_playback_controls() {
     props.insert("position", pite_core::PropValue::Vec2(0.0, 0.0));
     props.insert("rotation", pite_core::PropValue::Num(0.0));
     tree.insert(pite_core::NodeDesc {
-        id: pite_core::NodeId::from("actor"),
+        id: NodeId::from("actor"),
         name: "actor".into(),
         type_name: "Node2D".into(),
         parent: None,
@@ -110,7 +106,7 @@ fn tween_python_api_covers_curves_loops_and_playback_controls() {
         script: None,
     })
     .unwrap();
-    let host = std::sync::Arc::new(ScriptHost::new(tree));
+    let host = Arc::new(ScriptHost::new(tree));
 
     let hits = Python::attach(|py| {
         let pite_mod = py.import("pite").unwrap();
@@ -194,17 +190,16 @@ fn empty_tween_survives_tick_until_steps_added() {
     crate::ensure_python_init();
     tween_clear();
 
-    let tree = pite_core::NodeTree::new();
-    let host = std::sync::Arc::new(ScriptHost::new(tree));
+    let host = Arc::new(ScriptHost::new(NodeTree::new()));
     let tw = create_tween();
 
     assert!(tween_tick(&host, 0.016).is_empty());
-    {
-        let reg = lock_tweens();
-        assert!(reg.tweens.iter().any(|t| t.id == tw.id && !t.killed));
-    }
+    assert!(lock_tweens()
+        .tweens
+        .iter()
+        .any(|t| t.id == tw.id && !t.killed));
 
-    let called = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let called = Arc::new(AtomicBool::new(false));
     let called_clone = called.clone();
     let cb: Py<PyAny> = Python::attach(|py| {
         pyo3::types::PyCFunction::new_closure(
@@ -213,7 +208,7 @@ fn empty_tween_survives_tick_until_steps_added() {
             None,
             move |_args: &Bound<'_, pyo3::types::PyTuple>,
                   _kwargs: Option<&Bound<'_, pyo3::types::PyDict>>| {
-                called_clone.store(true, std::sync::atomic::Ordering::SeqCst);
+                called_clone.store(true, Ordering::SeqCst);
             },
         )
         .unwrap()
@@ -222,16 +217,11 @@ fn empty_tween_survives_tick_until_steps_added() {
     });
     {
         let mut reg = lock_tweens();
-        let entry = reg.tweens.iter_mut().find(|t| t.id == tw.id).unwrap();
-        entry.push_step(TweenStep::Callback {
-            func: std::sync::Arc::new(cb),
-            delay: 0.0,
-            elapsed: 0.0,
-            done: false,
-        });
+        let entry = reg.entry_mut(tw.id).unwrap();
+        entry.push_step(TweenStep::callback(Arc::new(cb), 0.0));
     }
 
     assert!(tween_tick(&host, 0.016).is_empty());
-    assert!(called.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(called.load(Ordering::SeqCst));
     assert!(lock_tweens().tweens.is_empty());
 }

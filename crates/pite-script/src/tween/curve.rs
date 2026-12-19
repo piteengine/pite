@@ -126,7 +126,7 @@ pub fn eval_curve(trans: TransType, ease: EaseType, t: f64) -> f64 {
     }
 }
 
-/// Interpolatable property value for a [`PropertyTweener`].
+/// Interpolatable property value for a [`PyPropertyTweener`](super::PyPropertyTweener).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TweenValue {
     Num(f64),
