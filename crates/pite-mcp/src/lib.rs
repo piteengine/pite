@@ -17,7 +17,10 @@ use headless_mgr::HeadlessManager;
 use protocol::{initialize_result, JsonRpcRequest, JsonRpcResponse};
 
 /// Canonical Pite game-development skill embedded into the binary.
-pub const SKILL_MD: &str = include_str!("../../../skills/pite-gamedev/SKILL.md");
+pub const SKILL_MD: &str = include_str!("../embedded/SKILL.md");
+
+/// Canonical Pite scripting API overview embedded into the binary.
+pub const SCRIPTING_API_MD: &str = include_str!("../embedded/scripting-api.md");
 
 /// Shared server state passed to MCP tool handlers.
 pub struct ServerContext {

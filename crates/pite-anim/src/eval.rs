@@ -339,7 +339,6 @@ fn catmull_rom_scalar(prev: f64, from: f64, to: f64, next: f64, t: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::BezierHandleMode;
-    use std::assert_matches;
 
     #[test]
     fn bezier_matches_exact_keyframe() {
@@ -527,7 +526,7 @@ mod tests {
         )
         .expect("cubic value");
 
-        assert_matches!(cubic_val, PropValue::Vec2(_, _));
+        assert!(matches!(cubic_val, PropValue::Vec2(_, _)));
         let (x, y) = cubic_val.as_vec2().unwrap();
         assert!((x - 4.375).abs() < 1e-9, "expected x=4.375, got {x}");
         assert!((y - 11.25).abs() < 1e-9, "expected y=11.25, got {y}");

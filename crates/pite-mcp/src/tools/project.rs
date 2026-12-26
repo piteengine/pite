@@ -14,7 +14,7 @@ use crate::{resolve_confined_path, ServerContext};
 
 use super::{opt_str, req_str};
 
-const SCRIPTING_API_MD: &str = include_str!("../../../../docs/reference/scripting/index.md");
+use crate::SCRIPTING_API_MD;
 
 pub fn specs() -> Vec<ToolSpec> {
     vec![
