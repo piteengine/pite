@@ -8,7 +8,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-TEMPLATES = ["minimal-2d", "gem-collector"]
+TEMPLATES = ["minimal-2d", "gem-collector", "lantern-stack"]
 
 
 def find_repo_root() -> Path:

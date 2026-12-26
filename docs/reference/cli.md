@@ -82,11 +82,11 @@ Scaffold a new Pite game project directory with a valid `pite.toml` manifest, st
 pite new <NAME> [--template <TEMPLATE>] [--no-agent]
 ```
 
-| Argument / Flag         | Description                                                                                               |
-| :---------------------- | :-------------------------------------------------------------------------------------------------------- |
-| `<NAME>` *(Required)*   | Name of the project directory to create.                                                                  |
-| `--template <TEMPLATE>` | Project template to scaffold. Available: `minimal-2d`, `gem-collector`. Omit to generate a blank project. |
-| `--no-agent`            | Skip scaffolding `.mcp.json` and `.agents/skills/pite-gamedev/SKILL.md`.                                  |
+| Argument / Flag         | Description                                                                                                                |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `<NAME>` *(Required)*   | Name of the project directory to create.                                                                                   |
+| `--template <TEMPLATE>` | Project template to scaffold. Available: `minimal-2d`, `gem-collector`, `lantern-stack`. Omit to generate a blank project. |
+| `--no-agent`            | Skip scaffolding `.mcp.json` and `.agents/skills/pite-gamedev/SKILL.md`.                                                   |
 
 ---
 

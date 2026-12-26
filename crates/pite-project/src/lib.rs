@@ -460,7 +460,7 @@ pub fn to_res_path(project_dir: &Path, path: &Path) -> Option<String> {
 
 pub const TEMPLATE_PITE_TOML: &str = r#"[project]
 name = "TEMPLATE_NAME"
-pite_version = "0.6.0"
+pite_version = "0.7.0"
 main_scene = "res://scenes/main.ptscn"
 python = "3.12"
 author = ""
@@ -471,6 +471,7 @@ window_height = 720
 
 const TEMPLATE_MINIMAL_2D_ZIP: &[u8] = include_bytes!("../templates/minimal-2d.zip");
 const TEMPLATE_GEM_COLLECTOR_ZIP: &[u8] = include_bytes!("../templates/gem-collector.zip");
+const TEMPLATE_LANTERN_STACK_ZIP: &[u8] = include_bytes!("../templates/lantern-stack.zip");
 
 fn extract_zip_template(zip_bytes: &[u8], dest: &Path, project_name: &str) -> Result<()> {
     let reader = std::io::Cursor::new(zip_bytes);
@@ -543,7 +544,7 @@ pub fn blank_scene() -> String {
 
 pub fn create_project(dest: &Path, name: &str, template: Option<&str>) -> Result<PathBuf> {
     if let Some(t) = template {
-        if t != "minimal-2d" && t != "gem-collector" {
+        if !matches!(t, "minimal-2d" | "gem-collector" | "lantern-stack") {
             return Err(ProjectError::UnknownTemplate {
                 name: t.to_string(),
             });
@@ -560,6 +561,9 @@ pub fn create_project(dest: &Path, name: &str, template: Option<&str>) -> Result
     match template {
         Some("gem-collector") => {
             extract_zip_template(TEMPLATE_GEM_COLLECTOR_ZIP, &dir, name)?;
+        }
+        Some("lantern-stack") => {
+            extract_zip_template(TEMPLATE_LANTERN_STACK_ZIP, &dir, name)?;
         }
         Some("minimal-2d") => {
             extract_zip_template(TEMPLATE_MINIMAL_2D_ZIP, &dir, name)?;
@@ -749,6 +753,16 @@ mod tests {
         assert!(dir3.join("assets").join("gem.png").is_file());
         assert!(dir3.join("sfx").join("coin.wav").is_file());
         std::fs::remove_dir_all(&root3).ok();
+
+        let root4 = tmpdir("new-lantern");
+        let dir4 = create_project(&root4, "lantern_game", Some("lantern-stack")).unwrap();
+        assert!(dir4.join(MANIFEST_FILE).is_file());
+        assert!(dir4.join("scenes").join("main.ptscn").is_file());
+        assert!(dir4.join("scripts").join("player.py").is_file());
+        assert!(dir4.join("scripts").join("crystal.py").is_file());
+        assert!(dir4.join("shaders").join("pulse.wgsl").is_file());
+        assert!(dir4.join("assets").join("stack_sheet.ptatlas").is_file());
+        std::fs::remove_dir_all(&root4).ok();
     }
 
     #[test]

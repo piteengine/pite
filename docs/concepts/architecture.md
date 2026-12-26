@@ -12,6 +12,7 @@ graph TD
         CLI["pite CLI (pite-cli)"]
         EditorUI["Visual Editor (pite-editor)"]
         LSP["LSP Bridge (Pyright)"]
+        MCP["MCP Server (pite-mcp)"]
     end
 
     subgraph Runtime ["Engine Runtime (pite-runtime)"]
@@ -21,6 +22,7 @@ graph TD
 
     subgraph Core ["Subsystems"]
         CoreTree["Node Tree & Lifecycle (pite-core)"]
+        AnimSys["Animation Libraries (pite-anim)"]
         ScriptBridge["Python Bridge (pite-script / PyO3)"]
         Physics["2D Physics (pite-physics / rapier2d)"]
         Renderer["2D Renderer (pite-render / wgpu)"]
@@ -32,12 +34,15 @@ graph TD
 
     subgraph Distribution ["Export & Playback"]
         Export["Packager (pite-export)"]
+        Stub["Packed Launcher (pite-stub)"]
         Player["Standalone Runner (pite-player)"]
     end
 
     CLI --> Runtime
+    CLI --> MCP
     EditorUI --> Runtime
     Runtime --> CoreTree
+    Runtime --> AnimSys
     Runtime --> ScriptBridge
     Runtime --> Physics
     Runtime --> Renderer
@@ -45,6 +50,7 @@ graph TD
     ScriptBridge --> CoreTree
     Physics --> CoreTree
     Renderer --> CoreTree
+    Export --> Stub
     Export --> Player
 ```
 

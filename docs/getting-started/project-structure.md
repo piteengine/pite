@@ -112,7 +112,7 @@ Gameplay logic resides in Python scripts under `scripts/`. Pite organizes script
     - `_process(self, delta: float)`: Called every frame with the elapsed frame time in seconds. If a method is not needed, omitting it is completely valid.
 - **Tree Navigation**: Access other nodes with `self.get_node("../Path")` or declarative descriptors such as `target = pite.node("../Target")`.
 
-For full lifecycle details, input queries, and signal APIs, see the [Scripting API Reference](../reference/scripting-api).
+For full lifecycle details, input queries, and signal APIs, see the [Scripting API Reference](../reference/scripting/).
 
 ---
 

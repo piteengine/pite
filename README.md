@@ -10,7 +10,7 @@
 [![crates.io](https://img.shields.io/crates/v/pite?style=flat-square&color=0b9387)](https://crates.io/crates/pite)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0b9387?style=flat-square)](LICENSE-MIT)
 
-**A 2D game engine that's handy to use, to change, to own.**
+**A 2D game engine that stays readable, fast, and yours.**
 Rust core, Python 3.12 scripting, visual editor, and single-command desktop exports. Build games from scenes and nodes (not ECS).
 
 <p align="center">
@@ -25,28 +25,23 @@ Rust core, Python 3.12 scripting, visual editor, and single-command desktop expo
 import pite
 
 class Player(pite.Node2D):
-    speed: float = 220.0
+    speed: float = 200.0
 
     def _process(self, delta: float):
-        move = pite.action.vector(
-            "move_left",
-            "move_right",
-            "move_up",
-            "move_down"
-        )
-        self.position += move * self.speed * delta
+        if pite.held.right:
+            self.position.x += self.speed * delta
 ```
 
 ## What's in the Box
 
-| Area                    | Capabilities                                                                                                                         |
-| :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
-| **Scene Tree**          | Human-readable `.ptscn` TOML scenes, content-hashed binary `_cache/`, reusable scene instances                                       |
-| **2D Rendering**        | Pure-Rust `wgpu` batch renderer, `z_index` layering, `modulate` tinting, `AnimatedSprite2D` (`.ptatlas`), `TileMap2D` (`.ptmap`)     |
-| **Physics & Audio**     | `rapier2d` 2D physics & character controller; WAV/OGG/MP3/FLAC audio with silent-simulation fallback                                 |
-| **Visual Editor**       | Viewport pan/zoom & 2D transform gizmo, Scene Tree, Inspector, Visual Atlas Editor, built-in Pyright LSP, Undo/Redo                  |
-| **Scripting & Plugins** | Embedded Python 3.12, `pite.tween()`, `pite.action` input mapping, live hot reload, project-local plugins (`plugins/`)               |
-| **Export & Tooling**    | `pite check` static validation, `assets.pite.toml` hash tracking, `pite export linux\|windows\|macos` (~20–52 MB standalone)         |
+| Area                    | Capabilities                                                                                                                                                   |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scene Tree**          | Human-readable `.ptscn` TOML scenes, content-hashed binary `_cache/`, reusable `[[instance]]` sub-scenes, `AnimationPlayer` (`.ptanim`)                        |
+| **2D Rendering**        | Pure-Rust `wgpu` renderer, 2D dynamic lighting & normal maps, `SpriteStack2D`, custom WGSL shaders, `CPUParticles2D`, `CanvasLayer`, `Parallax2D`, `TileMap2D` |
+| **Physics & Audio**     | `rapier2d` 2D physics & character controller; WAV/OGG/MP3/FLAC audio with named buses and silent-simulation fallback                                           |
+| **Visual Editor**       | Dockable panels, viewport pan/zoom & gizmos, Animation & Atlas editors, TileMap painting, UI layout containers, built-in Pyright LSP, Undo/Redo                |
+| **Scripting & Plugins** | Embedded Python 3.12, `pite.tween()`, `pite.action` input mapping, live hot reload, project-local plugins (`plugins/`), `pite mcp` MCP server                  |
+| **Export & Tooling**    | `pite check` static validation, `assets.pite.toml` hash tracking, `pite export linux\|windows\|macos` (`~10 MB` Win / `~25 MB` macOS / `~30 MB` Linux)         |
 
 ## Quickstart
 
@@ -74,11 +69,11 @@ cargo install pite
 Then:
 
 ```sh
-# Create a new project (blank by default, or pass --template minimal-2d)
-pite new hello
+# Create a new project from the Lantern Stack template (or omit --template for blank)
+pite new lantern-stack --template lantern-stack
 
 # Enter the project and launch the visual editor (or run `pite edit`)
-cd hello
+cd lantern-stack
 pite
 
 # Run the game (defaults to main_scene, or pass a scene path, with hot-reload)
@@ -109,7 +104,7 @@ The exported game runs with no system Python installed. Passing `--no-bundle-pyt
 
 ### Compared to other engines
 
-- **Godot:** Use Godot if GDScript fits your workflow; Pite targets developers who want standard Python, lean exports (~20–52 MB), and a smaller 2D-only toolset.
+- **Godot:** Use Godot if GDScript fits your workflow; Pite targets developers who want standard Python, lean exports (`~10 MB` Win / `~25 MB` macOS / `~30 MB` Linux), and a smaller 2D-only toolset.
 - **Bevy:** Bevy is code-first ECS in Rust; Pite is Scene Tree + visual editor + Python scripting.
 - **Pygame / LÖVE:** Code-only frameworks; Pite adds an integrated visual editor, declarative scenes, built-in physics/audio, and zero-config desktop export.
 

@@ -5,7 +5,7 @@ use std::path::Path;
 use zip::write::SimpleFileOptions;
 use zip::CompressionMethod;
 
-const TEMPLATES: &[&str] = &["minimal-2d", "gem-collector"];
+const TEMPLATES: &[&str] = &["minimal-2d", "gem-collector", "lantern-stack"];
 
 fn main() {
     for name in TEMPLATES {

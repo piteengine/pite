@@ -4,7 +4,7 @@ title: Home
 
 # Pite [![GitHub Release](https://img.shields.io/github/v/release/piteengine/pite?style=flat-square&label=%20&color=0b9387)](https://github.com/piteengine/pite/releases/latest)
 
-**A game engine that's handy to use, to change, to own.**
+**A 2D game engine that stays readable, fast, and yours.**
 
 Pite is a **2D** game engine built to be **easy to learn and to use**, shaped around **what you know**: Python for scripting, interactive visual editor, node trees, single-command exports; While giving you speed and reliability under the hood.
 
@@ -48,12 +48,12 @@ More installation methods and details are available in [installation page](getti
 Once Pite is installed, run these three commands in terminal to create a new project and open the editor:
 
 ```sh
-pite new gem-collector --template gem-collector
-cd gem-collector
+pite new lantern-stack --template lantern-stack
+cd lantern-stack
 pite
 ```
 
-Press the `▶` play button in the top-right corner of the editor to test the Gem Collector game! Also `pite run` inside the project folder starts the game directly.
+Press the `▶` play button in the top-right corner of the editor to test the Lantern Stack demo! Also `pite run` inside the project folder starts the game directly.
 
 ## Why Pite?
 
@@ -92,8 +92,8 @@ class Player(pite.Node2D):
     Pite currently supports **Windows, Linux, macOS** (major desktop platforms) as development environment and target. It means you can make games in one of these platforms and then you can export it to all of them.
 
 ??? Question "Do I have to install Rust and Python to export games?"
-    **No**, Pite fetches Python and engine binary from the internet at export time (and stores them inside `~/.cache/pite/toolchains`). But you must have Python installed on your device **to run games inside editor.**
+    **No**, Pite fetches Python and the engine binary at export time (storing them in `~/.cache/pite/toolchains` on Linux/macOS or `%LOCALAPPDATA%\pite\toolchains` on Windows). You only need **Python 3.12** installed on your device **to run games inside the editor** or via `pite run`.
 
     For more details on Python bundling and runtime resolution, see the [Export Guide](guides/export).
 
-[^1]: Measured on the `minimal-2d` template with Pite v0.6.0 single-file export. ~10 MB on Windows, ~25 MB on macOS, ~30 MB on Linux. The difference comes from the *Python Standard Library* needing different dynamic linkers on each platform.
+[^1]: Measured on the `minimal-2d` template with Pite single-file export: ~10 MB on Windows, ~25 MB on macOS, ~30 MB on Linux. The difference comes from the *Python Standard Library* needing different dynamic linkers on each platform.

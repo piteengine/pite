@@ -30,7 +30,7 @@ pub enum ProjectError {
     #[error("{} already exists", path.display())]
     AlreadyExists { path: PathBuf },
 
-    #[error("unknown template {name:?} (supported: \"minimal-2d\", \"gem-collector\", or omit for blank)")]
+    #[error("unknown template {name:?} (supported: \"minimal-2d\", \"gem-collector\", \"lantern-stack\", or omit for blank)")]
     UnknownTemplate { name: String },
 
     #[error(transparent)]

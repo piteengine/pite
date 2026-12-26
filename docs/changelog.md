@@ -2,7 +2,9 @@
 
 All notable user-facing changes to the Pite game engine are documented here.
 
-## [Unreleased](https://github.com/piteengine/pite/compare/v0.6.0...HEAD)
+## [Unreleased](https://github.com/piteengine/pite/compare/v0.7.0...HEAD)
+
+## [v0.7.0](https://github.com/piteengine/pite/compare/v0.6.0...v0.7.0) - 2026-12-26
 
 ### Rendering
 
@@ -15,7 +17,7 @@ All notable user-facing changes to the Pite game engine are documented here.
 
 ### Editor
 
-- **Added:** `examples/lantern-stack` mini-game showcasing `SpriteStack2D`, 2D lighting/shadows, normal-mapped `TileMap2D`, `CPUParticles2D`, and ordered dithering.
+- **Added:** `examples/lantern-stack` mini-game (also embedded as the `lantern-stack` starter template for `pite new --template lantern-stack`) showcasing `SpriteStack2D`, 2D lighting/shadows, normal-mapped `TileMap2D`, `CPUParticles2D`, and ordered dithering.
 - **Added:** Interactive `DirectionalLight2D` arrow gizmo, `LightOccluder2D` shape gizmos, WGSL syntax highlighting, and a `SpriteStack2D` live 2.5D stack editor tab in **Atlas Editor**.
 - **Added:** Borderless TileMap2D viewport pill with `.ptmap` setup modal, layer solo/rename/delete modals, and disabled node selection while painting/erasing.
 - **Changed:** Overhauled viewport gizmos and bounding boxes (center pointer crosshairs, real bounds for `TileMap2D` and `CollisionObject2D`, Move gizmos visible in Select mode, gizmos active outside the game frame when panned).

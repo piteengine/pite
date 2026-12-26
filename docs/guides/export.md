@@ -57,7 +57,7 @@ Pite supports exporting to any target platform from any development operating sy
 
 ### How It Works
 
-1. **Standalone Player Binary**: Pite ships games using `pite-player`, a minimal runner that includes only the runtime engine (excluding the editor). If the target platform's player is not already present beside your `pite` executable, Pite automatically downloads and caches it in `~/.cache/pite/toolchains/player/`.
+1. **Standalone Player Binary**: Pite ships games using `pite-player`, a minimal runner that includes only the runtime engine (excluding the editor). If the target platform's player is not already present beside your `pite` executable, Pite automatically downloads and caches it in `~/.cache/pite/toolchains/player/` (Linux/macOS) or `%LOCALAPPDATA%\pite\toolchains\player\` (Windows).
 2. **Bundled Python**: Pite fetches a slim CPython 3.12 archive for the target platform and bundles it alongside the executable.
 3. **No Cross-Compilers Needed**: Because precompiled runner binaries and runtime distributions are resolved automatically, you do not need cross-compilers, toolchains, or virtual machines installed.
 

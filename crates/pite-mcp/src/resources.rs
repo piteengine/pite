@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use crate::SKILL_MD;
 
-const SCRIPTING_API_MD: &str = include_str!("../../../docs/reference/scripting-api.md");
+const SCRIPTING_API_MD: &str = include_str!("../../../docs/reference/scripting/index.md");
 
 pub fn list_resources() -> Value {
     json!({

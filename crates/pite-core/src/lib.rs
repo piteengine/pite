@@ -45,5 +45,5 @@ pub use signals::{SignalDef, SignalRegistry};
 pub use tree::NodeTree;
 pub use vfs::TempStage;
 
-pub const VERSION: &str = "0.6.0";
+pub const VERSION: &str = "0.7.0";
 pub const PYTHON_VERSION: &str = "3.12";

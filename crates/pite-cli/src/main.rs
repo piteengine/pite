@@ -53,8 +53,8 @@ enum Command {
     New {
         /// Name of the new project directory.
         name: String,
-        /// Project template to scaffold (available: "minimal-2d", "gem-collector", or omit for blank).
-        #[arg(long, value_parser = ["minimal-2d", "gem-collector"])]
+        /// Project template to scaffold (available: "minimal-2d", "gem-collector", "lantern-stack", or omit for blank).
+        #[arg(long, value_parser = ["minimal-2d", "gem-collector", "lantern-stack"])]
         template: Option<String>,
         /// Skip scaffolding `.mcp.json` and `.agents/skills/pite-gamedev/SKILL.md`.
         #[arg(long, default_value_t = false)]
