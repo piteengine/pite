@@ -78,7 +78,7 @@ Inspect the project settings and design resolution:
     ```toml title="pite.toml" hl_lines="6"
     [project]
     name = "gem-collector"
-    pite_version = "0.4.0"
+    pite_version = "0.7.0"
     main_scene = "res://scenes/main.ptscn"
     python = "3.12"
     author = "Your Name"
@@ -151,7 +151,7 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
         - In the Inspector under `Node2D` section, set `position` to `X: 640.0`, `Y: 360.0`.
     2. **Add Score Label**:
         - Select `Main`, click **+**, choose `Label`, name it `ScoreLabel`, and click **Create**.
-        - In the Inspector under `Label`, set `text` to `Score: 0`, `font_size` to `32.0`, and `color` to `#facc15`. Under `Node2D`, set `position` to `X: 60.0`, `Y: 60.0` and `size` to `X: 130.0`, `Y: 0.0`.
+        - In the Inspector under `Label`, set `text` to `Score: 0`, `font_size` to `32.0`, and `color` to `#facc15ff`. Under `Node2D`, set `position` to `X: 60.0`, `Y: 60.0` and `size` to `X: 130.0`, `Y: 0.0`.
     3. **Add Player**:
         - Select `Main`, click **+**, choose `CharacterBody2D`, name it `Player`. Under `Node2D`, set `position` to `X: 640.0`, `Y: 360.0`.
         - Select `Player`, click **+**, add a child `Sprite2D` named `Sprite`. Drag `assets/player.png` from the Assets panel into the `texture` field in the Inspector.
@@ -262,14 +262,14 @@ Construct the scene hierarchy containing the camera, HUD label, player body, and
     parent = "area2d"
 
     [node.props]
-    shape = "circle"
+    radius = 16.0
     ```
 
 ### Scene Breakdown
 
 - **Camera**: Centers the game view at `(640, 360)`, framing the entire 1280×720 world.
 - **ScoreLabel**: A `Label` node positioned near the top-left to show the current score.
-- **Player**: A `CharacterBody2D` containing a `Sprite2D` graphic and a circular `CollisionShape2D` collider, attached to `scripts/player.py`.
+- **Player**: A `CharacterBody2D` containing a `Sprite2D` graphic and a capsule `CollisionShape2D` collider, attached to `scripts/player.py`.
 - **Gem**: An `Area2D` trigger zone containing its own sprite and collider, attached to `scripts/gem.py`.
 
 ---
@@ -542,7 +542,7 @@ Package your finished game for distribution:
     pite export macos
     ```
 
-The exported build is placed in `dist/gem-collector-<platform>/` containing the standalone game ready to share with friends.
+The exported single-file executable is placed in `dist/gem-collector-<platform>/`, ready to share with friends (pass `--unpacked` for the legacy directory layout).
 
 ---
 

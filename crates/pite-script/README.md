@@ -1,6 +1,6 @@
 # pite-script
 
-Embedded Python 3.12 scripting bridge and gameplay API for the [Pite](https://github.com/piteengine/pite) game engine.
+Embedded Python 3.12 scripting bridge and gameplay API for the [Pite](https://piteengine.github.io/docs) game engine.
 
 Powered by PyO3: embeds CPython 3.12, orchestrates `_ready`, `_process(delta)`, and `_physics_process(delta)` callbacks, and provides the public `pite` module with native `Vec2` math, direct property mutation handles, typed signals, attribute-based input (`pite.held`, `pite.pressed`), declarative node descriptors (`child`, `node`), and proxy caching.
 

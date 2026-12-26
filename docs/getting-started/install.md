@@ -16,12 +16,12 @@ This guide explains how to install Pite on Windows, macOS, and Linux. Installati
 - **Operating System Setup:**
     - Windows 10 or 11 (64-bit)
     - macOS 11+
-    - Linux with Vulkan support (Ubuntu 22.04+)[^1] + X11 or XWayland + `libasound2` installed
-- **CPU:** No limit[^2]
-- **RAM:** 500 MB free[^3]
-- **GPU API:** DirectX 12+ or Vulkan 1.2+ or Metal 2+
-- **Display:** 1280×720 recommended at least[^4]
-- **Python:** 3.12+[^5] to run games in dev mode[^6]
+    - Linux with Vulkan 1.2+ support (Ubuntu 22.04+) + X11 or XWayland + `libasound2` installed
+- **CPU:** x86_64 with SSE4.2 support (most CPUs since 2008)
+- **RAM:** 500 MB free (engine baseline ~200 MB; runtime usage depends on your game)
+- **GPU API:** DirectX 12+, Vulkan 1.2+, or Metal 2+
+- **Display:** 1280×720 recommended minimum (default window size, configurable in `pite.toml`)
+- **Python:** **3.12** (exact minor version required for embedded CPython ABI in `pite edit`, `pite run`, and the Linux `pite` binary; exported games bundle CPython 3.12 so players need no Python)
 
 ## Installation Methods
 
@@ -52,16 +52,16 @@ The script identifies latest version, detects OS and architecture, downloads, ve
         You can install another version than the latest one with `PITE_VERSION` environment variable or positional `<tag>` argument:
 
         ```sh title="Terminal"
-        PITE_VERSION="v0.4.0" sh -c "$(curl -fsSL https://raw.githubusercontent.com/piteengine/pite/main/install.sh)"
+        PITE_VERSION="v0.7.0" sh -c "$(curl -fsSL https://raw.githubusercontent.com/piteengine/pite/main/install.sh)"
 
-        curl -fsSL https://raw.githubusercontent.com/piteengine/pite/main/install.sh | sh -s -- v0.4.0
+        curl -fsSL https://raw.githubusercontent.com/piteengine/pite/main/install.sh | sh -s -- v0.7.0
         ```
 
     === "Windows"
         You can install another version than the latest one with `-Tag` argument:
 
         ```pwsh title="PowerShell"
-        iex "& { $(irm https://raw.githubusercontent.com/piteengine/pite/main/install.ps1) } -Tag 'v0.4.0'"
+        iex "& { $(irm https://raw.githubusercontent.com/piteengine/pite/main/install.ps1) } -Tag 'v0.7.0'"
         ```
 
 ??? Tip "Installing to a specific path"
@@ -144,10 +144,3 @@ If the issue persists, **[Create an Issue](https://github.com/piteengine/pite/is
 ## Uninstall
 
 Remove executables from where you installed them (`~/.local/bin` on Linux and macOS and `%LOCALAPPDATA%\Pite` on Windows).
-
-[^1]: Only depends on supporting Vulkan 1.2+
-[^2]: Requires SSE4.2 support, which is supported in most CPUs since 2008.
-[^3]: Engine baseline: 200 MB; RAM usage of running game highly depends on Python scripts usage.
-[^4]: Default windowed size is configured to this size, but is configurable in `pite.toml` file.
-[^5]: Engine defaults Python 3.12 to be used exported games, so it's recommended to use Python 3.12 to have exactly same behavior as exported games in your dev runs.
-[^6]: Running game in dev mode means using `pite run` command or `▶` play button inside editor to run the game from source. The engine fetches a pinned slim Python 3.12 version and embeds it inside exported game, so if you just want to export a game (and not to run it in dev mode), having Python installed is not necessary.

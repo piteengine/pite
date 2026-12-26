@@ -9,7 +9,7 @@ We welcome contributions across all areas of the project—code, documentation, 
 ## How to Help
 
 - **Reporting Issues:** If you find a bug or have an idea for improvement, open an issue. Please include details on your environment, reproducible steps, expected results, and actual behavior. Console logs and minimal test cases are especially helpful.
-- **Submitting Pull Requests:** When you are ready to implement a change, open a pull request. Keep each PR focused on a single change and follow the Conventional Commits specification (`feat:`, `fix:`, `docs:`, `chore:`). Smaller, focused PRs are reviewed and merged much faster.
+- **Submitting Pull Requests:** When you are ready to implement a change, open a pull request. Keep each PR focused on a single change and follow the Conventional Commits specification (see the full prefix table in [How to create a PR](developer/pr-guide.md#write-commits)). Smaller, focused PRs are reviewed and merged much faster.
 - **Joining Discussions:** If you are unsure where to begin or wish to discuss design ideas before writing code, open a GitHub Discussion. All questions and ideas are welcome.
 - **Getting Unblocked:** If you encounter roadblocks during development, reach out on your PR, issue, or discussion. The maintainers are happy to provide guidance.
 
@@ -69,9 +69,9 @@ WINIT_UNIX_BACKEND=x11 cargo run -p pite -- edit
 
 Contributors and community participants must adhere to our project policies:
 
-- **Code of Conduct:** We are committed to a welcoming and harassment-free community. See [Code of Conduct](https://github.com/piteengine/pite/blob/main/CODE_OF_CONDUCT.md).
-- **Security Policy:** To report vulnerabilities or review our security practices, see [Security Policy](https://github.com/piteengine/pite/blob/main/SECURITY.md).
-- **Accessibility:** For our accessibility baseline, supported assistive environments, and barrier reporting, see [Accessibility Statement](https://github.com/piteengine/pite/blob/main/ACCESSIBILITY.md).
+- **Code of Conduct:** We are committed to a welcoming and harassment-free community. See [Code of Conduct](code-of-conduct.md).
+- **Security Policy:** To report vulnerabilities or review our security practices, see [Security Policy](security.md).
+- **Accessibility:** For our accessibility baseline, supported assistive environments, and barrier reporting, see [Accessibility Statement](accessibility.md).
 
 ## Licensing
 

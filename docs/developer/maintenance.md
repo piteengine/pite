@@ -86,7 +86,9 @@ The release process requires coordinated version bumps across internal crates an
 - `docs/developer/features.toml`: Update feature statuses, notes, and `meta.version` (maintainer-only) so the [Progress Status treemap](https://piteengine.github.io/docs/progress-status/) reflects the release.
 - MSRV proof: Ensure `msrv-proof.yml` passes on the pinned workspace `rust-version`.
 - Python bundle pins: When updating the embedded CPython distribution, update `python_bundle.rs` (`PINNED_PYTHON`, `PINNED_BUILD`, filenames, and SHA-256 checksums).
-- Pyright language server: When upgrading pyright, synchronize the version pin in `crates/pite-editor/src/lsp.rs`, `ci.yml`, and `AGENTS.md`.
+- Pyright language server: When upgrading pyright, synchronize the version pin in `crates/pite-editor/src/lsp/mod.rs`, `ci.yml`, and `AGENTS.md`.
+- Landing page & docs banner: Update the version announcement in `piteengine.github.io` (`index.html`) and `docs/overrides/theme/main.html`.
+- Release notes body: Populate the GitHub release body with the changelog highlights for that tag.
 - PyPI stubs: `python/pyproject.toml` carries the same `version` as the workspace (CI and the tag publish check enforce it).
 - Scene format changes: If the `.ptscn` schema evolves, update `FORMAT_VERSION`, `CACHE_VERSION`, the template literals, and `docs/reference/scene-format.md`.
 - Release tagging: Strict `v*.*.*` tags must match the workspace version; milestone tags (`v0.1-mN`) are non-publishing tags.

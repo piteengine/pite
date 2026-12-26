@@ -1,6 +1,6 @@
 # pite-audio
 
-Audio decoding, multi-voice mixing, and hardware output subsystem for the [Pite](https://github.com/piteengine/pite) game engine.
+Audio decoding, multi-voice mixing, and hardware output subsystem for the [Pite](https://piteengine.github.io/docs) game engine.
 
 Provides pure-Rust audio decoding via `symphonia` for WAV, Ogg Vorbis (`.ogg`), MP3 (`.mp3`), and FLAC (`.flac`), with multi-voice mixing and hardware output via `cpal` (and automatic silent-simulation fallback when no hardware audio device is available).
 

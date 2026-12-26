@@ -1,6 +1,6 @@
 # pite-project
 
-Project manifest (`pite.toml`), resource path resolution (`res://`), and project scaffolding for the [Pite](https://github.com/piteengine/pite) game engine.
+Project manifest (`pite.toml`), resource path resolution (`res://`), and project scaffolding for the [Pite](https://piteengine.github.io/docs) game engine.
 
 The `create_project` function generates starter projects (such as `minimal-2d`) from embedded templates without requiring external network access.
 

@@ -1,6 +1,6 @@
 # pite-core
 
-Foundational scene-graph primitives for the [Pite](https://github.com/piteengine/pite) game engine: node handles, the hierarchical scene tree, properties, the node-type registry, signals, and lifecycle dispatch.
+Foundational scene-graph primitives for the [Pite](https://piteengine.github.io/docs) game engine: node handles, the hierarchical scene tree, properties, the node-type registry, signals, and lifecycle dispatch.
 
 This crate defines the core abstractions of the scene model without dependencies on Python scripting, rendering, or file serialization—those plug in through re-exported trait boundaries.
 

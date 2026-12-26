@@ -39,6 +39,8 @@ id = "player"
 type = "CharacterBody2D"
 name = "Player"
 parent = "world"
+
+[node.props]
 position = [400.0, 300.0]
 
 [node.script]

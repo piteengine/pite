@@ -1,6 +1,6 @@
 # pite-physics
 
-2D physics simulation subsystem for the [Pite](https://github.com/piteengine/pite) game engine powered by Rapier2D: rigid bodies, kinematic character controller with sliding obstacle collision resolution, area triggers, collision shapes, and spatial raycasting.
+2D physics simulation subsystem for the [Pite](https://piteengine.github.io/docs) game engine powered by Rapier2D: rigid bodies, kinematic character controller with sliding obstacle collision resolution, area triggers, collision shapes, and spatial raycasting.
 
 Runs on a fixed 60 Hz simulation tick and dispatches lifecycle updates to `_physics_process(delta)` in game scripts.
 

@@ -54,10 +54,10 @@ Create `res://input.pite.toml` in your project root (or edit it via **Project Se
 format_version = 1
 
 [actions]
-move_left = ["A", "Left"]
-move_right = ["D", "Right"]
-move_up = ["W", "Up"]
-move_down = ["S", "Down"]
+move_left = ["A", "ArrowLeft"]
+move_right = ["D", "ArrowRight"]
+move_up = ["W", "ArrowUp"]
+move_down = ["S", "ArrowDown"]
 jump = ["Space", "W"]
 quick_save = ["Control+S"]
 ```
@@ -79,4 +79,4 @@ if pite.action.pressed("jump"):
 - **`pite.action.axis(negative: str, positive: str) -> float`**: Returns `-1.0`, `0.0`, or `1.0`.
 - **`pite.action.vector(left: str, right: str, up: str, down: str) -> Vec2`**: Returns a 2D directional vector normalized to length `1.0` on diagonals.
 
-Querying an undefined action returns `False` / `0.0` (or `(0.0, 0.0)` for `vector`) and logs a one-time warning.
+Querying an undefined action returns `False` / `0.0` (or `Vec2(0.0, 0.0)` for `vector`) and logs a one-time warning.

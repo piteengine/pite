@@ -42,7 +42,11 @@ The **Viewport** renders your game using the same camera and rendering pipeline 
 - **Resolution Scaling**: The viewport automatically contain-fits your game's design resolution (configured in `pite.toml`) into the available panel space, preserving your aspect ratio with clean letterboxing.
 - **Pan & Zoom**: While editing, pan with **middle-mouse drag** or **`Space` + left-drag**, zoom around the cursor (`0.25x`–`8.0x`) with the **scroll wheel** or trackpad pinch, and press ++ctrl+0++ (or click **Reset** in the top-right zoom HUD) to return to `100%`. Play mode resets framing to 1:1.
 - **Viewport Edit Modes**: The top-left viewport toolbar provides four Godot-style edit modes alongside the **Snap** (`16px` grid) toggle, with each drag recorded as a single undoable step:
-    - **Select (`Q`)**: Shows 2-axis X/Y move arrows by default for 2D nodes, center pointer crosshairs, and real bounding boxes for sized sprites, `Control`s, `TileMap2D`s, and `CollisionObject2D`s (with 8 resize handles for `Control`s outside `Container`s and sized `Sprite2D`/`AnimatedSprite2D`s; hold ++shift++ to keep aspect ratio). Also exposes interactive shape/light handles (`PointLight2D` radius, `DirectionalLight2D` arrow, `LightOccluder2D` and `CollisionShape2D` rotated box/circle/capsule/polygon handles) even when panned outside the game frame. Drag inside a bounding box to move (or click another node to select and drag it), right-click to pick from overlapping nodes under the cursor, or hold ++ctrl++ (Rotate), ++alt++ (Move), or ++ctrl+alt++ (Resize) for temporary mode overrides.
+    - **Select (`Q`)**:
+        - Shows 2-axis X/Y move arrows by default for 2D nodes, center pointer crosshairs, and real bounding boxes for sized sprites, `Control`s, `TileMap2D`s, and `CollisionObject2D`s.
+        - Shows 8 resize handles for `Control`s outside `Container`s and sized `Sprite2D`/`AnimatedSprite2D`s; hold ++shift++ to preserve aspect ratio.
+        - Exposes interactive handles for `PointLight2D` radius, `DirectionalLight2D` arrow, `LightOccluder2D`, and `CollisionShape2D` (box/circle/capsule/polygon), including when panned outside the game frame.
+        - Drag inside a bounding box to move (or click another node to select and drag it), right-click to pick from overlapping nodes, or hold ++ctrl++ (Rotate), ++alt++ (Move), or ++ctrl+alt++ (Resize) for temporary mode overrides.
     - **Move (`W`)**: Shows 2-axis X/Y move arrows and locks selection to the Scene Tree. Drag anywhere in the viewport to move the selected node, or hold ++shift++ to lock to a single axis.
     - **Rotate (`E`)**: Shows the bounding box and rotates the selected node on drag. Hold ++shift++ to snap to 15° steps.
     - **Resize (`S`)**: Shows 2-axis resize gizmos for `Control` nodes and resizes on drag. Hold ++shift++ to keep aspect ratio.
@@ -181,9 +185,9 @@ Clicking any script in the Assets browser or choosing **Open Script** switches t
 - **Error Gutter**: Line numbers line the left margin. Lines encountering runtime errors or syntax issues display diagnostic badges with hover tooltips.
 - **Live Code Reload**: Saving a script (++ctrl+s++) while the game is playing updates logic in real time via hot reloading.
 
-### Language Server Integration
+### Language Server Integration (Optional)
 
-The editor integrates with Pyright using the Language Server Protocol (LSP) to provide intelligent autocomplete and type checking:
+The editor has built-in LSP client integration for Pyright to provide autocomplete, signature help, and type diagnostics. Pyright is **optional** and is **not bundled** with Pite — install it separately if you want LSP features in the **Code** tab:
 
 ```sh title="Terminal"
 pip install "pyright==1.1.411"

@@ -29,7 +29,17 @@ To export your project, run `pite export` from your project directory and specif
     pite export macos
     ```
 
-The command outputs a ready-to-distribute executable (or folder when `--unpacked` is passed) in `dist/`.
+The command writes a single-file packed executable inside `dist/<project>-<platform>/` (or an unpacked directory layout when `--unpacked` is passed).
+
+### Measured Single-File Export Sizes
+
+Measured on the `minimal-2d` template with `pite v0.7.0` (default single-file packed export, Python 3.12 bundled):
+
+| Platform    | Artifact         |                       Size |
+| :---------- | :--------------- | -------------------------: |
+| **Windows** | `minimal-2d.exe` | **12.03 MB** (`11.47 MiB`) |
+| **macOS**   | `minimal-2d`     | **17.43 MB** (`16.62 MiB`) |
+| **Linux**   | `minimal-2d`     | **23.72 MB** (`22.62 MiB`) |
 
 ---
 
@@ -111,9 +121,22 @@ Files listed in `include` are copied directly into the exported game folder duri
 
 ---
 
-## Exported Directory Structure
+## Output Layout
 
-An exported Windows distribution folder resembles the following structure:
+### Single-File Packed Output (Default)
+
+By default, `pite export` produces a single executable inside `dist/<project>-<platform>/`:
+
+```text
+dist/gem-collector-windows/
+└── gem-collector.exe         # Self-contained launcher (pite-stub + player + Python 3.12 + assets)
+```
+
+On Linux and macOS the binary has no `.exe` extension (`dist/gem-collector-linux/gem-collector`, `dist/gem-collector-macos/gem-collector`).
+
+### Unpacked Directory Layout (`--unpacked`)
+
+Pass `--unpacked` to emit the legacy multi-file directory layout:
 
 ```text
 dist/gem-collector-windows/
@@ -131,4 +154,4 @@ dist/gem-collector-windows/
     └── assets/               # Packaged textures and sounds
 ```
 
-To test the exported build, open the folder and execute the launcher script (`run.bat` on Windows or `./run.sh` on Linux and macOS).
+To test an unpacked build, open the folder and execute the launcher script (`run.bat` on Windows or `./run.sh` on Linux and macOS).

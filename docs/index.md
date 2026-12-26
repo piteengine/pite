@@ -65,8 +65,8 @@ Press the `▶` play button in the top-right corner of the editor to test the La
 - :material-cube-outline: **Scene tree, not ECS**
     Readable, editable, source-controlled scenes.
 
-- :material-package-variant-closed: **~10 MB exports**
-    Hello-world on Windows[^1]. No Python install needed.
+- :material-package-variant-closed: **~12 MB exports**
+    `minimal-2d` on Windows[^1]. No Python install needed for players.
 
 - :material-hammer-wrench: **Real editor**
     Viewport, inspector, code completion, error gutter.
@@ -92,8 +92,8 @@ class Player(pite.Node2D):
     Pite currently supports **Windows, Linux, macOS** (major desktop platforms) as development environment and target. It means you can make games in one of these platforms and then you can export it to all of them.
 
 ??? Question "Do I have to install Rust and Python to export games?"
-    **No**, Pite fetches Python and the engine binary at export time (storing them in `~/.cache/pite/toolchains` on Linux/macOS or `%LOCALAPPDATA%\pite\toolchains` on Windows). You only need **Python 3.12** installed on your device **to run games inside the editor** or via `pite run`.
+    **No Rust required.** Pite fetches the runner binary and a slim CPython 3.12 runtime at export time (storing them in `~/.cache/pite/toolchains` on Linux/macOS or `%LOCALAPPDATA%\pite\toolchains` on Windows). Players never need Rust or Python installed. For development (`pite edit`, `pite run`, and the Linux `pite` binary), **Python 3.12** is required on your machine.
 
     For more details on Python bundling and runtime resolution, see the [Export Guide](guides/export).
 
-[^1]: Measured on the `minimal-2d` template with Pite single-file export: ~10 MB on Windows, ~25 MB on macOS, ~30 MB on Linux. The difference comes from the *Python Standard Library* needing different dynamic linkers on each platform.
+[^1]: Measured on the `minimal-2d` template with `pite v0.7.0` single-file packed export (Python 3.12 bundled): `12.03 MB` on Windows, `17.43 MB` on macOS, `23.72 MB` on Linux. The difference comes from each platform's runtime and dynamic libraries.

@@ -1,6 +1,6 @@
 # pite-mcp
 
-Model Context Protocol (MCP) server for agentic game development in the [Pite](https://github.com/piteengine/pite) game engine.
+Model Context Protocol (MCP) server for agentic game development in the [Pite](https://piteengine.github.io/docs) game engine.
 
 Exposes scene, script, project, asset, and headless/live simulation tools over stdio JSON-RPC so coding assistants can inspect, edit, validate, and playtest Pite projects.
 

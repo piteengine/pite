@@ -25,21 +25,13 @@ Commands separate human output from machine output:
 
 ### Human Output Style
 
-Human output is built from styled spans, never from markup embedded in message strings, so the same text renders to ANSI on a terminal and to plain text in JSON:
-
 - **Bold** marks paths, commands, and file names.
-- **Cyan** marks identifiers: flags, codes, property names, template names, and package names. The `Fix:` label is cyan, and so is `Get started with:` after `pite new`.
+- **Cyan** marks identifiers: flags, codes, property names, template names, and package names, as well as `Fix:` and `Get started with:`.
 - **Dim** marks secondary context such as hit counts, timings, and parenthetical notes.
 
-Diagnostic cards state `Error:` or `Warning:` and the problem, then explain how it was found under `Why:` and what to do under `Fix:`. The former per-card `Hint:` field was merged into `Fix:`. When findings share one fix, a cyan `Hint:` line after the cards names the command and how many issues it clears, separated from both the cards and the summary bars by a blank line.
+Diagnostic cards state `Error:` or `Warning:`, followed by `At:`, `Why:`, and `Fix:`. When multiple findings share one fix, a summary `Hint:` line names the command and how many issues it clears.
 
-Commands with a verdict or stats end in a full-width bar: label on the left, stats on the right. Bars are green (success), yellow (warnings), red (failure), or dim (no changes, or purely informational output). Text on a colored bar is bold black; width follows the terminal (40–200 columns, 80 when not a TTY) and content grows the line instead of being truncated.
-
-A command that prints several bars keeps them together as one block at the bottom: exactly one blank line separates the block from the work above it, and no blank lines fall between the bars.
-
-Section headings such as `Binary`, `Files`, or `Reimporting assets:` are cyan and unindented; everything inside a section (tables, progress lines, warnings, extra detail) is indented by two spaces. Long-running steps rewrite their own line in place on a terminal (`Downloading …` becomes a green `Downloaded …`); when stderr is piped, both lines are printed in full.
-
-Display text uses human casing (`Windows`, `Linux`, `macOS`; `Hit`, `Miss`, `Cached`, `Missing`, `Mismatch`). JSON status values stay machine-lowercase.
+Commands with a verdict or stats end in a full-width summary bar: green (success), yellow (warnings), red (failure), or dim (no changes / informational). Display text uses human casing (`Windows`, `Linux`, `macOS`), while JSON status values stay lowercase.
 
 ### JSON Envelope
 
@@ -54,13 +46,13 @@ Every command returns the same top-level shape:
 }
 ```
 
-| Field            | Description                                                                                              |
-| :--------------- | :------------------------------------------------------------------------------------------------------- |
-| `schema_version` | Version of the envelope contract. Changes only if the envelope shape itself changes.                     |
-| `command`        | The command name (`new`, `run`, `check`, `edit`, `export`, `toolchain`, `vendor`, or `pite`).            |
-| `ok`             | `true` when the command succeeded. A failed check/verification sets `false` but still includes `data`.   |
-| `data`           | Command payload, present on completion. Payload structs carry their own independent `schema_version: 1`. |
-| `error`          | `{ "message", "chain" }`, present only when the command failed before producing a result.                |
+| Field            | Description                                                                                                    |
+| :--------------- | :------------------------------------------------------------------------------------------------------------- |
+| `schema_version` | Version of the envelope contract. Changes only if the envelope shape itself changes.                           |
+| `command`        | The command name (`new`, `run`, `check`, `edit`, `export`, `toolchain`, `vendor`, `mcp`, `plugin`, or `pite`). |
+| `ok`             | `true` when the command succeeded. A failed check/verification sets `false` but still includes `data`.         |
+| `data`           | Command payload, present on completion. Payload structs carry their own independent `schema_version: 1`.       |
+| `error`          | `{ "message", "chain" }`, present only when the command failed before producing a result.                      |
 
 ### Exit Status
 
@@ -140,7 +132,7 @@ Diagnostics are rendered as cards with a colored severity label (`Error:` / `War
 
 ### pite export
 
-Package a project into a self-contained, standalone distribution folder for Windows, Linux, or macOS.
+Package a project into a self-contained single-file executable (or a legacy directory layout with `--unpacked`) for Windows, Linux, or macOS.
 
 ```sh title="Terminal"
 pite export <PLATFORM> [OPTIONS]
@@ -207,10 +199,29 @@ pite mcp [--project <PATH>]
 pite mcp init [--path <PATH>]
 ```
 
-| Subcommand / Flag    | Description                                                                      |
-| :------------------- | :------------------------------------------------------------------------------- |
-| `--project <PATH>`   | Project root directory for the MCP server; defaults to current directory.        |
-| `init [--path PATH]` | Scaffold `.mcp.json`, `.agents/skills/pite-gamedev/SKILL.md`, and `.gitignore`.  |
+| Subcommand / Flag    | Description                                                                     |
+| :------------------- | :------------------------------------------------------------------------------ |
+| `--project <PATH>`   | Project root directory for the MCP server; defaults to current directory.       |
+| `init [--path PATH]` | Scaffold `.mcp.json`, `.agents/skills/pite-gamedev/SKILL.md`, and `.gitignore`. |
+
+---
+
+### pite plugin *(Beta)*
+
+Manage project-local Python plugins under `res://plugins/<id>/`. Plugins are implemented and usable, but the CLI and manifest format are still in beta.
+
+```sh title="Terminal"
+pite plugin <COMMAND>
+```
+
+| Subcommand | Usage                                                 | Description                                               |
+| :--------- | :---------------------------------------------------- | :-------------------------------------------------------- |
+| `new`      | `pite plugin new <id>`                                | Scaffold `res://plugins/<id>/`.                           |
+| `add`      | `pite plugin add <path\|git\|url\|zip> [--rev <ref>]` | Install a plugin disabled by default (`enabled = false`). |
+| `enable`   | `pite plugin enable <id>`                             | Set `enabled = true` in `pite.toml`.                      |
+| `disable`  | `pite plugin disable <id>`                            | Set `enabled = false` in `pite.toml`.                     |
+| `list`     | `pite plugin list`                                    | List configured plugins and status.                       |
+| `remove`   | `pite plugin remove <id>`                             | Remove from `pite.toml` and delete files.                 |
 
 ---
 

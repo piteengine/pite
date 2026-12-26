@@ -2,7 +2,10 @@
 icon: lucide/plug
 ---
 
-# Plugins
+# Plugins (Beta)
+
+!!! Warning "Beta feature"
+    Plugins are implemented and usable, but the plugin manifest and CLI (`pite plugin`) are still stabilizing and may change in 0.x releases.
 
 Pite supports Python-based **plugins** under `res://plugins/<id>/` that can extend both game runtime (custom node types, autoload singletons, `Canvas2D` custom drawing) and the trusted `pite` editor (bottom panel tabs, inspector sections, menu actions, and viewport overlays/pointer tools).
 
@@ -29,7 +32,7 @@ my_game/
 id = "dialogue_box"
 name = "Dialogue Box"
 version = "0.1.0"
-pite_version = ">=0.4.0"
+pite_version = ">=0.7.0"
 description = "Typewriter dialogue box node and editor preview."
 runtime = "dialogue_box.runtime:DialogueRuntime"
 editor = "dialogue_box.editor:DialogueEditor"

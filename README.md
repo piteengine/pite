@@ -39,9 +39,9 @@ class Player(pite.Node2D):
 | **Scene Tree**          | Human-readable `.ptscn` TOML scenes, content-hashed binary `_cache/`, reusable `[[instance]]` sub-scenes, `AnimationPlayer` (`.ptanim`)                        |
 | **2D Rendering**        | Pure-Rust `wgpu` renderer, 2D dynamic lighting & normal maps, `SpriteStack2D`, custom WGSL shaders, `CPUParticles2D`, `CanvasLayer`, `Parallax2D`, `TileMap2D` |
 | **Physics & Audio**     | `rapier2d` 2D physics & character controller; WAV/OGG/MP3/FLAC audio with named buses and silent-simulation fallback                                           |
-| **Visual Editor**       | Dockable panels, viewport pan/zoom & gizmos, Animation & Atlas editors, TileMap painting, UI layout containers, built-in Pyright LSP, Undo/Redo                |
-| **Scripting & Plugins** | Embedded Python 3.12, `pite.tween()`, `pite.action` input mapping, live hot reload, project-local plugins (`plugins/`), `pite mcp` MCP server                  |
-| **Export & Tooling**    | `pite check` static validation, `assets.pite.toml` hash tracking, `pite export linux\|windows\|macos` (`~10 MB` Win / `~25 MB` macOS / `~30 MB` Linux)         |
+| **Visual Editor**       | Dockable panels, viewport pan/zoom & gizmos, Animation & Atlas editors, TileMap painting, UI layout containers, optional Pyright LSP integration, Undo/Redo    |
+| **Scripting & Plugins** | Embedded Python 3.12, `pite.tween()`, `pite.action` input mapping, live hot reload, project-local plugins (`plugins/`, **beta**), `pite mcp` MCP server        |
+| **Export & Tooling**    | `pite check` static validation, `assets.pite.toml` hash tracking, `pite export linux\|windows\|macos` (`~12 MB` Win / `~17 MB` macOS / `~24 MB` Linux)         |
 
 ## Quickstart
 
@@ -100,11 +100,11 @@ The exported game runs with no system Python installed. Passing `--no-bundle-pyt
 - **Python for scripting, Rust at the core:** Gameplay logic stays in standard Python 3.12, while 2D rendering (`wgpu`), physics (`rapier2d`), scene traversal, and audio decoding run in native Rust.
 - **Scene Tree & TOML (`.ptscn`):** Scenes are human-readable TOML files with clean git diffs and automatic content-hashed binary caching (`_cache/`).
 - **Static verification (`pite check`):** Detects orphan assets, tracks file moves via `assets.pite.toml` content hashes, validates decoding, and warns on unvendored imports.
-- **Thoughtful defaults:** Silent audio fallback when hardware is missing, live hot reload preserving state/velocities, built-in Pyright LSP, and one-command standalone exports (no system Python required).
+- **Thoughtful defaults:** Silent audio fallback when hardware is missing, live hot reload preserving state/velocities, optional Pyright LSP integration (`pyright==1.1.411`) plus `pite-stubs`, and one-command standalone exports (no system Python required for players).
 
 ### Compared to other engines
 
-- **Godot:** Use Godot if GDScript fits your workflow; Pite targets developers who want standard Python, lean exports (`~10 MB` Win / `~25 MB` macOS / `~30 MB` Linux), and a smaller 2D-only toolset.
+- **Godot:** Use Godot if GDScript fits your workflow; Pite targets developers who want standard Python 3.12, lean single-file exports (`~12 MB` Win / `~17 MB` macOS / `~24 MB` Linux for `minimal-2d`), and a smaller 2D-only toolset.
 - **Bevy:** Bevy is code-first ECS in Rust; Pite is Scene Tree + visual editor + Python scripting.
 - **Pygame / LÖVE:** Code-only frameworks; Pite adds an integrated visual editor, declarative scenes, built-in physics/audio, and zero-config desktop export.
 
@@ -123,13 +123,16 @@ flowchart LR
     CLI --> EX["pite-export"]
     CLI --> MCP["pite-mcp (MCP Server)"]
     RT --> CORE["pite-core (Scene Tree)"]
+    RT --> ANIM["pite-anim (.ptanim)"]
     RT --> SCENE["pite-scene (.ptscn)"]
     RT --> SCRIPT["pite-script (Python 3.12)"]
     RT --> RENDER["pite-render (wgpu)"]
     RT --> PHYS["pite-physics (rapier2d)"]
     RT --> AUDIO["pite-audio"]
     RT --> ASSETS["pite-assets"]
+    RT --> PROJ["pite-project (pite.toml)"]
     EX --> PLAYER["pite-player (Standalone)"]
+    EX --> STUB["pite-stub (Launcher)"]
 ```
 
 All 16 crates are published in lockstep with the engine on [crates.io](https://crates.io) and documented on [docs.rs](https://docs.rs).
