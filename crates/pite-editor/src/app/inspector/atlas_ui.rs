@@ -395,8 +395,8 @@ fn show_grid_slicer(ui: &mut egui::Ui, ed: &mut AtlasEditorState) {
         },
     );
     ui.horizontal(|ui| {
-        ui.checkbox(&mut ed.slice_skip_transparent, "Skip empty");
-        ui.checkbox(&mut ed.slice_replace, "Replace existing");
+        crate::theme::check_box(ui, &mut ed.slice_skip_transparent, "Skip empty");
+        crate::theme::check_box(ui, &mut ed.slice_replace, "Replace existing");
     });
     ui.add_space(4.0);
     if ui

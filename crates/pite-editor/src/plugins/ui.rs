@@ -122,7 +122,7 @@ impl PyEditorUI {
 
     fn checkbox(&self, label: &str, mut checked: bool) -> PyResult<bool> {
         with_scoped_ui(self.token, |ui| {
-            ui.checkbox(&mut checked, label);
+            crate::theme::check_box(ui, &mut checked, label);
             Ok(checked)
         })
     }

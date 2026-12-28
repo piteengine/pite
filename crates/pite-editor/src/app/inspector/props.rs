@@ -306,33 +306,7 @@ pub(super) fn render_custom_value_editor(
 }
 
 fn render_bool_toggle(ui: &mut egui::Ui, current: bool, available_w: f32) -> Option<PropValue> {
-    let (icon, label_text, fg_color, bg_color, stroke_color) = if current {
-        (
-            regular::CHECK,
-            "On",
-            crate::theme::ACCENT,
-            egui::Color32::from_rgb(18, 48, 44),
-            egui::Stroke::new(1.0, crate::theme::ACCENT),
-        )
-    } else {
-        (
-            regular::X,
-            "Off",
-            crate::theme::FAINT,
-            ui.visuals().widgets.inactive.bg_fill,
-            egui::Stroke::new(1.0, crate::theme::PANEL_STROKE),
-        )
-    };
-    let btn = egui::Button::new(
-        egui::RichText::new(format!("{icon} {label_text}"))
-            .size(12.0)
-            .color(fg_color),
-    )
-    .fill(bg_color)
-    .stroke(stroke_color);
-    ui.add_sized(egui::vec2(available_w, ROW_H), btn)
-        .clicked()
-        .then_some(PropValue::Bool(!current))
+    crate::theme::bool_pill(ui, current, available_w).then_some(PropValue::Bool(!current))
 }
 
 fn render_color_swatch_editor(

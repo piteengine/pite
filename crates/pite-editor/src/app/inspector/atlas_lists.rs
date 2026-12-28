@@ -272,7 +272,7 @@ pub(super) fn show_animations_section(ui: &mut egui::Ui, ed: &mut AtlasEditorSta
             {
                 ed.dirty = true;
             }
-            if ui.checkbox(&mut anim.looping, "Loop").changed() {
+            if crate::theme::check_box(ui, &mut anim.looping, "Loop").changed() {
                 ed.dirty = true;
             }
         });

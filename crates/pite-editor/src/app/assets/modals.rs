@@ -257,7 +257,7 @@ fn draw_new_atlas_modal(
                     .desired_width(180.0),
             );
         });
-        ui.checkbox(use_grid, "Auto-slice grid on create");
+        crate::theme::check_box(ui, use_grid, "Auto-slice grid on create");
         if *use_grid {
             ui.horizontal(|ui| {
                 ui.label("Tile W:");

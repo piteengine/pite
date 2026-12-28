@@ -213,7 +213,7 @@ impl EditorApp {
 
                     ui.separator();
 
-                    ui.checkbox(&mut self.anim_editor.snap_fps, "Snap");
+                    crate::theme::check_box(ui, &mut self.anim_editor.snap_fps, "Snap");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(6.0);
                         if icon_btn(ui, regular::X, "Close animation") {

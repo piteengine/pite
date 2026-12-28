@@ -14,6 +14,92 @@ const INACTIVE: egui::Color32 = egui::Color32::from_rgb(23, 28, 34);
 const HOVERED: egui::Color32 = egui::Color32::from_rgb(31, 38, 46);
 pub(crate) const SELECTED_ROW: egui::Color32 = egui::Color32::from_rgb(46, 54, 66);
 const ACTIVE: egui::Color32 = egui::Color32::from_rgb(30, 58, 53);
+const TOGGLE_ON_BG: egui::Color32 = egui::Color32::from_rgb(18, 48, 44);
+pub(crate) const TOGGLE_HEIGHT: f32 = 22.0;
+
+pub(crate) fn check_box(ui: &mut egui::Ui, value: &mut bool, label: &str) -> egui::Response {
+    let box_size = 16.0;
+    let gap = 7.0;
+    let text = ui.painter().layout_no_wrap(
+        label.to_string(),
+        egui::TextStyle::Body.resolve(ui.style()),
+        TEXT,
+    );
+    let total_size = egui::vec2(box_size + gap + text.size().x, box_size.max(text.size().y));
+    let (rect, mut response) = ui.allocate_exact_size(total_size, egui::Sense::click());
+    if response.clicked() {
+        *value = !*value;
+        response.mark_changed();
+    }
+
+    if ui.is_rect_visible(rect) {
+        let box_rect = egui::Rect::from_center_size(
+            egui::pos2(rect.left() + box_size * 0.5, rect.center().y),
+            egui::vec2(box_size, box_size),
+        );
+        let hovered = response.hovered();
+        let (fill, stroke) = if *value {
+            (ACCENT, egui::Stroke::new(1.0, ACCENT))
+        } else if hovered {
+            (HOVERED, egui::Stroke::new(1.0, FAINT))
+        } else {
+            (INACTIVE, egui::Stroke::new(1.0, PANEL_STROKE))
+        };
+        let painter = ui.painter();
+        painter.rect(
+            box_rect,
+            CORNER_RADIUS,
+            fill,
+            stroke,
+            egui::StrokeKind::Inside,
+        );
+        if *value {
+            let tick = egui::Stroke::new(1.8, TEXT);
+            let p1 = egui::pos2(box_rect.left() + 3.8, box_rect.center().y + 0.2);
+            let p2 = egui::pos2(box_rect.left() + 6.8, box_rect.bottom() - 4.0);
+            let p3 = egui::pos2(box_rect.right() - 3.6, box_rect.top() + 4.4);
+            painter.line_segment([p1, p2], tick);
+            painter.line_segment([p2, p3], tick);
+        }
+        let text_pos = egui::pos2(
+            rect.left() + box_size + gap,
+            rect.center().y - text.size().y * 0.5,
+        );
+        painter.galley(text_pos, text, TEXT);
+    }
+
+    response
+}
+
+pub(crate) fn bool_pill(ui: &mut egui::Ui, current: bool, width: f32) -> bool {
+    let label = if current { "On" } else { "Off" };
+    let text = format!("{} {label}", toggle_icon(current));
+    ui.add_sized(
+        egui::vec2(width, TOGGLE_HEIGHT),
+        toggle_button(current, text),
+    )
+    .clicked()
+}
+
+fn toggle_icon(active: bool) -> &'static str {
+    if active {
+        egui_phosphor::regular::CHECK
+    } else {
+        egui_phosphor::regular::X
+    }
+}
+
+fn toggle_button(active: bool, text: String) -> egui::Button<'static> {
+    let (fg, bg, stroke) = if active {
+        (ACCENT, TOGGLE_ON_BG, egui::Stroke::new(1.0, ACCENT))
+    } else {
+        (FAINT, INACTIVE, egui::Stroke::new(1.0, PANEL_STROKE))
+    };
+    egui::Button::new(egui::RichText::new(text).size(12.0).color(fg))
+        .fill(bg)
+        .stroke(stroke)
+        .min_size(egui::vec2(0.0, TOGGLE_HEIGHT))
+}
 
 /// Applies the canonical Pite dark theme, custom fonts, and styling rules to an `egui` context.
 pub fn apply(ctx: &egui::Context) {

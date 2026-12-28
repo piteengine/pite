@@ -148,7 +148,14 @@ fn edit_animated_value(ui: &mut egui::Ui, val: &mut PropValue) -> bool {
     match val {
         PropValue::Num(n) => ui.add(egui::DragValue::new(n).speed(0.1)).changed(),
         PropValue::Int(i) => ui.add(egui::DragValue::new(i).speed(1.0)).changed(),
-        PropValue::Bool(b) => ui.checkbox(b, "Value").changed(),
+        PropValue::Bool(b) => {
+            if crate::theme::bool_pill(ui, *b, ui.available_width().max(72.0)) {
+                *b = !*b;
+                true
+            } else {
+                false
+            }
+        }
         PropValue::Str(s) => ui.text_edit_singleline(s).changed(),
         PropValue::Vec2(x, y) => {
             let mut changed = false;
