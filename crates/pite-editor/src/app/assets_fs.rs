@@ -344,3 +344,18 @@ pub fn show_in_file_manager(path: &Path) {
         let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
     }
 }
+
+pub fn open_directory_in_file_manager(dir: &Path) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer").arg(dir).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(dir).spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
+    }
+}

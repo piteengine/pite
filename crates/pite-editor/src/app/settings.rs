@@ -176,6 +176,7 @@ impl EditorApp {
     pub(super) fn show_settings(&mut self, ctx: &egui::Context) {
         let mut open = self.settings.is_some();
         let mut trigger_save = false;
+        let mut trigger_version_upgrade = false;
         egui::Window::new("Project Settings")
             .open(&mut open)
             .default_size(egui::vec2(520.0, 540.0))
@@ -207,6 +208,52 @@ impl EditorApp {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
                     .show(ui, |ui| {
+                        let current_ver = pite_core::VERSION;
+                        if draft.base.project.pite_version != current_ver {
+                            egui::Frame::new()
+                                .fill(egui::Color32::from_rgb(46, 38, 22))
+                                .stroke(egui::Stroke::new(
+                                    1.0,
+                                    egui::Color32::from_rgb(196, 152, 64),
+                                ))
+                                .corner_radius(crate::theme::CORNER_RADIUS)
+                                .inner_margin(egui::Margin::symmetric(10, 7))
+                                .show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "{} Project targets Pite v{} (running v{}).",
+                                                regular::WARNING,
+                                                draft.base.project.pite_version,
+                                                current_ver
+                                            ))
+                                            .small()
+                                            .color(crate::theme::TEXT),
+                                        );
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if ui
+                                                    .add(
+                                                        egui::Button::new(
+                                                            egui::RichText::new(format!(
+                                                                "Upgrade to v{current_ver}"
+                                                            ))
+                                                            .small()
+                                                            .color(crate::theme::TEXT),
+                                                        )
+                                                        .fill(crate::theme::ACCENT),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    trigger_version_upgrade = true;
+                                                }
+                                            },
+                                        );
+                                    });
+                                });
+                            ui.add_space(6.0);
+                        }
                         ui.horizontal(|ui| {
                             if EditorApp::draw_underline_tab(
                                 ui,
@@ -293,12 +340,45 @@ impl EditorApp {
                         }
                     });
             });
+        if trigger_version_upgrade {
+            self.upgrade_project_version();
+        }
         if trigger_save {
             self.save_settings();
         }
         if !open {
             self.settings = None;
         }
+    }
+
+    fn upgrade_project_version(&mut self) {
+        let Some(dir) = self.project_dir.clone() else {
+            return;
+        };
+        let mut manifest = match pite_project::load_manifest(&dir) {
+            Ok(m) => m,
+            Err(err) => {
+                if let Some(draft) = self.settings.as_mut() {
+                    draft.error = format!("{err:#}");
+                }
+                return;
+            }
+        };
+        manifest.project.pite_version = pite_core::VERSION.to_string();
+        if let Err(err) = pite_project::save_manifest(&dir, &manifest) {
+            if let Some(draft) = self.settings.as_mut() {
+                draft.error = format!("{err:#}");
+            }
+            return;
+        }
+        if let Some(draft) = self.settings.as_mut() {
+            draft.base.project.pite_version = pite_core::VERSION.to_string();
+            draft.error.clear();
+        }
+        self.log(format!(
+            "upgraded project version to v{}.",
+            pite_core::VERSION
+        ));
     }
 }
 

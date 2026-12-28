@@ -17,7 +17,17 @@ Launch the editor from your terminal by running:
 pite
 ```
 
-*(Or explicitly with `pite edit [path/to/scene.ptscn]`).*
+*(Or explicitly with `pite edit [path/to/scene.ptscn]`, or run `pite` outside a project / `pite projects` to open the Project Manager).*
+
+## Project Manager
+
+The Project Manager lists recent and pinned projects stored in `<config_dir>/projects.toml` (next to `trusted_workspaces.toml`) and transitions directly into the Editor in the same window:
+
+- **Create**: Click **New Project** to pick a name, destination folder, starter template (`Blank`, `minimal-2d`, `gem-collector`, `lantern-stack`), and optional AI agent file scaffolding (`.mcp.json` and skill).
+- **Import**: Click **Import…** to add an existing folder containing `pite.toml`.
+- **Search & Pin**: Filter by name or path; pinned projects stay at the top, followed by most recently opened.
+- **Run & Open**: Click **Run** to launch the game detached while keeping the Project Manager open, or double-click / click **Open** to edit. Missing or invalid projects stay visible with a status badge so they can be removed from the list without touching files on disk.
+- **Switch back**: Use **Project → Project Manager…** in the editor menu bar. If the scene has unsaved changes, the editor prompts to **Save & Return**, **Discard**, or **Cancel**.
 
 ---
 

@@ -69,7 +69,17 @@ pub fn workspace_root(scene: &Path, project_dir: Option<&Path>) -> PathBuf {
 /// segments, falling back to the raw path if canonicalization fails.
 pub fn normalize_workspace_path(workspace: &Path) -> String {
     let resolved = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
-    resolved.to_string_lossy().into_owned()
+    strip_verbatim_prefix(&resolved.to_string_lossy())
+}
+
+pub fn strip_verbatim_prefix(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = path.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        path.to_string()
+    }
 }
 
 /// Missing files yield an empty registry.
@@ -198,5 +208,15 @@ mod tests {
             workspace_root(Path::new("main.ptscn"), None),
             Path::new(".")
         );
+    }
+
+    #[test]
+    fn strip_verbatim_prefix_handles_drive_and_unc() {
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\D:\games\demo"),
+            r"D:\games\demo"
+        );
+        assert_eq!(strip_verbatim_prefix(r"\\?\UNC\srv\share"), r"\\srv\share");
+        assert_eq!(strip_verbatim_prefix("/home/dev/demo"), "/home/dev/demo");
     }
 }

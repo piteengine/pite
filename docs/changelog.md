@@ -4,6 +4,10 @@ All notable user-facing changes to the Pite game engine are documented here.
 
 ## [Unreleased](https://github.com/piteengine/pite/compare/v0.7.0...HEAD)
 
+### Editor
+
+- **Added:** Graphical **Project Manager** (`pite projects`, bare `pite` outside a project, and `Project → Project Manager…` in the editor) with in-process Manager ↔ Editor switching, unsaved-changes confirmation, recent/pinned persistence in `<config_dir>/projects.toml`, search/filter, New Project modal with template picker and optional AI agent file scaffolding, Import existing folder, detached Run button, Reveal in File Manager, and missing/invalid project indicators.
+
 ## [v0.7.0](https://github.com/piteengine/pite/compare/v0.6.0...v0.7.0) - 2026-12-26
 
 ### Rendering

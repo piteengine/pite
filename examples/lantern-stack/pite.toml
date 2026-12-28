@@ -1,14 +1,27 @@
 [project]
+author = "Pite Examples"
+main_scene = "res://scenes/main.ptscn"
 name = "lantern-stack"
 pite_version = "0.7.0"
-main_scene = "res://scenes/main.ptscn"
 python = "3.12"
-author = "Pite Examples"
-window_width = 1280
 window_height = 720
+window_width = 1280
 
 [render]
-stretch_mode = "viewport"
-virtual_width = 640
-virtual_height = 360
+ambient_color = [
+    255,
+    255,
+    255,
+    255,
+]
+bloom_intensity = 0.0
+crt = 0.0
+dither_levels = 16
+dither_mode = "none"
+dither_strength = 0.0
+dither_ui = false
 pixel_snap = true
+stretch_mode = "viewport"
+vignette = 0.0
+virtual_height = 360
+virtual_width = 640

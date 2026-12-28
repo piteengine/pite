@@ -55,6 +55,7 @@ impl eframe::App for EditorApp {
         self.show_node_modals(ctx);
         self.show_trust_modal(ctx);
         self.show_playtest_save_modal(ctx);
+        self.show_return_to_manager_modal(ctx);
         self.handle_os_drop(ctx, &root);
 
         self.pointer_down = ctx.input(|i| i.pointer.any_down());
@@ -273,6 +274,15 @@ impl eframe::App for EditorApp {
                 });
                 ui.menu_button("Project", |ui| {
                     apply_menu_text_style(ui);
+                    if ui.button("Project Manager…").clicked() {
+                        if self.undo_history.is_dirty() {
+                            self.confirm_manager_modal = true;
+                        } else {
+                            self.return_to_manager_requested = true;
+                        }
+                        ui.close();
+                    }
+                    ui.separator();
                     if ui.button("Project Settings…").clicked() {
                         self.open_settings();
                         ui.close();
@@ -377,5 +387,58 @@ impl eframe::App for EditorApp {
         self.show_settings(&ctx);
         self.show_asset_drag_preview(&ctx);
         self.show_node_drag_preview(&ctx);
+    }
+}
+
+impl EditorApp {
+    fn show_return_to_manager_modal(&mut self, ctx: &egui::Context) {
+        if !self.confirm_manager_modal {
+            return;
+        }
+        let mut open = true;
+        let mut save_and_return = false;
+        let mut discard_and_return = false;
+        let mut cancel = false;
+
+        egui::Window::new("Unsaved Changes")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .fixed_size(egui::vec2(380.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label("Save changes before returning to the Project Manager?");
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let save_btn = egui::Button::new(
+                            egui::RichText::new("Save & Return").color(crate::theme::TEXT),
+                        )
+                        .fill(crate::theme::ACCENT);
+                        if ui.add(save_btn).clicked() {
+                            save_and_return = true;
+                        }
+                        if ui.button("Discard").clicked() {
+                            discard_and_return = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+            });
+
+        if save_and_return {
+            self.save_all();
+            self.confirm_manager_modal = false;
+            if !self.undo_history.is_dirty() {
+                self.return_to_manager_requested = true;
+            }
+        } else if discard_and_return {
+            self.confirm_manager_modal = false;
+            self.return_to_manager_requested = true;
+        } else if cancel || !open {
+            self.confirm_manager_modal = false;
+        }
     }
 }

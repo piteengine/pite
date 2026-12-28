@@ -12,7 +12,7 @@ pub mod theme;
 
 use anyhow::Result;
 
-pub use app::{launch, EditorApp};
+pub use app::{launch, launch_project_manager, launch_with_options, AgentScaffoldHook, EditorApp};
 
 pub trait Panel {
     fn title(&self) -> &str;

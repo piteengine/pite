@@ -24,7 +24,7 @@ pub fn run(ui: &mut Ui, scene: Option<&str>) -> Result<Outcome> {
             .plain(" on ")
             .strong(&label),
     );
-    pite_editor::launch(&path)?;
+    pite_editor::launch_with_options(&path, Some(super::projects::scaffold_agent_files_hook))?;
     report_on_exit(label)
 }
 

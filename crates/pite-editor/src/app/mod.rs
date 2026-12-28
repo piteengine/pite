@@ -10,6 +10,7 @@ mod dock;
 mod frame;
 mod inspector;
 mod menu;
+mod project_manager;
 mod scene;
 mod settings;
 #[cfg(test)]
@@ -36,6 +37,8 @@ use crate::lsp::{self, LspClient, LspOutcome};
 use crate::ops;
 
 pub(crate) use menu::{apply_menu_text_style, MenuSeparatorTracker};
+pub use project_manager::AgentScaffoldHook;
+use project_manager::{ManagerAction, ProjectManager};
 use settings::SettingsDraft;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -52,9 +55,76 @@ pub(super) enum PlaytestSaveAction {
     SaveAs,
 }
 
-pub fn launch(scene: &Path) -> Result<()> {
+enum ShellMode {
+    Manager(Box<ProjectManager>),
+    Editor(Box<EditorApp>),
+}
+
+struct PiteShell {
+    mode: ShellMode,
+    agent_scaffold: Option<AgentScaffoldHook>,
+}
+
+impl eframe::App for PiteShell {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if let ShellMode::Editor(editor) = &mut self.mode {
+            editor.logic(ctx, frame);
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let transition = match &mut self.mode {
+            ShellMode::Manager(manager) => manager.show(ui).map(|act| match act {
+                ManagerAction::OpenScene(scene) => ShellTransition::OpenScene(scene),
+            }),
+            ShellMode::Editor(editor) => {
+                editor.ui(ui, frame);
+                editor
+                    .return_to_manager_requested
+                    .then_some(ShellTransition::ReturnToManager)
+            }
+        };
+
+        match transition {
+            Some(ShellTransition::OpenScene(scene)) => match open_editor_app(&scene) {
+                Ok(editor) => {
+                    ui.ctx()
+                        .send_viewport_cmd(egui::ViewportCommand::Title("Pite Editor".into()));
+                    self.mode = ShellMode::Editor(Box::new(editor));
+                }
+                Err(err) => {
+                    if let ShellMode::Manager(manager) = &mut self.mode {
+                        manager.set_error(format!("Cannot open scene: {err:#}"));
+                    }
+                }
+            },
+            Some(ShellTransition::ReturnToManager) => {
+                ui.ctx()
+                    .send_viewport_cmd(egui::ViewportCommand::Title("Pite Projects".into()));
+                self.mode = ShellMode::Manager(Box::new(ProjectManager::new(self.agent_scaffold)));
+            }
+            None => {}
+        }
+    }
+}
+
+enum ShellTransition {
+    OpenScene(PathBuf),
+    ReturnToManager,
+}
+
+fn open_editor_app(scene: &Path) -> Result<EditorApp> {
     let mut app = EditorApp::new(scene)?;
     app.enable_bridge();
+    if let Some(dir) = app.project_dir.clone() {
+        if let Err(err) = pite_project::record_project_open(&dir) {
+            app.log(format!("cannot record recent project: {err:#}"));
+        }
+    }
+    Ok(app)
+}
+
+fn run_shell(title: &str, shell: PiteShell) -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 800.0])
@@ -66,15 +136,40 @@ pub fn launch(scene: &Path) -> Result<()> {
         ..Default::default()
     };
     eframe::run_native(
-        "Pite Editor",
+        title,
         options,
         Box::new(|cc| {
             crate::theme::apply(&cc.egui_ctx);
-            Ok(Box::new(app) as Box<dyn eframe::App>)
+            Ok(Box::new(shell) as Box<dyn eframe::App>)
         }),
     )
     .map_err(|e| anyhow::anyhow!("editor failed: {e}"))?;
     Ok(())
+}
+
+pub fn launch(scene: &Path) -> Result<()> {
+    launch_with_options(scene, None)
+}
+
+pub fn launch_with_options(scene: &Path, agent_scaffold: Option<AgentScaffoldHook>) -> Result<()> {
+    let app = open_editor_app(scene)?;
+    run_shell(
+        "Pite Editor",
+        PiteShell {
+            mode: ShellMode::Editor(Box::new(app)),
+            agent_scaffold,
+        },
+    )
+}
+
+pub fn launch_project_manager(agent_scaffold: Option<AgentScaffoldHook>) -> Result<()> {
+    run_shell(
+        "Pite Projects",
+        PiteShell {
+            mode: ShellMode::Manager(Box::new(ProjectManager::new(agent_scaffold))),
+            agent_scaffold,
+        },
+    )
 }
 
 const KEYS_MAP: &[(egui::Key, &str)] = &[
@@ -213,6 +308,8 @@ pub struct EditorApp {
     pub(super) viewport_tool: viewport::ViewportTool,
     pub(super) viewport_pick_menu: Option<(egui::Pos2, Vec<(String, String)>)>,
     pub(super) bridge: Option<crate::bridge::EditorBridge>,
+    pub(super) return_to_manager_requested: bool,
+    pub(super) confirm_manager_modal: bool,
 }
 
 impl EditorApp {
@@ -331,6 +428,8 @@ impl EditorApp {
             viewport_tool: viewport::ViewportTool::Select,
             viewport_pick_menu: None,
             bridge: None,
+            return_to_manager_requested: false,
+            confirm_manager_modal: false,
         };
         let plugin_errs = app.session.plugin_errors.clone();
         for err in plugin_errs {

@@ -1,5 +1,7 @@
 [project]
-name = "animation-demo"
-pite_version = "0.5.0"
 main_scene = "res://scenes/main.ptscn"
+name = "animation-demo"
+pite_version = "0.7.0"
 python = "3.12"
+window_height = 720
+window_width = 1280

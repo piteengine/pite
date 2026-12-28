@@ -6,6 +6,7 @@
 mod error;
 mod input;
 mod plugins;
+mod recent;
 mod trust;
 
 use std::collections::{BTreeMap, HashMap};
@@ -25,10 +26,17 @@ pub use plugins::{
     PluginManifest, PluginNodeDef, PluginNodePropDef, PluginSignalDef, PLUGINS_DIR,
     PLUGIN_MANIFEST_FILE,
 };
+pub use recent::{
+    load_recent_projects, load_recent_projects_from, now_unix_secs, projects_store_path,
+    record_project_open, record_project_open_in, register_projects, register_projects_in,
+    remove_project, remove_project_in, save_recent_projects_to, scan_projects_in,
+    toggle_project_pin, toggle_project_pin_in, RecentProject, RecentProjects, PROJECTS_STORE_FILE,
+};
 pub use trust::{
     config_dir, is_workspace_trusted, is_workspace_trusted_in, load_trusted_workspaces_from,
-    normalize_workspace_path, save_trusted_workspaces_to, trust_store_path, trust_workspace,
-    trust_workspace_in, untrust_workspace_in, workspace_root, TrustedWorkspaces, TRUST_STORE_FILE,
+    normalize_workspace_path, save_trusted_workspaces_to, strip_verbatim_prefix, trust_store_path,
+    trust_workspace, trust_workspace_in, untrust_workspace_in, workspace_root, TrustedWorkspaces,
+    TRUST_STORE_FILE,
 };
 
 pub const MANIFEST_FILE: &str = "pite.toml";
@@ -37,14 +45,14 @@ pub const MANIFEST_FILE: &str = "pite.toml";
 pub struct PiteManifest {
     #[serde(default)]
     pub project: ProjectMeta,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "ExportConfig::is_default")]
     pub export: ExportConfig,
     /// Rendering, viewport stretch, dithering, and post-processing defaults in `[render]`.
     #[serde(default, skip_serializing_if = "RenderConfig::is_default")]
     pub render: RenderConfig,
     /// Pinned third-party packages (`pite vendor add`). The table is the
     /// lock: committed `vendor/` bytes must match it (`pite vendor verify`).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub vendor: HashMap<String, VendorEntry>,
     /// Project-level custom prop declarations. Each entry is `name = "type"`
     /// with `type` one of `string`, `int`, `number`, `bool`, `vec2`, `color`
@@ -53,7 +61,7 @@ pub struct PiteManifest {
     /// scene saves, and no longer trip `pite check` "unknown prop" warnings.
     /// Deleting a declaration is safe: unread nodes ignore it, and scripts
     /// that write it fail loudly at the next `set_custom_property`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub props: HashMap<String, String>,
     /// Enabled/installed project plugins (`<id> = true|false` or `{ enabled, source, rev }`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -73,11 +81,11 @@ pub struct ProjectMeta {
     pub main_scene: String,
     #[serde(default = "default_python")]
     pub python: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub icon: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub default_font: String,
     #[serde(default = "default_window_width")]
     pub window_width: u32,
@@ -130,10 +138,16 @@ fn default_window_height() -> u32 {
 pub struct ExportConfig {
     #[serde(default)]
     pub binary_name: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub include: Vec<String>,
     #[serde(flatten, default)]
     pub extra: HashMap<String, toml::Value>,
+}
+
+impl ExportConfig {
+    pub fn is_default(&self) -> bool {
+        self.binary_name.is_none() && self.include.is_empty() && self.extra.is_empty()
+    }
 }
 
 /// Viewport scaling policy configured in `[render].stretch_mode`.
@@ -542,9 +556,15 @@ pub fn blank_scene() -> String {
     )
 }
 
+pub const TEMPLATES: &[(&str, &str)] = &[
+    ("minimal-2d", "Minimal 2D"),
+    ("gem-collector", "Gem Collector"),
+    ("lantern-stack", "Lantern Stack"),
+];
+
 pub fn create_project(dest: &Path, name: &str, template: Option<&str>) -> Result<PathBuf> {
     if let Some(t) = template {
-        if !matches!(t, "minimal-2d" | "gem-collector" | "lantern-stack") {
+        if !TEMPLATES.iter().any(|(id, _)| *id == t) {
             return Err(ProjectError::UnknownTemplate {
                 name: t.to_string(),
             });
@@ -844,5 +864,27 @@ mod tests {
         let default_m = load_text("[project]\nname = \"x\"\n");
         let serialized = toml::to_string_pretty(&default_m).unwrap();
         assert!(!serialized.contains("[render]"));
+    }
+
+    #[test]
+    fn save_omits_empty_defaults() {
+        let dir = tmpdir("omit-defaults");
+        std::fs::write(dir.join(MANIFEST_FILE), "[project]\nname = \"x\"\n").unwrap();
+        let manifest = load_manifest(&dir).unwrap();
+        save_manifest(&dir, &manifest).unwrap();
+        let text = std::fs::read_to_string(dir.join(MANIFEST_FILE)).unwrap();
+        for omitted in [
+            "[export]",
+            "[props]",
+            "[vendor]",
+            "[render]",
+            "[plugins]",
+            "author =",
+            "icon =",
+            "default_font =",
+        ] {
+            assert!(!text.contains(omitted), "unexpected {omitted} in:\n{text}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

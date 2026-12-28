@@ -11,6 +11,7 @@ pub mod export;
 pub mod mcp;
 pub mod new;
 pub mod plugin;
+pub mod projects;
 pub mod run;
 pub mod toolchain;
 pub mod vendor;

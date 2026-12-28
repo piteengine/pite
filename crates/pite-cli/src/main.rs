@@ -90,6 +90,8 @@ enum Command {
         #[arg(value_name = "SCENE")]
         scene: Option<String>,
     },
+    /// Open the graphical Project Manager.
+    Projects,
     /// Export a playable build with runtime and resolved game content.
     Export {
         /// Target platform.
@@ -225,6 +227,8 @@ fn dispatch(ui: &mut Ui, command: Option<Command>) -> Result<output::Outcome> {
             let cwd = std::env::current_dir()?;
             if pite_project::find_project_root(&cwd).is_some() {
                 cmd::edit::run(ui, None)
+            } else if !ui.json() {
+                cmd::projects::run(ui)
             } else {
                 let _ = Cli::command().print_help();
                 ui.write_out("\n");
@@ -247,6 +251,7 @@ fn dispatch(ui: &mut Ui, command: Option<Command>) -> Result<output::Outcome> {
             strict,
         }) => cmd::check::run(ui, path.as_deref(), reimport_assets, strict),
         Some(Command::Edit { scene }) => cmd::edit::run(ui, scene.as_deref()),
+        Some(Command::Projects) => cmd::projects::run(ui),
         Some(Command::Export {
             platform,
             path,
@@ -281,6 +286,7 @@ fn command_name(command: &Option<Command>) -> &'static str {
         Some(Command::Run { .. }) => "run",
         Some(Command::Check { .. }) => "check",
         Some(Command::Edit { .. }) => "edit",
+        Some(Command::Projects) => "projects",
         Some(Command::Export { .. }) => "export",
         Some(Command::Toolchain { .. }) => "toolchain",
         Some(Command::Vendor { .. }) => "vendor",

@@ -10,7 +10,7 @@ The `pite` binary is the central command-line entry point for project creation, 
 pite [COMMAND] [OPTIONS]
 ```
 
-Running plain `pite` inside a project folder automatically opens the visual editor (`pite edit`). Outside a project, running `pite` displays CLI help on standard output and exits successfully; with `--json` it emits an error envelope and exits with status `2` instead.
+Running plain `pite` inside a project folder automatically opens the visual editor (`pite edit`). Outside a project, running `pite` opens the graphical Project Manager (`pite projects`); with `--json` it displays CLI help or emits a usage error envelope with exit status `2`.
 
 ---
 
@@ -46,13 +46,13 @@ Every command returns the same top-level shape:
 }
 ```
 
-| Field            | Description                                                                                                    |
-| :--------------- | :------------------------------------------------------------------------------------------------------------- |
-| `schema_version` | Version of the envelope contract. Changes only if the envelope shape itself changes.                           |
-| `command`        | The command name (`new`, `run`, `check`, `edit`, `export`, `toolchain`, `vendor`, `mcp`, `plugin`, or `pite`). |
-| `ok`             | `true` when the command succeeded. A failed check/verification sets `false` but still includes `data`.         |
-| `data`           | Command payload, present on completion. Payload structs carry their own independent `schema_version: 1`.       |
-| `error`          | `{ "message", "chain" }`, present only when the command failed before producing a result.                      |
+| Field            | Description                                                                                                                |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `schema_version` | Version of the envelope contract. Changes only if the envelope shape itself changes.                                       |
+| `command`        | The command name (`new`, `run`, `check`, `edit`, `projects`, `export`, `toolchain`, `vendor`, `mcp`, `plugin`, or `pite`). |
+| `ok`             | `true` when the command succeeded. A failed check/verification sets `false` but still includes `data`.                     |
+| `data`           | Command payload, present on completion. Payload structs carry their own independent `schema_version: 1`.                   |
+| `error`          | `{ "message", "chain" }`, present only when the command failed before producing a result.                                  |
 
 ### Exit Status
 
@@ -109,6 +109,16 @@ pite edit [SCENE]
 | Argument  | Description                                                                                   |
 | :-------- | :-------------------------------------------------------------------------------------------- |
 | `[SCENE]` | Scene file to open initially. Defaults to `main_scene` declared in the project's `pite.toml`. |
+
+---
+
+### pite projects
+
+Open the graphical Project Manager to create, import, pin, run, reveal, and open projects tracked in `<config_dir>/projects.toml`.
+
+```sh title="Terminal"
+pite projects
+```
 
 ---
 
